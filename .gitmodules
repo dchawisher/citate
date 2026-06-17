@@ -6,10 +6,6 @@
 	path = chrome/content/zotero/locale/csl
 	url = https://github.com/citation-style-language/locales.git
 	branch = master
-[submodule "styles"]
-	path = styles
-	url = https://github.com/zotero/bundled-styles.git
-	branch = master
 [submodule "test/resource/chai"]
 	path = test/resource/chai
 	url = https://github.com/chaijs/chai.git
@@ -17,10 +13,6 @@
 [submodule "test/resource/mocha"]
 	path = test/resource/mocha
 	url = https://github.com/mochajs/mocha.git
-	branch = master
-[submodule "resource/schema/global"]
-	path = resource/schema/global
-	url = https://github.com/zotero/zotero-schema.git
 	branch = master
 [submodule "resource/SingleFile"]
 	path = resource/SingleFile
@@ -37,12 +29,6 @@
 	path = note-editor
 	url = https://github.com/zotero/note-editor.git
 	branch = master
-[submodule "chrome/content/zotero/xpcom/utilities"]
-	path = chrome/content/zotero/xpcom/utilities
-	url = https://github.com/zotero/utilities.git
-[submodule "chrome/content/zotero/xpcom/translate"]
-	path = chrome/content/zotero/xpcom/translate
-	url = https://github.com/zotero/translate.git
 [submodule "app/modules/zotero-word-for-mac-integration"]
 	path = app/modules/zotero-word-for-mac-integration
 	url = https://github.com/zotero/zotero-word-for-mac-integration.git
