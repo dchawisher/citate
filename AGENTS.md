@@ -180,13 +180,16 @@ No core code changes — only test items and CSL styles.
 ### Phase 3 — UI + Word integration
 - Single-note → content-pane default (`itemDetails.js` / `notesBox.js`).
 - Jurisdiction filter + case-name table rendering (`itemTree.jsx`; field per §3 sync caveat).
-- Word small caps as a character **Style** (`integration.js`, then the windows-integration
-  submodule).
+- Word small caps as a configurable character **Style** (`integration.js`, then the
+  windows-integration submodule). The Zotero Cite settings pane provides the default style
+  name, and Document Preferences store a per-document override. A blank per-document value means
+  "do not use a style; fall back to Word small-caps formatting."
 - Tables of Authorities (`integration.js`, then `zotero-word-for-windows-integration`):
-  automatically mark cases as Word category 1 and book sections as Word category 5. The TOA
-  short citation is the generated subsequent citation with no locator; the initial long text is
-  the generated bibliography entry. The v1 behavior is automatic, but store the document-level
-  preference so a future "Add Table of Authorities" command can opt documents in or out.
+  mark cases as Word category 1 and book sections as Word category 5 when the document-level
+  "Generate table of authorities entries" preference is enabled. The TOA short citation is the
+  generated subsequent citation with no locator; the initial long text is the generated
+  bibliography entry. V1 is opt-in from Document Preferences so a future "Add Table of
+  Authorities" command can toggle the same document-level preference.
 - **Sequencing note:** prototype the small-caps-as-character-Style change *first* in Phase 3,
   as a spike, to confirm the integration layer bends the way we need before building the rest.
   This is the project's main schedule risk.

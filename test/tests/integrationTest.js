@@ -210,11 +210,17 @@ describe("Zotero.Integration", function () {
 		 * @param {String} text
 		 * @param {Boolean} isRich
 		 */
-		setText: function (text, isRich) {this.text = text},
+		setText: function (text, isRich, smallCapsStyleName) {
+			this.text = text;
+			this.smallCapsStyleName = smallCapsStyleName;
+		},
 		/**
 		 * Sets Word Table of Authorities marks associated with this field.
 		 */
-		setTOAMarks: function (marks) {this.toaMarks = Zotero.Utilities.deepCopy(marks)},
+		setTOAMarks: function (marks, smallCapsStyleName) {
+			this.toaMarks = Zotero.Utilities.deepCopy(marks);
+			this.toaSmallCapsStyleName = smallCapsStyleName;
+		},
 		/**
 		 * Gets the text inside this field, preferably with formatting, but potentially without
 		 * @returns {String}
@@ -433,6 +439,70 @@ describe("Zotero.Integration", function () {
 			it('should call doc.setDocumentData once', async function () {
 				await execCommand('addEditCitation', docID);
 				assert.isTrue(setDocumentDataSpy.calledOnce);
+			});
+
+			it('should seed document small-caps style from the Zotero preference', async function () {
+				let previousStyleName = Zotero.Prefs.get('integration.smallCapsStyleName');
+				Zotero.Prefs.set('integration.smallCapsStyleName', 'GlobalCaps');
+				let prefsDocID = this.test.fullTitle();
+				await initDoc(prefsDocID);
+				let doc = applications[prefsDocID].doc;
+				dialogResults.integrationDocPrefs = function (dialogName, io) {
+					assert.equal(io.smallCapsStyleName, 'GlobalCaps');
+					Object.assign(io, {
+						style: styleID,
+						locale: 'en-US',
+						fieldType: 'Field',
+						automaticJournalAbbreviations: false,
+						useEndnotes: 0,
+						smallCapsStyleName: io.smallCapsStyleName,
+						tableOfAuthoritiesEnabled: false
+					});
+				};
+
+				try {
+					await execCommand('setDocPrefs', prefsDocID);
+					let data = new Zotero.Integration.DocumentData(doc.data);
+					assert.equal(data.prefs.smallCapsStyleName, 'GlobalCaps');
+					assert.isFalse(data.prefs.tableOfAuthoritiesEnabled);
+				}
+				finally {
+					Zotero.Prefs.set('integration.smallCapsStyleName', previousStyleName);
+					setDefaultIntegrationDocPrefs();
+				}
+			});
+
+			it('should save document small-caps style and TOA preferences', async function () {
+				let prefsDocID = this.test.fullTitle();
+				await initDoc(prefsDocID, {
+					prefs: {
+						noteType: 0,
+						fieldType: "Field",
+						automaticJournalAbbreviations: true,
+						tableOfAuthoritiesEnabled: true,
+						smallCapsStyleName: "OldCaps"
+					}
+				});
+				let doc = applications[prefsDocID].doc;
+				dialogResults.integrationDocPrefs = {
+					style: styleID,
+					locale: 'en-US',
+					fieldType: 'Field',
+					automaticJournalAbbreviations: false,
+					useEndnotes: 0,
+					smallCapsStyleName: 'DocCaps',
+					tableOfAuthoritiesEnabled: false
+				};
+
+				try {
+					await execCommand('setDocPrefs', prefsDocID);
+					let data = new Zotero.Integration.DocumentData(doc.data);
+					assert.equal(data.prefs.smallCapsStyleName, 'DocCaps');
+					assert.isFalse(data.prefs.tableOfAuthoritiesEnabled);
+				}
+				finally {
+					setDefaultIntegrationDocPrefs();
+				}
 			});
 			
 			describe('when style used in the document does not exist', function () {
@@ -726,7 +796,15 @@ describe("Zotero.Integration", function () {
 
 			it('should add Table of Authorities marks for cases and book sections', async function () {
 				var docID = this.test.fullTitle();
-				await initDoc(docID);
+				await initDoc(docID, {
+					prefs: {
+						noteType: 0,
+						fieldType: "Field",
+						automaticJournalAbbreviations: true,
+						tableOfAuthoritiesEnabled: true,
+						smallCapsStyleName: "LegalCaps"
+					}
+				});
 				var doc = applications[docID].doc;
 				let caseItem = await createDataObject('item', {
 					libraryID: Zotero.Libraries.userLibraryID,
@@ -749,11 +827,82 @@ describe("Zotero.Integration", function () {
 				assert.isTrue(doc.fields[0].toaMarks.every(mark => mark.isInitial));
 				assert.isTrue(doc.fields[0].toaMarks.every(mark => !!mark.shortCitation));
 				assert.isTrue(doc.fields[0].toaMarks.every(mark => mark.longCitation.includes('{\\rtf')));
+				assert.equal(doc.fields[0].toaSmallCapsStyleName, "LegalCaps");
+			});
+
+			it('should not add Table of Authorities marks by default', async function () {
+				var docID = this.test.fullTitle();
+				await initDoc(docID);
+				var doc = applications[docID].doc;
+				let caseItem = await createDataObject('item', {
+					libraryID: Zotero.Libraries.userLibraryID,
+					itemType: 'case',
+					title: 'No TOA v. Default',
+					date: '2024'
+				});
+
+				setAddEditItems(caseItem);
+				await execCommand('addEditCitation', docID);
+
+				assert.lengthOf(doc.fields[0].toaMarks, 0);
+			});
+
+			it('should clear existing Table of Authorities marks when disabled in document preferences', async function () {
+				var docID = this.test.fullTitle();
+				await initDoc(docID, {
+					prefs: {
+						noteType: 0,
+						fieldType: "Field",
+						automaticJournalAbbreviations: true,
+						tableOfAuthoritiesEnabled: true,
+						smallCapsStyleName: "OldCaps"
+					}
+				});
+				var doc = applications[docID].doc;
+				let caseItem = await createDataObject('item', {
+					libraryID: Zotero.Libraries.userLibraryID,
+					itemType: 'case',
+					title: 'Clear TOA v. Preferences',
+					date: '2024'
+				});
+
+				setAddEditItems(caseItem);
+				await execCommand('addEditCitation', docID);
+				assert.lengthOf(doc.fields[0].toaMarks, 1);
+
+				dialogResults.integrationDocPrefs = {
+					style: styleID,
+					locale: 'en-US',
+					fieldType: 'Field',
+					automaticJournalAbbreviations: true,
+					useEndnotes: 0,
+					smallCapsStyleName: 'DocCaps',
+					tableOfAuthoritiesEnabled: false
+				};
+
+				try {
+					await execCommand('setDocPrefs', docID);
+					let data = new Zotero.Integration.DocumentData(doc.data);
+					assert.equal(data.prefs.smallCapsStyleName, 'DocCaps');
+					assert.isFalse(data.prefs.tableOfAuthoritiesEnabled);
+					assert.lengthOf(doc.fields[0].toaMarks, 0);
+					assert.equal(doc.fields[0].toaSmallCapsStyleName, 'DocCaps');
+				}
+				finally {
+					setDefaultIntegrationDocPrefs();
+				}
 			});
 
 			it('should promote the first remaining Table of Authorities mark after deletion', async function () {
 				var docID = this.test.fullTitle();
-				await initDoc(docID);
+				await initDoc(docID, {
+					prefs: {
+						noteType: 0,
+						fieldType: "Field",
+						automaticJournalAbbreviations: true,
+						tableOfAuthoritiesEnabled: true
+					}
+				});
 				var doc = applications[docID].doc;
 				let caseItem = await createDataObject('item', {
 					libraryID: Zotero.Libraries.userLibraryID,
@@ -1334,6 +1483,28 @@ describe("Zotero.Integration", function () {
 			var processedData = new Zotero.Integration.DocumentData(data.serialize());
 
 			assert.isFalse(processedData.prefs.tableOfAuthoritiesEnabled);
+		});
+
+		it('should persist a blank small-caps style preference in XML document data', function () {
+			var data = new Zotero.Integration.DocumentData();
+			data.sessionID = "owl-sesh";
+			data.zoteroVersion = Zotero.version;
+			data.dataVersion = 3;
+			data.style = {
+				styleID,
+				locale: 'en-US',
+				hasBibliography: false,
+				bibliographyStyleHasBeenSet: true
+			};
+			data.prefs = {
+				noteType: 1,
+				fieldType: "Field",
+				smallCapsStyleName: ""
+			};
+
+			var processedData = new Zotero.Integration.DocumentData(data.serialize());
+
+			assert.strictEqual(processedData.prefs.smallCapsStyleName, "");
 		});
 		
 		it('should properly serialize document data to JSON (data ver 4)', function () {

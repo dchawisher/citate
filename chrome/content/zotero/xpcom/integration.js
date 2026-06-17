@@ -62,6 +62,9 @@ const DELAYED_CITATION_HTML_STYLING_END = "</div>"
 const EXPORTED_DOCUMENT_MARKER = "ZOTERO_TRANSFER_DOCUMENT";
 
 const TABLE_OF_AUTHORITIES_PREF = "tableOfAuthoritiesEnabled";
+const SMALL_CAPS_STYLE_PREF = "smallCapsStyleName";
+const SMALL_CAPS_STYLE_INITIALIZED_PREF = "smallCapsStyleNameInitialized";
+const DEFAULT_SMALL_CAPS_STYLE_PREF = "integration.smallCapsStyleName";
 const TABLE_OF_AUTHORITIES_CATEGORIES = {
 	case: 1,
 	legal_case: 1,
@@ -1008,7 +1011,19 @@ Zotero.Integration.Interface.prototype.setDocPrefs = async function () {
 	this._session._fields = null;
 	this._session.ignoreEmptyBibliography = true;
 
-	if (this._session.data.prefs.delayCitationUpdates && !fieldsToConvert.length && !styleHasChanged) return;
+	let jurisLitPrefsChanged = oldData
+		&& (
+			oldData.prefs[SMALL_CAPS_STYLE_PREF] != this._session.data.prefs[SMALL_CAPS_STYLE_PREF]
+			|| oldData.prefs[TABLE_OF_AUTHORITIES_PREF] != this._session.data.prefs[TABLE_OF_AUTHORITIES_PREF]
+		);
+	let forceTOAMarkRefresh = !!this._session._forceTOAMarkRefresh;
+	if (this._session.data.prefs.delayCitationUpdates
+			&& !fieldsToConvert.length
+			&& !styleHasChanged
+			&& !jurisLitPrefsChanged
+			&& !forceTOAMarkRefresh) {
+		return;
+	}
 	
 	await this._session.updateFromDocument(FORCE_CITATIONS_RESET_TEXT);
 	return this._session.updateDocument(FORCE_CITATIONS_RESET_TEXT, true, true);
@@ -1162,7 +1177,7 @@ Zotero.Integration.Session.prototype.getFields = new function () {
  * Updates Zotero.Integration.Session citations from the session document
  */
 Zotero.Integration.Session.prototype.updateFromDocument = async function (forceUpdateAllCitations) {
-	if (this._transactionUpToDate) {
+	if (this._transactionUpToDate && !forceUpdateAllCitations) {
 		return;
 	}
 	await this.getFields();
@@ -1972,6 +1987,23 @@ Zotero.Integration.Session.prototype.displayAlert = async function () {
 	return result;
 }
 
+Zotero.Integration.Session.prototype._normalizeJurisLitPrefs = function () {
+	if (!this.data.prefs) {
+		this.data.prefs = {};
+	}
+	if (this.data.prefs[TABLE_OF_AUTHORITIES_PREF] === undefined) {
+		this.data.prefs[TABLE_OF_AUTHORITIES_PREF] = false;
+	}
+	else if (typeof this.data.prefs[TABLE_OF_AUTHORITIES_PREF] === 'string') {
+		this.data.prefs[TABLE_OF_AUTHORITIES_PREF] = this.data.prefs[TABLE_OF_AUTHORITIES_PREF] === 'true';
+	}
+	if (this.data.prefs[SMALL_CAPS_STYLE_PREF] === undefined
+			|| (this.data.prefs[SMALL_CAPS_STYLE_PREF] === ""
+				&& !this.data.prefs[SMALL_CAPS_STYLE_INITIALIZED_PREF])) {
+		this.data.prefs[SMALL_CAPS_STYLE_PREF] = Zotero.Prefs.get(DEFAULT_SMALL_CAPS_STYLE_PREF);
+	}
+}
+
 /**
  * Changes the Session style and data
  * @param data {Zotero.Integration.DocumentData}
@@ -1982,9 +2014,7 @@ Zotero.Integration.Session.prototype.displayAlert = async function () {
 Zotero.Integration.Session.prototype.setData = async function (data, resetStyle) {
 	var oldStyle = (this.data && this.data.style ? this.data.style : false);
 	this.data = data;
-	if (this.data.prefs[TABLE_OF_AUTHORITIES_PREF] === undefined) {
-		this.data.prefs[TABLE_OF_AUTHORITIES_PREF] = true;
-	}
+	this._normalizeJurisLitPrefs();
 	this.data.sessionID = this.sessionID;
 	if (data.style.styleID && (!oldStyle || oldStyle.styleID != data.style.styleID || resetStyle)) {
 		try {
@@ -2037,8 +2067,16 @@ Zotero.Integration.Session.prototype.setDocPrefs = async function (showImportExp
 		io.delayCitationUpdates = this.data.prefs.delayCitationUpdates;
 		io.dontAskDelayCitationUpdates = this.data.prefs.dontAskDelayCitationUpdates;
 		io.automaticJournalAbbreviations = this.data.prefs.automaticJournalAbbreviations;
+		io.smallCapsStyleName = this.data.prefs[SMALL_CAPS_STYLE_PREF] ?? Zotero.Prefs.get(DEFAULT_SMALL_CAPS_STYLE_PREF);
+		io.tableOfAuthoritiesEnabled = !!this.data.prefs[TABLE_OF_AUTHORITIES_PREF];
 		io.requireStoreReferences = !Zotero.Utilities.isEmpty(this.embeddedItems);
 		io.showImportExport = showImportExport && this.data.prefs.fieldType && this._app.supportsImportExport;
+	}
+	if (io.smallCapsStyleName === undefined) {
+		io.smallCapsStyleName = Zotero.Prefs.get(DEFAULT_SMALL_CAPS_STYLE_PREF);
+	}
+	if (io.tableOfAuthoritiesEnabled === undefined) {
+		io.tableOfAuthoritiesEnabled = false;
 	}
 	
 	// Make sure styles are initialized for new docs
@@ -2065,6 +2103,9 @@ Zotero.Integration.Session.prototype.setDocPrefs = async function (showImportExp
 	data.prefs = oldData ? Object.assign({}, oldData.prefs) : {};
 	data.prefs.fieldType = io.fieldType;
 	data.prefs.automaticJournalAbbreviations = io.automaticJournalAbbreviations;
+	data.prefs[SMALL_CAPS_STYLE_PREF] = io.smallCapsStyleName;
+	data.prefs[SMALL_CAPS_STYLE_INITIALIZED_PREF] = true;
+	data.prefs[TABLE_OF_AUTHORITIES_PREF] = !!io.tableOfAuthoritiesEnabled;
 	data.prefs.delayCitationUpdates = io.delayCitationUpdates
 	
 	var forceStyleReset = oldData
@@ -2076,12 +2117,23 @@ Zotero.Integration.Session.prototype.setDocPrefs = async function (showImportExp
 
 	// need to do this after setting the data so that we know if it's a note style
 	this.data.prefs.noteType = this.style && this.styleClass == "note" ? io.useEndnotes+1 : 0;
+	await this._doc.setDocumentData(this.data.serialize());
+
+	let jurisLitPrefsChanged = oldData
+		&& (
+			oldData.prefs[SMALL_CAPS_STYLE_PREF] != data.prefs[SMALL_CAPS_STYLE_PREF]
+			|| oldData.prefs[TABLE_OF_AUTHORITIES_PREF] != data.prefs[TABLE_OF_AUTHORITIES_PREF]
+		);
+	if (jurisLitPrefsChanged || !data.prefs[TABLE_OF_AUTHORITIES_PREF]) {
+		this._forceTOAMarkRefresh = true;
+	}
 	
 	if (!oldData || oldData.style.styleID != data.style.styleID
 			|| oldData.prefs.noteType != data.prefs.noteType
 			|| oldData.prefs.fieldType != data.prefs.fieldType
 			|| (!data.prefs.delayCitationUpdates && oldData.prefs.delayCitationUpdates != data.prefs.delayCitationUpdates)
-			|| oldData.prefs.automaticJournalAbbreviations != data.prefs.automaticJournalAbbreviations) {
+			|| oldData.prefs.automaticJournalAbbreviations != data.prefs.automaticJournalAbbreviations
+			|| jurisLitPrefsChanged) {
 		this.forceUpdateAllCitations = true;
 		this.rebuildCiteprocState = true;
 	}
@@ -2327,7 +2379,7 @@ Zotero.Integration.Session.prototype._getTOAShortCitation = function (citationIt
 		citationItems: [{ id: citationItem.id }],
 		properties: {}
 	};
-	return this.style.previewCitationCluster(citation, citationsPre, [], "text");
+	return "{\\rtf " + this.style.previewCitationCluster(citation, citationsPre, [], "rtf") + "}";
 }
 
 Zotero.Integration.Session.prototype._getTOALongCitation = function (citationItem) {
@@ -2339,16 +2391,17 @@ Zotero.Integration.Session.prototype._getTOALongCitation = function (citationIte
 		// Keep DOI/URL behavior aligned with the main integration engine.
 		cslEngine.opt.development_extensions.wrap_url_and_doi = false;
 		cslEngine.updateItems([citationItem.id]);
-		let bibliography = Zotero.Cite.makeFormattedBibliography(cslEngine, "rtf");
+		let bibliography = cslEngine.makeBibliography();
 		if (bibliography) {
-			return bibliography;
+			return "{\\rtf " + bibliography[1][0] + "}";
 		}
-		return cslEngine.previewCitationCluster(
+		let citation = cslEngine.previewCitationCluster(
 			{ citationItems: [{ id: citationItem.id }], properties: {} },
 			[],
 			[],
 			"rtf"
 		);
+		return "{\\rtf " + citation + "}";
 	}
 	finally {
 		if (cslEngine.free) {
@@ -2358,9 +2411,15 @@ Zotero.Integration.Session.prototype._getTOALongCitation = function (citationIte
 }
 
 Zotero.Integration.Session.prototype._updateTOAMarks = async function () {
+	this._normalizeJurisLitPrefs();
+	let forceTOAMarkRefresh = !!this._forceTOAMarkRefresh;
+	this._forceTOAMarkRefresh = false;
 	if (!this.data.prefs[TABLE_OF_AUTHORITIES_PREF]) {
 		for (let index in this.citationsByIndex) {
 			this.citationsByIndex[index].toaMarks = [];
+			if (forceTOAMarkRefresh) {
+				this.processIndices[index] = true;
+			}
 		}
 		return;
 	}
@@ -2401,6 +2460,10 @@ Zotero.Integration.Session.prototype._updateTOAMarks = async function () {
 				category,
 				isInitial
 			});
+		}
+		if (forceTOAMarkRefresh
+				|| JSON.stringify(citation.toaMarks || []) != JSON.stringify(toaMarks)) {
+			this.processIndices[index] = true;
 		}
 		citation.toaMarks = toaMarks;
 	}
@@ -2803,7 +2866,11 @@ Zotero.Integration.DocumentData.prototype.serialize = function () {
 	// Otherwise default to XML for now
 	var prefs = "";
 	for (var pref in this.prefs) {
-		if (!this.prefs[pref] && pref != TABLE_OF_AUTHORITIES_PREF) continue;
+		if (!this.prefs[pref]
+				&& pref != TABLE_OF_AUTHORITIES_PREF
+				&& pref != SMALL_CAPS_STYLE_PREF) {
+			continue;
+		}
 		prefs += `<pref name="${Zotero.Utilities.htmlSpecialChars(pref)}" `+
 			`value="${Zotero.Utilities.htmlSpecialChars(this.prefs[pref].toString())}"/>`;
 	}
@@ -3086,7 +3153,8 @@ Zotero.Integration.Field = class {
 			}
 			isRich = true;
 		}
-		await this._field.setText(text, isRich);
+		let smallCapsStyleName = Zotero.Integration.currentSession.data?.prefs?.[SMALL_CAPS_STYLE_PREF] ?? "";
+		await this._field.setText(text, isRich, smallCapsStyleName);
 		return isRich;
 	}
 
@@ -3094,7 +3162,8 @@ Zotero.Integration.Field = class {
 		if (!this._field.setTOAMarks) {
 			return false;
 		}
-		await this._field.setTOAMarks(marks);
+		let smallCapsStyleName = Zotero.Integration.currentSession.data?.prefs?.[SMALL_CAPS_STYLE_PREF] ?? "";
+		await this._field.setTOAMarks(marks, smallCapsStyleName);
 		return true;
 	}
 };

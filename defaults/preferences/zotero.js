@@ -150,6 +150,7 @@ pref("extensions.zotero.integration.upgradeTemplateDelayedOn", 0);
 pref("extensions.zotero.integration.dontPromptMendeleyImport", false);
 pref("extensions.zotero.integration.citationDialogMode", "last-used");
 pref("extensions.zotero.integration.annotationDialogIncludeComments", true);
+pref("extensions.zotero.integration.smallCapsStyleName", "Caps");
 
 // Connector settings
 pref("extensions.zotero.httpServer.enabled", true);

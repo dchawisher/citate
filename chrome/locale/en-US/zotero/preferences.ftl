@@ -73,6 +73,9 @@ preferences-citation-dialog-mode-list =
     .label = List Mode
 preferences-citation-dialog-mode-library =
     .label = Library Mode
+preferences-cite-small-caps-style-name =
+    .value = Default small-caps style:
+preferences-cite-small-caps-style-name-description = Word citations use this character style for CSL small caps. Leave blank to use Word small-caps formatting.
 
 preferences-advanced-enable-local-api =
     .label = Allow other applications on this computer to communicate with { -app-name }

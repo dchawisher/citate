@@ -121,6 +121,11 @@ integration-prefs-automaticCitationUpdates-description = Disabling updates can s
 integration-prefs-automaticJournalAbbeviations =
     .label = Use MEDLINE journal abbreviations
 integration-prefs-automaticJournalAbbeviations-description = The “Journal Abbr” field will be ignored.
+integration-prefs-smallCapsStyleName =
+    .value = Small-caps style:
+integration-prefs-smallCapsStyleName-description = Leave blank to use Word small-caps formatting.
+integration-prefs-tableOfAuthorities =
+    .label = Generate table of authorities entries
 integration-prefs-exportDocument =
     .label = Switch to a Different Word Processor…
 
@@ -138,4 +143,3 @@ first-run-guidance-citationDialog = Type a title, author, and/or year to search 
     After you’ve made your selection, click the bubble or select it via the keyboard and press ↓/Space to show citation options such as page number, prefix, and suffix.
     
     You can also add a page number or other locator by including it with your search terms (e.g., “history { $locator }”) or by typing it after the bubble and pressing { return-or-enter }.
-

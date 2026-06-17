@@ -209,7 +209,16 @@ window.Zotero_File_Interface_Bibliography = new function () {
 			
 			document.getElementById("automaticCitationUpdates-checkbox").checked = !_io.delayCitationUpdates;
 		}
-		
+
+		if (document.getElementById("smallCapsStyleName")) {
+			document.getElementById("smallCapsStyleName").value = _io.smallCapsStyleName ?? "";
+			document.getElementById("smallCapsStyleName").addEventListener('input', _ => window.isPristine = false);
+		}
+
+		if (document.getElementById("tableOfAuthorities")) {
+			document.getElementById("tableOfAuthorities").checked = !!_io.tableOfAuthoritiesEnabled;
+		}
+
 		if (_io.showImportExport) {
 			document.querySelector('#exportImport').hidden = false;
 		}
@@ -323,6 +332,8 @@ window.Zotero_File_Interface_Bibliography = new function () {
 		_io.useEndnotes = styleConfigurator.displayAs == "endnotes" ? 1 : 0;
 		_io.fieldType = (document.getElementById("formatUsingBookmarks").checked ? _io.secondaryFieldType : _io.primaryFieldType);
 		_io.delayCitationUpdates = !document.getElementById("automaticCitationUpdates-checkbox").checked;
+		_io.smallCapsStyleName = document.getElementById("smallCapsStyleName").value.trim();
+		_io.tableOfAuthoritiesEnabled = document.getElementById("tableOfAuthorities").checked;
 	};
 	
 	
