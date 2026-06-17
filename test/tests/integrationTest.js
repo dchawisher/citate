@@ -185,6 +185,7 @@ describe("Zotero.Integration", function () {
 		// This is actually required and current integration code depends on text being non-empty upon insertion.
 		// insertBibliography will fail if there is no placeholder text.
 		this.text = '{Placeholder}';
+		this.toaMarks = [];
 		this.idx = idx;
 		this.adjacent = false;
 		this.wrappedJSObject = this;
@@ -210,6 +211,10 @@ describe("Zotero.Integration", function () {
 		 * @param {Boolean} isRich
 		 */
 		setText: function (text, isRich) {this.text = text},
+		/**
+		 * Sets Word Table of Authorities marks associated with this field.
+		 */
+		setTOAMarks: function (marks) {this.toaMarks = Zotero.Utilities.deepCopy(marks)},
 		/**
 		 * Gets the text inside this field, preferably with formatting, but potentially without
 		 * @returns {String}
@@ -717,6 +722,59 @@ describe("Zotero.Integration", function () {
 				assert.equal(getCiteprocBibliographySpy.lastCall.returnValue[1][0], "Aaaaa. (n.d.). {\\i{}Bbbbb}.");
 
 				getCiteprocBibliographySpy.restore();
+			});
+
+			it('should add Table of Authorities marks for cases and book sections', async function () {
+				var docID = this.test.fullTitle();
+				await initDoc(docID);
+				var doc = applications[docID].doc;
+				let caseItem = await createDataObject('item', {
+					libraryID: Zotero.Libraries.userLibraryID,
+					itemType: 'case',
+					title: 'Alpha v. Beta',
+					date: '2024'
+				});
+				let bookSection = await createDataObject('item', {
+					libraryID: Zotero.Libraries.userLibraryID,
+					itemType: 'bookSection',
+					title: 'Treatise Chapter',
+					date: '2023'
+				});
+
+				setAddEditItems([caseItem, bookSection]);
+				await execCommand('addEditCitation', docID);
+
+				assert.lengthOf(doc.fields[0].toaMarks, 2);
+				assert.sameMembers(doc.fields[0].toaMarks.map(mark => mark.category), [1, 5]);
+				assert.isTrue(doc.fields[0].toaMarks.every(mark => mark.isInitial));
+				assert.isTrue(doc.fields[0].toaMarks.every(mark => !!mark.shortCitation));
+				assert.isTrue(doc.fields[0].toaMarks.every(mark => mark.longCitation.includes('{\\rtf')));
+			});
+
+			it('should promote the first remaining Table of Authorities mark after deletion', async function () {
+				var docID = this.test.fullTitle();
+				await initDoc(docID);
+				var doc = applications[docID].doc;
+				let caseItem = await createDataObject('item', {
+					libraryID: Zotero.Libraries.userLibraryID,
+					itemType: 'case',
+					title: 'Gamma v. Delta',
+					date: '2024'
+				});
+
+				setAddEditItems(caseItem);
+				await execCommand('addEditCitation', docID);
+				await execCommand('addEditCitation', docID);
+
+				assert.isTrue(doc.fields[0].toaMarks[0].isInitial);
+				assert.isFalse(doc.fields[1].toaMarks[0].isInitial);
+
+				await doc.fields[0].delete();
+				await execCommand('refresh', docID);
+
+				assert.lengthOf(doc.fields, 1);
+				assert.isTrue(doc.fields[0].toaMarks[0].isInitial);
+				assert.equal(doc.fields[0].toaMarks[0].category, 1);
 			});
 			
 			describe('when original citation text has been modified', function () {
@@ -1254,6 +1312,28 @@ describe("Zotero.Integration", function () {
 			// Make sure we are not triggering debug traces in Utilities.htmlSpecialChars()
 			assert.isFalse(Zotero.debug.calledWith(sinon.match.string, 1));
 			Zotero.debug.restore();
+		});
+
+		it('should persist a false Table of Authorities preference in XML document data', function () {
+			var data = new Zotero.Integration.DocumentData();
+			data.sessionID = "owl-sesh";
+			data.zoteroVersion = Zotero.version;
+			data.dataVersion = 3;
+			data.style = {
+				styleID,
+				locale: 'en-US',
+				hasBibliography: false,
+				bibliographyStyleHasBeenSet: true
+			};
+			data.prefs = {
+				noteType: 1,
+				fieldType: "Field",
+				tableOfAuthoritiesEnabled: false
+			};
+
+			var processedData = new Zotero.Integration.DocumentData(data.serialize());
+
+			assert.isFalse(processedData.prefs.tableOfAuthoritiesEnabled);
 		});
 		
 		it('should properly serialize document data to JSON (data ver 4)', function () {

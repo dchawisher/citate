@@ -61,6 +61,14 @@ const DELAYED_CITATION_HTML_STYLING_END = "</div>"
 
 const EXPORTED_DOCUMENT_MARKER = "ZOTERO_TRANSFER_DOCUMENT";
 
+const TABLE_OF_AUTHORITIES_PREF = "tableOfAuthoritiesEnabled";
+const TABLE_OF_AUTHORITIES_CATEGORIES = {
+	case: 1,
+	legal_case: 1,
+	bookSection: 5,
+	chapter: 5
+};
+
 const NOTE_CITATION_PLACEHOLDER_LINK = 'https://www.zotero.org/?';
 
 const TEMPLATE_VERSIONS = {
@@ -1256,6 +1264,7 @@ Zotero.Integration.Session.prototype.updateDocument = async function (forceCitat
 	
 	this.progressBar.start();
 	await this._updateCitations();
+	await this._updateTOAMarks();
 	this.progressBar.finishSegment();
 	this.progressBar.start();
 	await this._updateDocument(forceCitations, forceBibliography, ignoreCitationChanges)
@@ -1422,6 +1431,7 @@ Zotero.Integration.Session.prototype._updateDocument = async function (forceCita
 			if (serializedCitation != citation.properties.field) {
 				await citationField.setCode(serializedCitation);
 			}
+			await citationField.setTOAMarks(citation.toaMarks || []);
 			nUpdated++;
 		}
 		else {
@@ -1972,6 +1982,9 @@ Zotero.Integration.Session.prototype.displayAlert = async function () {
 Zotero.Integration.Session.prototype.setData = async function (data, resetStyle) {
 	var oldStyle = (this.data && this.data.style ? this.data.style : false);
 	this.data = data;
+	if (this.data.prefs[TABLE_OF_AUTHORITIES_PREF] === undefined) {
+		this.data.prefs[TABLE_OF_AUTHORITIES_PREF] = true;
+	}
 	this.data.sessionID = this.sessionID;
 	if (data.style.styleID && (!oldStyle || oldStyle.styleID != data.style.styleID || resetStyle)) {
 		try {
@@ -2291,6 +2304,105 @@ Zotero.Integration.Session.prototype._updateCitations = async function () {
 		}
 		[citations, fieldToCitationIdxMapping, citationToFieldIdxMapping] =
 			this.getCiteprocLists();
+	}
+}
+
+Zotero.Integration.Session.prototype._getTOACategory = function (citationItem) {
+	let type;
+	if (citationItem.itemData && citationItem.itemData.type) {
+		type = citationItem.itemData.type;
+	}
+	else if (typeof citationItem.id == "number") {
+		let item = Zotero.Items.get(citationItem.id);
+		if (item) {
+			type = Zotero.ItemTypes.getName(item.itemTypeID);
+		}
+	}
+	return TABLE_OF_AUTHORITIES_CATEGORIES[type] || false;
+}
+
+Zotero.Integration.Session.prototype._getTOAShortCitation = function (citationItem, citationsPre) {
+	let citation = {
+		citationID: Zotero.Utilities.randomString(),
+		citationItems: [{ id: citationItem.id }],
+		properties: {}
+	};
+	return this.style.previewCitationCluster(citation, citationsPre, [], "text");
+}
+
+Zotero.Integration.Session.prototype._getTOALongCitation = function (citationItem) {
+	let style = Zotero.Styles.get(this.data.style.styleID);
+	let cslEngine = style.getCiteProc(this.data.style.locale, "rtf", {
+		automaticJournalAbbreviations: this.data.prefs.automaticJournalAbbreviations,
+	});
+	try {
+		// Keep DOI/URL behavior aligned with the main integration engine.
+		cslEngine.opt.development_extensions.wrap_url_and_doi = false;
+		cslEngine.updateItems([citationItem.id]);
+		let bibliography = Zotero.Cite.makeFormattedBibliography(cslEngine, "rtf");
+		if (bibliography) {
+			return bibliography;
+		}
+		return cslEngine.previewCitationCluster(
+			{ citationItems: [{ id: citationItem.id }], properties: {} },
+			[],
+			[],
+			"rtf"
+		);
+	}
+	finally {
+		if (cslEngine.free) {
+			cslEngine.free();
+		}
+	}
+}
+
+Zotero.Integration.Session.prototype._updateTOAMarks = async function () {
+	if (!this.data.prefs[TABLE_OF_AUTHORITIES_PREF]) {
+		for (let index in this.citationsByIndex) {
+			this.citationsByIndex[index].toaMarks = [];
+		}
+		return;
+	}
+
+	let citationsPre = this.getCiteprocLists()[0];
+	let firstSeen = new Set();
+	let shortCitationCache = new Map();
+	let longCitationCache = new Map();
+
+	for (let index of Object.keys(this.citationsByIndex).sort((a, b) => a - b)) {
+		let citation = this.citationsByIndex[index];
+		let toaMarks = [];
+		for (let citationItem of citation.citationItems) {
+			let category = this._getTOACategory(citationItem);
+			if (!category) {
+				continue;
+			}
+
+			let itemKey = `${citationItem.id}`;
+			if (!shortCitationCache.has(itemKey)) {
+				shortCitationCache.set(itemKey, this._getTOAShortCitation(citationItem, citationsPre));
+			}
+
+			let isInitial = !firstSeen.has(itemKey);
+			firstSeen.add(itemKey);
+
+			let longCitation = "";
+			if (isInitial) {
+				if (!longCitationCache.has(itemKey)) {
+					longCitationCache.set(itemKey, this._getTOALongCitation(citationItem));
+				}
+				longCitation = longCitationCache.get(itemKey);
+			}
+
+			toaMarks.push({
+				shortCitation: shortCitationCache.get(itemKey),
+				longCitation,
+				category,
+				isInitial
+			});
+		}
+		citation.toaMarks = toaMarks;
 	}
 }
 
@@ -2691,7 +2803,7 @@ Zotero.Integration.DocumentData.prototype.serialize = function () {
 	// Otherwise default to XML for now
 	var prefs = "";
 	for (var pref in this.prefs) {
-		if (!this.prefs[pref]) continue;
+		if (!this.prefs[pref] && pref != TABLE_OF_AUTHORITIES_PREF) continue;
 		prefs += `<pref name="${Zotero.Utilities.htmlSpecialChars(pref)}" `+
 			`value="${Zotero.Utilities.htmlSpecialChars(this.prefs[pref].toString())}"/>`;
 	}
@@ -2977,9 +3089,17 @@ Zotero.Integration.Field = class {
 		await this._field.setText(text, isRich);
 		return isRich;
 	}
+
+	async setTOAMarks(marks) {
+		if (!this._field.setTOAMarks) {
+			return false;
+		}
+		await this._field.setTOAMarks(marks);
+		return true;
+	}
 };
 Zotero.Integration.Field.INTERFACE = ['delete', 'removeCode', 'select', 'setText',
-	'getText', 'setCode', 'getCode', 'equals', 'getNoteIndex', 'isAdjacentToNextField'];
+	'getText', 'setCode', 'getCode', 'setTOAMarks', 'equals', 'getNoteIndex', 'isAdjacentToNextField'];
 
 /**
  * Load existing field in document and return correct instance of field type
