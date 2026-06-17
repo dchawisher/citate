@@ -111,7 +111,7 @@ var CSL = {
         "amend.": "amendment",
         "annot.": "annotation",
         "app.": "appendix",
-        "art.": "article",
+        "art.": "article-locator",
         "bibliog.": "bibliography",
         "bk.": "book",
         "ch.": "chapter",
@@ -146,7 +146,7 @@ var CSL = {
         "subsec.": "subsection",
         "supp.": "supplement",
         "tbl.": "table",
-        "tit.": "title",
+        "tit.": "title-locator",
         "vol.": "volume"
     },
     STATUTE_SUBDIV_STRINGS_REVERSE: {
@@ -161,6 +161,7 @@ var CSL = {
         "annotation": "annot.",
         "appendix": "app.",
         "article": "art.",
+        "article-locator": "art.",
         "bibliography": "bibliog.",
         "book": "bk.",
         "chapter": "ch.",
@@ -195,6 +196,7 @@ var CSL = {
         "supplement": "supp.",
         "table": "tbl.",
         "title": "tit.",
+        "title-locator": "tit.",
         "volume": "vol."
     },
 
@@ -208,7 +210,7 @@ var CSL = {
         "amend": "amendment",
         "annot": "annotation",
         "app": "appendix",
-        "art": "article",
+        "art": "article-locator",
         "bibliog": "bibliography",
         "bk": "book",
         "ch": "chapter",
@@ -243,7 +245,7 @@ var CSL = {
         "subsec": "subsection",
         "supp": "supplement",
         "tbl": "table",
-        "tit": "title",
+        "tit": "title-locator",
         "vol": "volume"
     },
     MODULE_MACROS: {
@@ -301,7 +303,7 @@ var CSL = {
         }
     },
 
-    MULTI_FIELDS: ["event", "publisher", "publisher-place", "event-place", "title", "container-title", "collection-title", "event-title", "original-title", "part-title", "reviewed-title", "volume-title", "authority","genre","title-short","medium","country","jurisdiction","archive","archive-place"],
+    MULTI_FIELDS: ["archive", "archive_collection", "archive_location", "archive-place", "authority", "collection-title", "container-title", "country", "division", "edition", "event", "event-place", "event-title", "genre", "jurisdiction", "medium", "original-publisher", "original-publisher-place", "original-title", "part-title", "publisher", "publisher-place", "reviewed-genre", "reviewed-title", "section", "source", "title", "title-short", "volume-title"],
 
     LangPrefsMap: {
         "title":"titles",
@@ -1794,53 +1796,31 @@ CSL.XmlJSON.prototype.nodeCopy = function (myjson,clone) {
     return clone;
 }
 
-CSL.XmlJSON._nodesByNameCaches = new WeakMap();
-
-CSL.XmlJSON.prototype.getNodesByName = function (myjson,name,nameattrval) {
+CSL.XmlJSON.prototype.getNodesByName = function (myjson,name,nameattrval,ret) {
     //print("getNodesByName()");
+    var nodes, node, pos, len;
+    if (!ret) {
+        var ret = [];
+    }
     if (!myjson || !myjson.children) {
-        return [];
+        return ret;
     }
-
-    let getCache = (myjson) => {
-        if (CSL.XmlJSON._nodesByNameCaches.has(myjson)) {
-            return CSL.XmlJSON._nodesByNameCaches.get(myjson);
-        }
-
-        let cache = new Map();
-        CSL.XmlJSON._nodesByNameCaches.set(myjson, cache);
-
-        let name = myjson.name;
-        if (!cache.has(name)) {
-            cache.set(name, []);
-        }
-        cache.get(name).push(myjson);
-
-        for (let child of myjson.children) {
-            if (typeof child !== "object") continue;
-            let childCache = getCache(child);
-            // Copy cache entries upwards
-            for (let [cacheKey, nodes] of childCache) {
-                if (!cache.has(cacheKey)) {
-                    cache.set(cacheKey, []);
-                }
-                cache.get(cacheKey).push(...nodes);
+    if (name === myjson.name) {
+        if (nameattrval) {
+            if (nameattrval === myjson.attrs.name) {
+                ret.push(myjson);
             }
+        } else {
+            ret.push(myjson);
         }
-
-        return cache;
-    };
-    
-    let cache = getCache(myjson);
-    let nodes = cache.get(name);
-    if (!nodes) {
-        return [];
     }
-    if (nameattrval) {
-        return nodes.filter(node => node.attrs.name === nameattrval);
-    } else {
-        return Array.from(nodes);
+    for (var i=0,ilen=myjson.children.length;i<ilen;i+=1){
+        if ("object" !== typeof myjson.children[i]) {
+            continue;
+        }
+        this.getNodesByName(myjson.children[i],name,nameattrval,ret);
     }
+    return ret;
 }
 
 CSL.XmlJSON.prototype.nodeNameIs = function (myjson,name) {
@@ -2993,19 +2973,7 @@ CSL.expandMacro = function (macro_key_token, target) {
         CSL.buildMacro.call(this, mytarget, macro_nodes);
         CSL.configureMacro.call(this, mytarget);
     }
-    if (this.build.extension) {
-        var func = (function(macro_name) {
-            return function (state, Item, item) {
-                var next = 0;
-                while (next < state.sort_macros[macro_name].length) {
-                    next = CSL.tokenExec.call(state, state.sort_macros[macro_name][next], Item, item);
-                }
-            };
-        }(mkey));
-        var text_node = new CSL.Token("text", CSL.SINGLETON);
-        text_node.execs.push(func);
-        target.push(text_node);
-    } else {
+    if (!this.build.extension) {
         var func = (function(macro_name) {
             return function (state, Item, item) {
                 var next = 0;
@@ -3043,16 +3011,7 @@ CSL.expandMacro = function (macro_key_token, target) {
 CSL.getMacroTarget = function (mkey) {
     var mytarget = false;
     if (this.build.extension) {
-        // Cache sort-mode macro expansions separately, just like non-sort macros.
-        // This avoids duplicating tokens when the same macro is referenced by
-        // multiple sort keys.
-        if (!this.sort_macros) {
-            this.sort_macros = {};
-        }
-        if (!this.sort_macros[mkey]) {
-            mytarget = [];
-            this.sort_macros[mkey] = mytarget;
-        }
+        mytarget = this[this.build.root + this.build.extension].tokens;
     } else if (!this.macros[mkey]) {
         mytarget = [];
         this.macros[mkey] = mytarget;
@@ -3072,7 +3031,9 @@ CSL.buildMacro = function (mytarget, macro_nodes) {
 };
 
 CSL.configureMacro = function (mytarget) {
-    this.configureTokenList(mytarget);
+    if (!this.build.extension) {
+        this.configureTokenList(mytarget);
+    }
 };
 
 
@@ -4784,7 +4745,7 @@ CSL.Doppeler = function(rexStr, stringMangler) {
                 match[i] = "";
             }
             var tag = match[i];
-            if (tag === "\'" && split[i+1].length > 0) {
+            if (tag === "\'" && split[i + 1].length > 0 && split[i + 1][0] !== " ") {
                 // Fixes https://forums.zotero.org/discussion/comment/294317
                 split[i+1] = match[i] + split[i+1];
                 match[i] = "";
@@ -15956,10 +15917,20 @@ CSL.Attributes["@locator"] = function (state, arg) {
     trylabels = trylabels.split(/\s+/);
     // Strip off any boolean prefix.
     var maketest = function (trylabel) {
+        if (trylabel === "article") {
+            trylabel = "article-locator";
+        } else if (trylabel === "title") {
+            trylabel = "title-locator";
+        }
         return function(Item, item) {
             var label;
             state.processNumber(false, item, "locator");
             label = state.tmp.shadow_numbers.locator.label;
+            // If item.label is not in CSL.STATUTE_SUBDIV_STRINGS_REVERSE,
+            // the label is undefined here.
+            if (!label) {
+                label = item && item.label ? item.label : "page";
+            }
             if (label && trylabel === label) {
                 return true;
             } else {

@@ -40,46 +40,7 @@
 
 ## 2. Build & run
 
-Prereqs: **Git**, **Git LFS** (`git lfs` must not error), **Node 18+**. POSIX shell assumed.
-Windows builds require the upstream Windows notes page first (most devs build under WSL2 and
-run the produced Windows binary). The Word-for-Windows COM connector can only be *tested* on
-real Windows + Office.
-
-```sh
-# from a fresh clone of THIS repo, with submodules:
-app/scripts/check_requirements      # verify toolchain; you only need the "build" reqs, not "distribution"
-npm i                               # Node 18+
-app/scripts/build_and_run -r        # build + launch with debug output + error console
-```
-
-- Build output (unpackaged): `app/staging/`
-  - Linux: `app/staging/Zotero_linux-x86_64/zotero`
-  - Windows: `app/staging/Zotero_win-x64/zotero.exe`
-  - Mac: `app/staging/Zotero.app/Contents/MacOS/zotero`
-- Helper script flags: `-r` rebuild · `-d` include Firefox dev tools + open Browser Toolbox ·
-  `-b` skip bundled styles/translators (faster startup when not needed).
-- If `npm run build` throws `ERR_OSSL_EVP_UNSUPPORTED`, set
-  `NODE_OPTIONS=--openssl-legacy-provider`.
-- Use a dedicated dev profile via `ZOTERO_PROFILE` so you never touch a real library.
-
-### Windows Word connector build from WSL
-
-The Word-for-Windows connector is a native Visual Studio project and must be built on real
-Windows with Microsoft Word installed. A full Visual Studio IDE is not required; **Visual Studio
-Build Tools 2022** works if it includes MSVC v143, a Windows SDK, and the x86/x64 MFC component.
-
-For local WSL development, it is acceptable to create an ignored helper under `tmp/`, for example:
-
-```sh
-./tmp/build-winword-integration.sh            # Release x64
-./tmp/build-winword-integration.sh Release Win32
-./tmp/build-winword-integration.sh Debug x64
-```
-
-That helper should call Windows `cmd.exe`, use `vswhere.exe` to locate Build Tools, call
-`VsDevCmd.bat`, and run `msbuild` on
-`app/modules/zotero-word-for-windows-integration/build/zoteroWinWordIntegration/zoteroWinWordIntegration.sln`.
-Keep such helpers in `tmp/` so they stay local and gitignored.
+We have a ./tmp/rebuild-and-run-win-zotero.sh builder/runner that rebuilds both Zotero and the WinWord DLL 
 
 **Always confirm a clean 9.0.5 baseline builds and launches before making changes**, so any
 breakage is attributable to our diff and not the environment.
@@ -214,3 +175,4 @@ No core code changes — only test items and CSL styles.
   to regress silently.
 - Don't register this build as the system `zotero://` handler or default file handler on a
   machine that also runs real Zotero.
+- Your git runner is having trouble with networking due to WSL issues. When asked to commit/push, commit everything and then give the user command(s) they can copy/paste into another terminal to push.
