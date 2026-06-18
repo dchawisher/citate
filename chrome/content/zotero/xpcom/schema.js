@@ -658,8 +658,9 @@ Zotero.Schema = new function () {
 			}
 		}
 		for (let cslField in data.csl.fields.date) {
-			let zoteroField = data.csl.fields.date[cslField];
-			Zotero.Schema.CSL_FIELD_MAPPINGS_REVERSE[zoteroField] = cslField;
+			for (let zoteroField of data.csl.fields.date[cslField]) {
+				Zotero.Schema.CSL_FIELD_MAPPINGS_REVERSE[zoteroField] = cslField;
+			}
 		}
 	}
 	
@@ -747,6 +748,60 @@ Zotero.Schema = new function () {
 		);
 		
 		Zotero.debug(`Migrated fields from Extra for ${items.length} items in ${new Date() - t} ms`);
+	};
+
+	this.normalizeJurisdictionFields = async function () {
+		let fieldID = Zotero.ItemFields.getID('jurisdiction');
+		if (!fieldID) {
+			return;
+		}
+
+		let rows = await Zotero.DB.queryAsync(
+			"SELECT itemID, valueID, value FROM itemData "
+				+ "JOIN itemDataValues USING (valueID) "
+				+ "WHERE fieldID=?",
+			fieldID
+		);
+		let changed = 0;
+		await Zotero.DB.executeTransaction(async function () {
+			for (let row of rows) {
+				let normalized = Zotero.Utilities.Item.normalizeJurisdiction(row.value, { silent: true });
+				if (normalized === row.value) {
+					continue;
+				}
+
+				let valueID = await Zotero.DB.valueQueryAsync(
+					"SELECT valueID FROM itemDataValues WHERE value=?",
+					normalized
+				);
+				if (!valueID) {
+					valueID = Zotero.ID.get('itemDataValues');
+					await Zotero.DB.queryAsync(
+						"INSERT INTO itemDataValues VALUES (?, ?)",
+						[valueID, normalized]
+					);
+				}
+				await Zotero.DB.queryAsync(
+					"UPDATE itemData SET valueID=? WHERE itemID=? AND fieldID=?",
+					[valueID, row.itemID, fieldID]
+				);
+				await Zotero.DB.queryAsync(
+					"UPDATE items SET synced=0 WHERE itemID=?",
+					row.itemID
+				);
+				changed++;
+			}
+
+			if (changed) {
+				await Zotero.DB.queryAsync(
+					"DELETE FROM itemDataValues WHERE valueID NOT IN (SELECT valueID FROM itemData)"
+				);
+			}
+		});
+
+		if (changed) {
+			Zotero.debug(`Normalized ${changed} Juris-Lit jurisdiction field value${changed == 1 ? "" : "s"}`);
+		}
 	};
 	
 	

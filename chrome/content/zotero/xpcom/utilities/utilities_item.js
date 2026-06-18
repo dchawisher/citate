@@ -124,6 +124,9 @@ var Utilities_Item = {
 					else if (field == 'extra') {
 						value = Zotero.Utilities.Item.extraToCSL(value);
 					}
+					else if (variable == 'jurisdiction') {
+						value = Zotero.Utilities.Item.normalizeJurisdiction(value);
+					}
 
 					// Strip enclosing quotes
 					if(value.charAt(0) == '"' && value.indexOf('"', 1) == value.length - 1) {
@@ -182,22 +185,34 @@ var Utilities_Item = {
 			}
 		}
 
-		// get date variables
-		for(var variable in Zotero.Schema.CSL_DATE_MAPPINGS) {
-			var date = zoteroItem[Zotero.Schema.CSL_DATE_MAPPINGS[variable]];
-			if (!date) {
-				var typeSpecificFieldID = Zotero.ItemFields.getFieldIDFromTypeAndBase(itemTypeID, Zotero.Schema.CSL_DATE_MAPPINGS[variable]);
-				if (typeSpecificFieldID) {
-					date = zoteroItem[Zotero.ItemFields.getName(typeSpecificFieldID)];
+			// get date variables
+			for(var variable in Zotero.Schema.CSL_DATE_MAPPINGS) {
+				let fields = Zotero.Schema.CSL_DATE_MAPPINGS[variable];
+				if (!Array.isArray(fields)) {
+					fields = [fields];
 				}
-			}
+				var date, zoteroDateField;
+				for (let field of fields) {
+					date = zoteroItem[field];
+					zoteroDateField = field;
+					if (!date) {
+						var typeSpecificFieldID = Zotero.ItemFields.getFieldIDFromTypeAndBase(itemTypeID, field);
+						if (typeSpecificFieldID) {
+							zoteroDateField = Zotero.ItemFields.getName(typeSpecificFieldID);
+							date = zoteroItem[zoteroDateField];
+						}
+					}
+					if (date) {
+						break;
+					}
+				}
 
-			if(date) {
-				// Convert UTC timestamp to local timestamp for access date
-				if (Zotero.Schema.CSL_DATE_MAPPINGS[variable] == 'accessDate' && !Zotero.Date.isSQLDate(date)) {
-					// Accept ISO date
-					if (Zotero.Date.isISODate(date)) {
-						let d = Zotero.Date.isoToDate(date);
+				if(date) {
+					// Convert UTC timestamp to local timestamp for access date
+					if (zoteroDateField == 'accessDate' && !Zotero.Date.isSQLDate(date)) {
+						// Accept ISO date
+						if (Zotero.Date.isISODate(date)) {
+							let d = Zotero.Date.isoToDate(date);
 						date = Zotero.Date.dateToSQL(d, true);
 					}
 					let localDate = Zotero.Date.sqlToDate(date, true);
@@ -316,10 +331,17 @@ var Utilities_Item = {
 		// map text fields
 		for (let variable in Zotero.Schema.CSL_TEXT_MAPPINGS) {
 			if(variable in cslItem) {
+				if (variable == 'jurisdiction' && !isZoteroItem) {
+					item.jurisdiction = Zotero.Utilities.Item.normalizeJurisdiction(cslItem[variable]);
+					continue;
+				}
 				let textMappings = Zotero.Schema.CSL_TEXT_MAPPINGS[variable];
 				for(var i=0; i<textMappings.length; i++) {
 					var field = textMappings[i];
 					var fieldID = Zotero.ItemFields.getID(field);
+					if (!fieldID) {
+						continue;
+					}
 
 					if(Zotero.ItemFields.isBaseField(fieldID)) {
 						var newFieldID = Zotero.ItemFields.getFieldIDFromTypeAndBase(itemTypeID, fieldID);
@@ -327,13 +349,16 @@ var Utilities_Item = {
 					}
 
 					if(Zotero.ItemFields.isValidForType(fieldID, itemTypeID)) {
+						let value = variable == 'jurisdiction'
+							? Zotero.Utilities.Item.normalizeJurisdiction(cslItem[variable])
+							: cslItem[variable];
 						// TODO: Convert restrictive Extra cheater syntax ('original-date: 2018')
 						// to nicer format we allow ('Original Date: 2018'), unless we've added
 						// those fields before we get to that
 						if(isZoteroItem) {
-							item.setField(fieldID, cslItem[variable]);
+							item.setField(fieldID, value);
 						} else {
-							item[field] = cslItem[variable];
+							item[field] = value;
 						}
 
 						break;
@@ -387,19 +412,29 @@ var Utilities_Item = {
 			}
 		}
 
-		// get date variables
-		for (let variable in Zotero.Schema.CSL_DATE_MAPPINGS) {
-			if(variable in cslItem) {
-				let field = Zotero.Schema.CSL_DATE_MAPPINGS[variable];
-				let fieldID = Zotero.ItemFields.getID(field);
-				let cslDate = cslItem[variable];
-				if(Zotero.ItemFields.isBaseField(fieldID)) {
-					var newFieldID = Zotero.ItemFields.getFieldIDFromTypeAndBase(itemTypeID, fieldID);
-					if(newFieldID) fieldID = newFieldID;
-				}
+			// get date variables
+			for (let variable in Zotero.Schema.CSL_DATE_MAPPINGS) {
+				if(variable in cslItem) {
+					let fields = Zotero.Schema.CSL_DATE_MAPPINGS[variable];
+					if (!Array.isArray(fields)) {
+						fields = [fields];
+					}
+					let field, fieldID;
+					for (field of fields) {
+						fieldID = Zotero.ItemFields.getID(field);
+						if(Zotero.ItemFields.isBaseField(fieldID)) {
+							var newFieldID = Zotero.ItemFields.getFieldIDFromTypeAndBase(itemTypeID, fieldID);
+							if(newFieldID) fieldID = newFieldID;
+						}
+						if(Zotero.ItemFields.isValidForType(fieldID, itemTypeID)) {
+							field = Zotero.ItemFields.getName(fieldID);
+							break;
+						}
+					}
+					let cslDate = cslItem[variable];
 
-				if(Zotero.ItemFields.isValidForType(fieldID, itemTypeID)) {
-					var date = "";
+					if(Zotero.ItemFields.isValidForType(fieldID, itemTypeID)) {
+						var date = "";
 					if(cslDate.literal || cslDate.raw) {
 						date = cslDate.literal || cslDate.raw;
 						if(variable === "accessed") {
@@ -653,6 +688,144 @@ var Utilities_Item = {
 		return t;
 	},
 
+	_jurisdictionData: null,
+
+	_loadJurisdictionData: function () {
+		if (Utilities_Item._jurisdictionData) {
+			return Utilities_Item._jurisdictionData;
+		}
+
+		let data = {
+			byID: new Map(),
+			idsByLength: [],
+			searchRows: []
+		};
+		Utilities_Item._jurisdictionData = data;
+
+		if (!Zotero.File || !Zotero.File.getContentsFromURL) {
+			return data;
+		}
+
+		let json;
+		try {
+			json = Zotero.File.getContentsFromURL("resource://zotero/schema/juris-lit/jurisdictions/juris-us-map.json");
+		}
+		catch (e) {
+			Zotero.debug(`Unable to load Juris-Lit jurisdiction map: ${e}`, 2);
+			return data;
+		}
+
+		let obj = JSON.parse(json);
+		let fullIdVals = {};
+		let fullNameVals = {};
+		let jurisdictions = obj.jurisdictions.default || [];
+		for (let i = 0; i < jurisdictions.length; i++) {
+			let jurisdiction = jurisdictions[i];
+			let parentPos = jurisdiction[2];
+			if (parentPos === null) {
+				fullIdVals[i] = jurisdiction[0];
+				fullNameVals[i] = jurisdiction[1] + "|" + jurisdiction[0].toUpperCase();
+			}
+			else {
+				fullIdVals[i] = fullIdVals[parentPos] + ":" + jurisdiction[0];
+				fullNameVals[i] = fullNameVals[parentPos] + "|" + jurisdiction[1];
+			}
+
+			let id = fullIdVals[i].toLowerCase();
+			let name = fullNameVals[i];
+			let shortName = name;
+			if (name.split("|").length > 2) {
+				shortName = name.slice(name.indexOf("|") + 1);
+			}
+			let row = { id, name, shortName };
+			data.byID.set(id, row);
+			data.searchRows.push(row);
+		}
+
+		data.idsByLength = [...data.byID.keys()].sort((a, b) => b.length - a.length);
+		return data;
+	},
+
+	normalizeJurisdiction: function (value, options = {}) {
+		if (!value) {
+			return value;
+		}
+		let original = "" + value;
+		let trimmed = original.trim();
+		let lower = trimmed.toLowerCase();
+		let data = Utilities_Item._loadJurisdictionData();
+
+		if (data.byID.has(lower)) {
+			return lower;
+		}
+
+		let recoverKnownKey = (candidate, offset) => {
+			let candidateLower = candidate.toLowerCase();
+			for (let key of data.idsByLength) {
+				if (!candidateLower.startsWith(key)) {
+					continue;
+				}
+				let rest = trimmed.slice(offset + key.length);
+				let row = data.byID.get(key);
+				if (!rest
+					|| /^[\s|:]/.test(rest)
+					|| (row && rest.toLowerCase().startsWith(row.name.toLowerCase()))
+				) {
+					return key;
+				}
+			}
+			return false;
+		};
+
+		let recovered = recoverKnownKey(trimmed, 0);
+		if (recovered) {
+			return recovered;
+		}
+
+		let prefixed = lower.match(/^\d+/);
+		if (prefixed) {
+			recovered = recoverKnownKey(trimmed.slice(prefixed[0].length), prefixed[0].length);
+			if (recovered) {
+				return recovered;
+			}
+		}
+
+		if (!options.silent) {
+			Zotero.debug(`Unable to normalize jurisdiction value '${original}'`, 2);
+		}
+		return original;
+	},
+
+	jurisdictionNameFromID: function (id, longForm) {
+		if (!id) {
+			return "";
+		}
+		let data = Utilities_Item._loadJurisdictionData();
+		let row = data.byID.get(("" + id).toLowerCase());
+		return row ? (longForm ? row.name : row.shortName) : "";
+	},
+
+	searchJurisdictions: function (query, options = {}) {
+		let data = Utilities_Item._loadJurisdictionData();
+		let limit = options.limit || 50;
+		let normalized = (query || "").toLowerCase().trim();
+		let tokens = normalized ? normalized.split(/\s+/) : [];
+		let matches = rows => rows.filter(row => {
+			if (!tokens.length) {
+				return true;
+			}
+			let haystack = (row.id + " " + row.name + " " + row.shortName).toLowerCase();
+			return tokens.every(token => haystack.includes(token));
+		});
+
+		let rows = matches(data.searchRows.filter(row => row.id == "us" || row.id.startsWith("us:")));
+		if (!rows.length) {
+			rows = matches(data.searchRows);
+		}
+
+		return rows.slice(0, limit);
+	},
+
 	/**
 	 * Preprocess Zotero item extra field for passing to citeproc-js for extra CSL properties
 	 * @param extra
@@ -869,6 +1042,9 @@ var Utilities_Item = {
 				|| field === "seeAlso") continue;
 
 			var val = item[field];
+			if (field === 'jurisdiction') {
+				val = Zotero.Utilities.Item.normalizeJurisdiction(val);
+			}
 
 			if(field === "itemType") {
 				newItem[field] = val;

@@ -684,6 +684,7 @@ const { CommandLineOptions } = ChromeUtils.importESModule("chrome://zotero/conte
 			await Zotero.ID.init();
 			await Zotero.ItemTypes.init();
 			await Zotero.ItemFields.init();
+			await Zotero.Schema.normalizeJurisdictionFields();
 			await Zotero.CreatorTypes.init();
 			await Zotero.FileTypes.init();
 			await Zotero.CharacterSets.init();
@@ -993,6 +994,10 @@ const { CommandLineOptions } = ChromeUtils.importESModule("chrome://zotero/conte
 
 	this.getStylesDirectory = function () {
 		return Zotero.File.pathToFile(Zotero.DataDirectory.getSubdirectory('styles', true));
+	}
+	
+	this.getStyleModulesDirectory = function () {
+		return Zotero.File.pathToFile(Zotero.DataDirectory.getSubdirectory('style-modules', true));
 	}
 	
 	this.getTranslatorsDirectory = function () {

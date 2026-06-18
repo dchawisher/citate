@@ -52,8 +52,9 @@ const Schema = {
 			}
 		}
 		for (let cslField in data.csl.fields.date) {
-			let zoteroField = data.csl.fields.date[cslField];
-			Zotero.Schema.CSL_FIELD_MAPPINGS_REVERSE[zoteroField] = cslField;
+			for (let zoteroField of data.csl.fields.date[cslField]) {
+				Zotero.Schema.CSL_FIELD_MAPPINGS_REVERSE[zoteroField] = cslField;
+			}
 		}
 	}
 };

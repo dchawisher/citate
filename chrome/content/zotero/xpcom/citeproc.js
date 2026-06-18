@@ -371,6 +371,7 @@ var CSL = {
     
     FIELD_CATEGORY_REMAP: {
         "title": "title",
+        "authority": "institution-part",
         "container-title": "container-title",
         "collection-title": "collection-title",
         "country": "place",
@@ -1482,24 +1483,20 @@ var CSL = {
             var country = attributes["@country"];
             var courts = attributes["@courts"];
             
-            // Okay, this is a hack.
-            // If state.registry IS NOT yet defined, this is an in-style declaration.
-            // If state.registry IS defined, this is an in-module declaration.
-            var classType = "court_key_classes";
-            if (state.registry) {
-                classType = "court_condition_classes";
-            }
-            
             if (cls && country && courts) {
                 courts = courts.trim().split(/\s+/);
-                if (!state.locale[lang].opts[classType]) {
-                    state.locale[lang].opts[classType] = {};
-                }
-                if (!state.locale[lang].opts[classType][country]) {
-                    state.locale[lang].opts[classType][country] = {};
-                }
-                for (var i=0,ilen=courts.length;i<ilen;i++) {
-                    state.locale[lang].opts[classType][country][courts[i]] = cls;
+                var classTypes = ["court_key_classes", "court_condition_classes"];
+                for (var j=0,jlen=classTypes.length;j<jlen;j++) {
+                    var classType = classTypes[j];
+                    if (!state.locale[lang].opts[classType]) {
+                        state.locale[lang].opts[classType] = {};
+                    }
+                    if (!state.locale[lang].opts[classType][country]) {
+                        state.locale[lang].opts[classType][country] = {};
+                    }
+                    for (var i=0,ilen=courts.length;i<ilen;i++) {
+                        state.locale[lang].opts[classType][country][courts[i]] = cls;
+                    }
                 }
             }
         }
@@ -17960,6 +17957,23 @@ CSL.Transform = function (state) {
         }
         return ret;
     }
+    
+    function getTextVariableValue(Item, field) {
+        var value = Item[field];
+        if (["authority", "committee"].indexOf(field) > -1 && value && value.length) {
+            var names = [];
+            for (var i = 0, ilen = value.length; i < ilen; i += 1) {
+                var name = value[i];
+                if (name.literal) {
+                    names.push(name.literal);
+                } else {
+                    names.push(CSL.Util.Names.getRawName(name));
+                }
+            }
+            return names.join("; ");
+        }
+        return value;
+    }
 
     // Internal functions
     function getTextSubField (Item, field, locale_type, use_default, stopOrig, family_var) {
@@ -18006,7 +18020,7 @@ CSL.Transform = function (state) {
 
             if (locale_type === 'locale-orig') {
                 if (!stopOrig) {
-                    ret.name = Item[field];
+                    ret.name = getTextVariableValue(Item, field);
                     ret.usedOrig = false;
                 }
                 hasVal = true;
@@ -18014,7 +18028,7 @@ CSL.Transform = function (state) {
             } else if (use_default && ("undefined" === typeof opts || opts.length === 0)) {
                 // If we want the original, or if we don't have any specific guidance and we 
                 // definitely want output, just return the original value.
-                ret.name = Item[field];
+                ret.name = getTextVariableValue(Item, field);
                 ret.usedOrig = true;
                 hasVal = true;
                 usingOrig = true;
@@ -18041,7 +18055,7 @@ CSL.Transform = function (state) {
                     }
                 }
                 if (!ret.name && use_default) {
-                    ret = {name:Item[field], usedOrig:true, locale:getFieldLocale(Item,field)};
+                    ret = {name:getTextVariableValue(Item, field), usedOrig:true, locale:getFieldLocale(Item,field)};
                     usingOrig = true;
                 }
             }
@@ -20230,11 +20244,11 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
             info.plural = 0;
         }
         
-        var m = val.match(/^([0-9]*[a-zA-Z]+0*)?([0-9]+(?:[a-zA-Z]*|[-,a-zA-Z]+))$/);
+        var m = val.match(/^(\*)?([0-9]*[a-zA-Z]+0*)?([0-9]+(?:[a-zA-Z]*|[-,a-zA-Z]+))$/);
         //var m = val.match(/^([0-9]*[a-zA-Z]0*)([0-9]+(?:[a-zA-Z]*|[-,a-zA-Z]+))$/);
         if (m) {
-            info.particle = m[1] ? m[1] : "";
-            info.value = m[2];
+            info.particle = (m[1] ? m[1] : "") + (m[2] ? m[2] : "");
+            info.value = m[3];
         } else {
             info.particle = "";
             info.value = val;
@@ -20287,39 +20301,45 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
         
         // Split chunks and collate delimiters.
         var elems = [];
-        var m = mystr.match(jmrex);
-        if (m) {
-            var lst = mystr.split(jsrex);
-            for (var i=0, ilen=m.length; i<ilen; i++) {
-                if (m[i].match(andRex)) {
-                    if (lst[i].match(/[a-zA-Z]$/) && lst[i].match(/^[a-zA-Z]/)) {
-                        m[i] = localeAmpersand;
-                    } else {
-                        m[i] = " " + localeAmpersand + " ";
+        var starredRange = mystr.match(/^(\*?[0-9]+[a-zA-Z]*)\s*[-\u2013]\s*(\*?[0-9]+[a-zA-Z]*)$/);
+        if (starredRange && (starredRange[1].indexOf("*") === 0 || starredRange[2].indexOf("*") === 0)) {
+            elems = [starredRange[1], "-", starredRange[2]];
+        }
+        else {
+            var m = mystr.match(jmrex);
+            if (m) {
+                var lst = mystr.split(jsrex);
+                for (var i=0, ilen=m.length; i<ilen; i++) {
+                    if (m[i].match(andRex)) {
+                        if (lst[i].match(/[a-zA-Z]$/) && lst[i].match(/^[a-zA-Z]/)) {
+                            m[i] = localeAmpersand;
+                        } else {
+                            m[i] = " " + localeAmpersand + " ";
+                        }
                     }
                 }
-            }
-            var recombine = false;
-            for (var i in lst) {
-                if (("" + lst[i]).replace(/^[a-z]\.\s+/, "").match(/[^\s0-9ivxlcmIVXLCM]/)) {
-                    //recombine = true;
-                    break;
+                var recombine = false;
+                for (var i in lst) {
+                    if (("" + lst[i]).replace(/^[a-z]\.\s+/, "").match(/[^\s0-9ivxlcmIVXLCM]/)) {
+                        //recombine = true;
+                        break;
+                    }
                 }
-            }
-            if (recombine) {
-                elems = [mystr];
+                if (recombine) {
+                    elems = [mystr];
+                } else {
+                    for (var i=0,ilen=lst.length-1; i<ilen; i++) {
+                        elems.push(lst[i]);
+                        elems.push(m[i]);
+                    }
+                    elems.push(lst[lst.length-1]);
+                    //print("ELEMS: "+elems);
+                    elems = fixupSubsections(elems);
+                    //print("  fixup: "+elems);
+                }
             } else {
-                for (var i=0,ilen=lst.length-1; i<ilen; i++) {
-                    elems.push(lst[i]);
-                    elems.push(m[i]);
-                }
-                elems.push(lst[lst.length-1]);
-                //print("ELEMS: "+elems);
-                elems = fixupSubsections(elems);
-                //print("  fixup: "+elems);
+                elems = [mystr];
             }
-        } else {
-            var elems = [mystr];
         }
         // Split elements within each chunk build list of value objects.
         var values = [];
@@ -20610,7 +20630,12 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
             return;
         }
         if (values[i-1].particle !== values[i].particle) {
-            return;
+            var firstParticle = values[i-1].particle ? values[i-1].particle : "";
+            var secondParticle = values[i].particle ? values[i].particle : "";
+            if ((firstParticle.indexOf("*") !== 0 && secondParticle.indexOf("*") !== 0)
+                || firstParticle.replace(/^\*/, "") !== secondParticle.replace(/^\*/, "")) {
+                return;
+            }
         }
         if (values[i-1].joiningSuffix !== "-") {
             currentInfo.count = 1;
@@ -20634,10 +20659,18 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
             }
             str = values[i-1].value + stripHyphenBackslash(values[i-1].joiningSuffix) + values[i].value;
         }
-        var m = str.match(/^((?:[0-9]*[a-zA-Z]+0*))?([0-9]+[a-z]*)(\s*[^0-9]+\s*)([-,a-zA-Z]?0*)([0-9]+[a-z]*)$/);
-        // var m = str.match(/^((?:[0-9]*[a-zA-Z]+0*))?([0-9]+[a-z]*)(\s*[^0-9]+\s*)([-,a-zA-Z]?0*)([0-9]+[a-z]*)$/);
+        var m;
+        if (str.indexOf("*") > -1) {
+            m = str.match(/^(\*(?:[0-9]*[a-zA-Z]+0*)?|(?:[0-9]*[a-zA-Z]+0*))?([0-9]+[a-z]*)(\s*[-\u2013]\s*)(\*?[-,a-zA-Z]?0*)([0-9]+[a-z]*)$/);
+        }
+        else {
+            m = str.match(/^((?:[0-9]*[a-zA-Z]+0*))?([0-9]+[a-z]*)(\s*[^0-9]+\s*)([-,a-zA-Z]?0*)([0-9]+[a-z]*)$/);
+        }
         if (m) {
             var rangeDelimiter = m[3];
+            if (str.indexOf("*") > -1 && rangeDelimiter.match(/^\s*[-\u2013]\s*$/)) {
+                rangeDelimiter = rangeDelimiter.indexOf("\u2013") > -1 ? "\u2013" : "-";
+            }
             rangeDelimiter = fixupRangeDelimiter(variable, val, rangeDelimiter, values[i].numeric);
             values[i-1].particle = m[1];
             values[i-1].value = m[2];
@@ -25025,4 +25058,3 @@ CSL.parseParticles = (function(){
         }
     };
 }());
-

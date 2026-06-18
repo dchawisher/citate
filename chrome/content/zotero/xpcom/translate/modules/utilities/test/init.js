@@ -17,6 +17,19 @@ let schemaPath = process.env.UTILITIES_SCHEMA_PATH;
 if (!schemaPath) {
     throw new Error('No UTILITIES_SCHEMA_PATH provided');
 }
+schemaPath = path.resolve(schemaPath);
+Zotero.File = {
+    getContentsFromURL: (url) => {
+        if (url == 'resource://zotero/schema/juris-lit/jurisdictions/juris-us-map.json') {
+            let file = path.join(path.dirname(schemaPath), '..', 'juris-lit', 'jurisdictions', 'juris-us-map.json');
+            if (!fs.existsSync(file)) {
+                file = path.join(process.cwd(), 'resource', 'schema', 'juris-lit', 'jurisdictions', 'juris-us-map.json');
+            }
+            return fs.readFileSync(file).toString('utf-8');
+        }
+        throw new Error(`Unsupported resource URL ${url}`);
+    }
+};
 
 Zotero.Schema.init(
     fs.readFileSync(schemaPath).toString("utf-8")

@@ -133,6 +133,10 @@ var Zotero_CSL_Preview = new function () {
 				html {
 					color-scheme: ${isDarkMode ? "dark" : "light"};
 				}
+				.csl-entry .csl-block {
+					display: block;
+					margin: 0;
+				}
 			</style>
 		</head>
 		<body id="csl-edit-preview"><div class="${containerClass} zotero-dialog">${content}</div></body>

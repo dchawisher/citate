@@ -43,6 +43,56 @@ describe("Zotero.Cite", function () {
 		});
 	});
 	
+	describe("Juris-Lit legal jurisdictions", function () {
+		it("should normalize malformed Juris-M jurisdictions before legal abbreviation rendering", async function () {
+			var styleXML = `<?xml version="1.0" encoding="utf-8"?>
+			<style xmlns="http://purl.org/net/xbiblio/csl" class="note" version="1.1mlz1">
+			  <info>
+				<title>Juris-Lit Jurisdiction Test</title>
+				<id>http://www.zotero.org/styles/juris-lit-jurisdiction-test</id>
+				<link href="http://www.zotero.org/styles/juris-lit-jurisdiction-test" rel="self"/>
+				<updated>2026-06-18T00:00:00+00:00</updated>
+			  </info>
+			  <citation>
+				<layout>
+				  <text variable="authority" form="short"/>
+				</layout>
+			  </citation>
+			</style>`;
+			var item = new Zotero.Item;
+			Zotero.Utilities.Item.itemFromCSLJSON(item, {
+				id: "juris-lit-nc-case",
+				type: "legal_case",
+				title: "State v. Sample",
+				volume: "123",
+				"container-title": "N.C.",
+				page: "456",
+				authority: "court.appeals",
+				jurisdiction: "005us:ncUnited States|US|North Carolina",
+				issued: {
+					"date-parts": [[2020]]
+				}
+			});
+			await item.saveTx();
+			
+			assert.equal(item.getField("jurisdiction"), "us:nc");
+			
+			var style = new Zotero.Style(styleXML);
+			var cslEngine = style.getCiteProc("en-US", "text");
+			var citation = {
+				citationItems: [{ id: item.id }],
+				properties: {
+					noteIndex: 1
+				}
+			};
+			var output = cslEngine.previewCitationCluster(citation, [], [], "text");
+			cslEngine.free();
+			
+			assert.include(output, "N.C. Ct. App.");
+			assert.notInclude(output, "court.appeals");
+		});
+	});
+	
 	describe("#extraToCSL()", function () {
 		it("should convert Extra field values to the more restrictive citeproc-js cheater syntax", function () {
 			var str1 = 'Original Date: 2017\n' // uppercase/spaces converted to lowercase/hyphens

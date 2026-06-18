@@ -1763,11 +1763,20 @@
 			let attributes = {
 				fieldname: fieldName,
 			};
+			let tooltipText;
 
 			switch (fieldName) {
 				case 'itemType':
 					attributes.itemTypeID = valueText;
 					valueText = Zotero.ItemTypes.getLocalizedString(valueText);
+					break;
+				
+				case 'jurisdiction':
+					let jurisdictionName = Zotero.Utilities.Item.jurisdictionNameFromID(valueText, true);
+					if (jurisdictionName) {
+						tooltipText = valueText;
+						valueText = jurisdictionName;
+					}
 					break;
 				
 				// Convert dates from UTC
@@ -1785,7 +1794,6 @@
 					break;
 			}
 			
-			let tooltipText;
 			if (fieldID) {
 				// Display the SQL date as a tooltip for date fields
 				// TEMP - filingDate
@@ -1916,6 +1924,9 @@
 			}
 			else {
 				value = this.item.getField(fieldName);
+				if (fieldName == 'jurisdiction') {
+					elem.value = value;
+				}
 				// Access date needs to be converted from UTC
 				if (value != '') {
 					let localDate;
@@ -2288,6 +2299,10 @@
 					}
 				}
 				
+				if (fieldName == 'jurisdiction') {
+					value = Zotero.Utilities.Item.normalizeJurisdiction(value);
+					textbox.value = value;
+				}
 				this._modifyField(fieldName, value);
 			}
 			
@@ -2309,6 +2324,9 @@
 		}
 		
 		_modifyField(field, value) {
+			if (field == 'jurisdiction') {
+				value = Zotero.Utilities.Item.normalizeJurisdiction(value);
+			}
 			this.item.setField(field, value);
 		}
 		

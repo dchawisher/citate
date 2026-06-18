@@ -114,7 +114,7 @@ breakage is attributable to our diff and not the environment.
 Tackle strictly in this order. Do not start a later phase before the prior one's decision is
 recorded.
 
-### Phase 1 — Validate styles **(CURRENT)**
+### Phase 1 — Validate styles **(COMPLETED)**
 Goal: prove the required Bluebook output is achievable, and decide the citeproc strategy.
 No core code changes — only test items and CSL styles.
 - Build representative test items (e.g., NC cases, federal cases, statutes, regs).
@@ -132,10 +132,13 @@ No core code changes — only test items and CSL styles.
 - **Deliverable of Phase 1:** a written decision — CSL-M swap (a) vs. normalization hook (b).
   This choice drives Phase 2.
 
-### Phase 2 — Juris-M backend
+### Phase 2 — Juris-M backend **(CURRENT / VERIFYING)**
 - Implement the Phase 1 decision (swap `citeproc.js`, or add the normalization hook).
 - Wire and expose the `getAbbreviation` hook in `cite.js`.
 - Port the abbreviation filter UI and load the abbreviation data.
+- Treat hereinafter definitions as a document-level feature, not a style-level
+  default. The CSL may render an explicitly supplied `hereinafter`, but future
+  document preferences should decide when such definitions are generated.
 - Tests: fixtures proving abbreviated + suppressed output for the representative items.
 
 ### Phase 3 — UI + Word integration
@@ -157,7 +160,44 @@ No core code changes — only test items and CSL styles.
 
 ---
 
-## 6. Submodules & the "no rebase" freeze
+## 6. Major session log
+
+This section is intentionally high-level. Keep detailed implementation notes in code,
+commit messages, tests, or issue/PR text; use this log to orient future agents quickly.
+
+### Phase 1/2 citation engine decision
+- The project moved forward with the Juris-M/CSL-M citeproc path rather than a narrow
+  stock-CSL data-normalization hook. The active citation work assumes CSL-M legal modules,
+  citeproc abbreviation quash markers such as `!authority>>>`, and Juris-M-compatible
+  abbreviation data.
+- `chrome/content/zotero/xpcom/citeproc.js` should be treated as the legal-citation processor
+  surface. Avoid replacing or refactoring it unless a specific processor bug requires it.
+
+### Phase 2 abbreviation and style-module work
+- `chrome/content/zotero/xpcom/cite.js` now wires Juris-M-compatible legal abbreviations into
+  citeproc. It loads bundled Juris-M abbreviation JSON, local Juris-Lit abbreviation JSON, and
+  imported Juris-M abbreviation data.
+- The abbreviation importer understands Juris-M `abbrevs-filter.sqlite` by joining the
+  `abbreviations`, `list`, `jurisdiction`, `category`, and `strings` tables. The important
+  data is not just raw string pairs: the joined list, jurisdiction, and category determine how
+  citeproc can use each pair.
+- Citation rendering now preloads relevant abbreviation entries before citeproc renders a
+  cluster, following the Juris-M Abbrevs Filter architecture. This is what lets reporter
+  abbreviations with markers such as `!authority>>>N.C.` suppress later court/authority output.
+- `style-modules` is now a Zotero data-directory subdirectory, sibling to `styles`, and
+  `cite.js` exposes a `retrieveStyleModule(jurisdiction, preference)` hook for CSL-M legal
+  style modules.
+- The Style Editor has an `Abbreviations...` entry point that opens a rebuilt Zotero-9-era
+  abbreviation UI. Do not port Juris-M's old XUL UI directly; keep the UI native to this fork.
+
+### Phase 2 schema/date mapping fixes
+- Schema CSL date mappings may map one CSL variable to multiple Zotero date fields. The
+  schema utilities and item conversion paths now handle array mappings instead of treating
+  them as invalid base-field names.
+
+---
+
+## 7. Submodules & the "no rebase" freeze
 
 - Submodules are pinned to the commits recorded in the `9.0.5` tree. **Do not** run
   `git submodule update --remote` — that pulls moving `master` tips and breaks the freeze.
@@ -168,7 +208,7 @@ No core code changes — only test items and CSL styles.
 
 ---
 
-## 7. Gotchas
+## 8. Gotchas
 - Git LFS is required; our private mirror needs LFS too (watch GitHub's LFS quota).
 - Word/TOA is the riskiest work — see Phase 3 sequencing note.
 - Keep every citation-output change backed by a fixture; small caps and suppression are easy

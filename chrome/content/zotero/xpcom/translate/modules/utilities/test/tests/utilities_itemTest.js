@@ -1,4 +1,34 @@
 describe("Zotero.Utilities.Item", function () {
+	describe("jurisdiction normalization", function () {
+		it("should keep canonical jurisdiction keys", function () {
+			assert.equal(Zotero.Utilities.Item.normalizeJurisdiction('us:nc'), 'us:nc');
+			assert.equal(Zotero.Utilities.Item.normalizeJurisdiction('US:NC'), 'us:nc');
+		});
+
+		it("should recover the longest known key from malformed Juris-M exports", function () {
+			assert.equal(
+				Zotero.Utilities.Item.normalizeJurisdiction('005us:ncUnited States|US|North Carolina'),
+				'us:nc'
+			);
+			assert.equal(
+				Zotero.Utilities.Item.normalizeJurisdiction('005us:ncunited states|us|north carolina'),
+				'us:nc'
+			);
+		});
+
+		it("should leave unknown jurisdictions unchanged", function () {
+			assert.equal(
+				Zotero.Utilities.Item.normalizeJurisdiction('United States|US|North Carolina', { silent: true }),
+				'United States|US|North Carolina'
+			);
+		});
+
+		it("should search human-readable jurisdiction labels and return canonical keys", function () {
+			let matches = Zotero.Utilities.Item.searchJurisdictions('North Carolina');
+			assert.include(matches.map(row => row.id), 'us:nc');
+		});
+	});
+
 	describe("itemFromCSLJSON", function () {
 		it("should stably perform itemToCSLJSON -> itemFromCSLJSON -> itemToCSLJSON", function () {
 			let data = loadSampleData('citeProcJSExport');
@@ -76,6 +106,16 @@ describe("Zotero.Utilities.Item", function () {
 			Zotero.Item = Item;
 			assert.doesNotThrow(() => "" instanceof Zotero.Item);
 		})
+
+		it("should normalize malformed Juris-M jurisdiction values", function () {
+			let item = newItem();
+			Zotero.Utilities.Item.itemFromCSLJSON(item, {
+				type: 'legal_case',
+				jurisdiction: '005us:ncUnited States|US|North Carolina'
+			});
+
+			assert.equal(item.jurisdiction, 'us:nc');
+		});
 	});
 
 	describe("itemToCSLJSON", function () {
@@ -133,6 +173,14 @@ describe("Zotero.Utilities.Item", function () {
 			item.itemType = 'foo';
 
 			assert.throws(Zotero.Utilities.Item.itemToCSLJSON.bind(Zotero.Utilities, item), /^Unexpected Zotero Item type ".*"$/, 'throws an error when trying to map invalid item types');
+		});
+
+		it("should normalize jurisdiction values before CSL export", function () {
+			let item = newItem('case');
+			item.title = 'State v. Example';
+			item.jurisdiction = '005us:ncUnited States|US|North Carolina';
+
+			assert.equal(Zotero.Utilities.Item.itemToCSLJSON(item).jurisdiction, 'us:nc');
 		});
 
 		it("should parse particles in creator names", function () {

@@ -1,0 +1,128 @@
+<?xml version="1.0"?>
+<!--
+    ***** BEGIN LICENSE BLOCK *****
+    
+    Copyright 2026 Juris-Lit contributors
+    
+    This file is part of Juris-Lit.
+    
+    Juris-Lit is free software: you can redistribute it and/or modify
+    it under the terms of the GNU Affero General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+    
+    Juris-Lit is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU Affero General Public License for more details.
+    
+    You should have received a copy of the GNU Affero General Public License
+    along with Juris-Lit.  If not, see <http://www.gnu.org/licenses/>.
+    
+    ***** END LICENSE BLOCK *****
+-->
+<?xml-stylesheet href="chrome://global/skin/global.css"?>
+<?xml-stylesheet href="chrome://zotero-platform/content/zotero.css"?>
+
+<!DOCTYPE window [
+	<!ENTITY % zoteroDTD SYSTEM "chrome://zotero/locale/zotero.dtd"> %zoteroDTD;
+]>
+
+<window
+	id="juris-lit-abbreviations"
+	xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
+	xmlns:html="http://www.w3.org/1999/xhtml"
+	onload="Zotero_Abbreviations_Dialog.init();"
+	title="Abbreviations">
+	
+	<script src="chrome://zotero/content/include.js"/>
+	<script src="abbreviations.js"/>
+	
+	<dialog buttons="accept,cancel" buttonlabelaccept="Save">
+		<vbox flex="1" style="min-width: 900px; min-height: 560px;">
+			<groupbox>
+				<label><html:h2>Style</html:h2></label>
+				<label id="abbreviations-style-title"/>
+			</groupbox>
+			
+			<groupbox>
+				<label><html:h2>Lists</html:h2></label>
+				<hbox align="center">
+					<label value="Type:" control="abbreviation-category"/>
+					<menulist id="abbreviation-category" oncommand="Zotero_Abbreviations_Dialog.onCategoryChanged()" native="true"/>
+					<spacer flex="1"/>
+					<button label="Add Row" oncommand="Zotero_Abbreviations_Dialog.addRow()"/>
+					<button label="Delete Selected" oncommand="Zotero_Abbreviations_Dialog.deleteSelectedRows()"/>
+				</hbox>
+				<html:div class="abbreviation-table-wrap">
+					<html:table id="abbreviation-table">
+						<html:thead>
+							<html:tr>
+								<html:th class="select-column"></html:th>
+								<html:th>Jurisdiction</html:th>
+								<html:th>Long form</html:th>
+								<html:th>Abbreviation</html:th>
+								<html:th>Suppression / flags</html:th>
+							</html:tr>
+						</html:thead>
+						<html:tbody id="abbreviation-rows"/>
+					</html:table>
+				</html:div>
+			</groupbox>
+			
+			<groupbox>
+				<label><html:h2>Import</html:h2></label>
+				<hbox align="center">
+					<button label="Import from defaults" oncommand="Zotero_Abbreviations_Dialog.importSelectedResource()"/>
+					<menulist id="abbreviation-import-resource" native="true"/>
+					<button label="Import from file..." oncommand="Zotero_Abbreviations_Dialog.importFromFile()"/>
+					<button label="Import Juris-M SQLite..." oncommand="Zotero_Abbreviations_Dialog.importFromSQLite()"/>
+				</hbox>
+				<label id="abbreviation-import-status"/>
+				<radiogroup id="abbreviation-import-mode" orient="horizontal">
+					<radio label="fill gaps" value="fill-gaps" selected="true"/>
+					<radio label="override local entries" value="override"/>
+					<radio label="replace local list" value="replace"/>
+				</radiogroup>
+			</groupbox>
+		</vbox>
+	</dialog>
+	
+	<html:style>
+		#abbreviation-import-resource {
+			min-width: 28em;
+		}
+		.abbreviation-table-wrap {
+			height: 310px;
+			overflow: auto;
+			border: 1px solid var(--material-border-color, ThreeDShadow);
+			background: Field;
+			color: FieldText;
+		}
+		#abbreviation-table {
+			width: 100%;
+			border-collapse: collapse;
+		}
+		#abbreviation-table th {
+			position: sticky;
+			top: 0;
+			z-index: 1;
+			background: -moz-Dialog;
+			color: -moz-DialogText;
+			text-align: left;
+			font-weight: 600;
+			border-bottom: 1px solid var(--material-border-color, ThreeDShadow);
+		}
+		#abbreviation-table th,
+		#abbreviation-table td {
+			padding: 4px 6px;
+		}
+		#abbreviation-table input[type="text"] {
+			box-sizing: border-box;
+			width: 100%;
+		}
+		#abbreviation-table .select-column {
+			width: 28px;
+		}
+	</html:style>
+</window>

@@ -58,6 +58,16 @@ ZoteroAutoComplete.prototype.startSearch = async function (searchString, searchP
 		throw new Error("Invalid JSON passed to autocomplete");
 	}
 	var [fieldName, , subField] = searchParams.fieldName.split("-");
+
+	if (fieldName == 'jurisdiction') {
+		let matches = Zotero.Utilities.Item.searchJurisdictions(searchString, { limit: 50 });
+		this.updateResults(
+			matches.map(row => row.id),
+			matches.map(row => row.name),
+			false
+		);
+		return;
+	}
 	
 	var resultsCallback;
 	

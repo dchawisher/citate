@@ -1,0 +1,273 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reference copy only. The active Litigation Indigo style now keeps these macros in styles/litigation-indigo.csl. -->
+<style xmlns="http://purl.org/net/xbiblio/csl" version="1.1mlz1" class="note">
+  <info>
+    <title>United States Litigation</title>
+    <id>http://juris-m.github.io/modules/juris-us</id>
+    <link href="http://juris-m.github.io/modules/juris-us" rel="self"/>
+    <author>
+      <name>David Hawisher</name>
+    </author>
+    <category citation-format="note"/>
+    <category field="law"/>
+    <summary>Base U.S. litigation module for the Litigation Indigo CSL-M style.</summary>
+    <updated>2026-06-16</updated>
+    <rights license="http://creativecommons.org/licenses/by-sa/3.0/">This work is licensed under a Creative Commons Attribution-ShareAlike 3.0 License</rights>
+  </info>
+  <locale>
+    <terms>
+      <term name="number" form="short">
+        <single>No.</single>
+        <multiple>Nos.</multiple>
+      </term>
+      <term name="paragraph" form="symbol">
+        <single>&#182;</single>
+        <multiple>&#182;&#182;</multiple>
+      </term>
+      <term name="section" form="symbol">
+        <single>&#167;</single>
+        <multiple>&#167;&#167;</multiple>
+      </term>
+      <term name="ibid">id.</term>
+    </terms>
+    <date form="text">
+      <date-part name="month" form="short" suffix=" "/>
+      <date-part name="day" form="numeric" suffix=", "/>
+      <date-part name="year"/>
+    </date>
+  </locale>
+
+  <macro name="case-title">
+    <group delimiter=" " parallel-first="title">
+      <text variable="title" font-style="italic"/>
+      <group prefix="[" suffix="]">
+        <text variable="hereinafter" font-style="italic"/>
+      </group>
+    </group>
+  </macro>
+
+  <macro name="case-title-short">
+    <choose>
+      <if variable="hereinafter">
+        <text variable="hereinafter" font-style="italic"/>
+      </if>
+      <else>
+        <text variable="title" form="short" font-style="italic"/>
+      </else>
+    </choose>
+  </macro>
+
+  <macro name="case-document-prefix">
+    <group delimiter=" ">
+      <text variable="document-name"/>
+      <group delimiter=" ">
+        <text term="number" form="short"/>
+        <text variable="document-number"/>
+      </group>
+    </group>
+  </macro>
+
+  <macro name="case-reporter-full">
+    <group delimiter=" ">
+      <number variable="volume"/>
+      <text variable="container-title" form="short"/>
+      <choose>
+        <if variable="page-first">
+          <number variable="page-first"/>
+        </if>
+        <else>
+          <number variable="page"/>
+        </else>
+      </choose>
+    </group>
+  </macro>
+
+  <macro name="case-reporter-short">
+    <group delimiter=" ">
+      <number variable="volume"/>
+      <text variable="container-title" form="short"/>
+    </group>
+  </macro>
+
+  <macro name="case-vendor-neutral">
+    <text variable="call-number"/>
+  </macro>
+
+  <macro name="case-vendor-specific">
+    <group delimiter=" ">
+      <date variable="issued" form="text" date-parts="year"/>
+      <text variable="archive" form="short"/>
+      <text variable="archive_location"/>
+    </group>
+  </macro>
+
+  <macro name="case-docket">
+    <group delimiter=" ">
+      <label variable="number" form="short" text-case="capitalize-first"/>
+      <text variable="number"/>
+    </group>
+  </macro>
+
+  <macro name="case-authority-date">
+    <group delimiter=" " prefix="(" suffix=")">
+      <names variable="authority">
+        <name/>
+        <institution institution-parts="short"/>
+      </names>
+      <date variable="issued" form="text" date-parts="year"/>
+    </group>
+  </macro>
+
+  <macro name="case-publication-history">
+    <choose>
+      <if>
+        <conditions match="all">
+          <condition match="all" variable="references"/>
+          <condition match="any" variable="container-title call-number"/>
+        </conditions>
+        <text variable="references"/>
+      </if>
+      <else-if>
+        <conditions match="all">
+          <condition match="all" variable="references"/>
+          <condition match="none" variable="archive archive_location"/>
+        </conditions>
+        <text variable="references"/>
+      </else-if>
+    </choose>
+  </macro>
+
+  <macro name="juris-pretitle">
+    <choose>
+      <if type="legal_case">
+        <text macro="case-document-prefix"/>
+      </if>
+    </choose>
+  </macro>
+
+  <macro name="juris-title">
+    <choose>
+      <if type="legal_case">
+        <text macro="case-title"/>
+      </if>
+    </choose>
+  </macro>
+
+  <macro name="juris-main">
+    <choose>
+      <if>
+        <conditions match="all">
+          <condition type="legal_case"/>
+          <condition match="all" variable="volume container-title"/>
+          <condition match="any" variable="page page-first"/>
+        </conditions>
+        <text macro="case-reporter-full"/>
+      </if>
+      <else-if type="legal_case" variable="call-number" match="all">
+        <text macro="case-vendor-neutral"/>
+      </else-if>
+      <else-if>
+        <conditions match="all">
+          <condition type="legal_case"/>
+          <condition match="all" variable="number archive archive_location"/>
+        </conditions>
+        <group delimiter=", ">
+          <text macro="case-docket"/>
+          <text macro="case-vendor-specific"/>
+        </group>
+      </else-if>
+      <else-if>
+        <conditions match="all">
+          <condition type="legal_case"/>
+          <condition match="all" variable="archive archive_location"/>
+        </conditions>
+        <text macro="case-vendor-specific"/>
+      </else-if>
+      <else-if type="legal_case" variable="number" match="all">
+        <text macro="case-docket"/>
+      </else-if>
+    </choose>
+  </macro>
+
+  <macro name="juris-tail">
+    <group delimiter=", ">
+      <text macro="case-authority-date"/>
+      <text macro="case-publication-history"/>
+    </group>
+  </macro>
+
+  <macro name="juris-pretitle-short">
+    <text value=""/>
+  </macro>
+
+  <macro name="juris-title-short">
+    <text macro="case-title-short"/>
+  </macro>
+
+  <macro name="juris-main-short">
+    <choose>
+      <if>
+        <conditions match="all">
+          <condition type="legal_case"/>
+          <condition match="all" variable="volume container-title"/>
+        </conditions>
+        <text macro="case-reporter-short"/>
+      </if>
+      <else-if type="legal_case" variable="call-number" match="all">
+        <text macro="case-vendor-neutral"/>
+      </else-if>
+      <else-if>
+        <conditions match="all">
+          <condition type="legal_case"/>
+          <condition match="all" variable="archive archive_location"/>
+        </conditions>
+        <text macro="case-vendor-specific"/>
+      </else-if>
+      <else-if type="legal_case" variable="number" match="all">
+        <text macro="case-docket"/>
+      </else-if>
+    </choose>
+  </macro>
+
+  <macro name="juris-tail-short">
+    <text value=""/>
+  </macro>
+
+  <macro name="juris-locator">
+    <group delimiter=" ">
+      <choose>
+        <if>
+          <conditions match="all">
+            <condition type="legal_case"/>
+            <condition locator="page"/>
+            <condition match="all" variable="volume container-title"/>
+            <condition position="first"/>
+          </conditions>
+        </if>
+        <else-if>
+          <conditions match="all">
+            <condition type="legal_case"/>
+            <condition locator="page"/>
+          </conditions>
+          <text value="at"/>
+        </else-if>
+        <else-if>
+          <conditions match="all">
+            <condition type="legal_case"/>
+            <condition locator="paragraph"/>
+          </conditions>
+          <label variable="locator" form="symbol"/>
+        </else-if>
+        <else>
+          <label variable="locator" form="symbol"/>
+        </else>
+      </choose>
+      <number variable="locator"/>
+    </group>
+  </macro>
+
+  <citation>
+    <layout>
+    </layout>
+  </citation>
+</style>

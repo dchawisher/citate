@@ -1525,6 +1525,11 @@ var ItemTree = class ItemTree extends LibraryTree {
 				return userID ? Zotero.Users.getName(userID) : '';
 			}
 
+			case 'jurisdiction': {
+				let val = row.getField(field, false, true);
+				return Zotero.Utilities.Item.jurisdictionNameFromID(val, true) || val;
+			}
+
 			default:
 				let extraField = this.props.getExtraField(row.ref, field);
 				if (extraField !== undefined) return extraField;
@@ -3687,6 +3692,9 @@ var ItemTree = class ItemTree extends LibraryTree {
 					let date = new Date(val * 1000);
 					val = date.toLocaleString();
 				}
+				break;
+			case 'jurisdiction':
+				val = Zotero.Utilities.Item.jurisdictionNameFromID(val, true) || val;
 				break;
 			}
 			row[key] = val;

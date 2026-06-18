@@ -2343,6 +2343,7 @@ Zotero.Integration.Session.prototype._updateCitations = async function () {
 			let citationsPre = citations.slice(0, citationToFieldIdxMapping[index]);
 			var citationsPost = citations.slice(citationToFieldIdxMapping[index]+1);
 			
+			Zotero.Cite.getAbbreviation.preloadAbbreviations(this.style, citation);
 			Zotero.debug("Integration: style.processCitationCluster("+citation.toSource()+", "+citationsPre.toSource()+", "+citationsPost.toSource());
 			let [info, newCitations] = this.style.processCitationCluster(citation, citationsPre, citationsPost);
 			
@@ -2379,6 +2380,7 @@ Zotero.Integration.Session.prototype._getTOAShortCitation = function (citationIt
 		citationItems: [{ id: citationItem.id }],
 		properties: {}
 	};
+	Zotero.Cite.getAbbreviation.preloadAbbreviations(this.style, citation);
 	return "{\\rtf " + this.style.previewCitationCluster(citation, citationsPre, [], "rtf") + "}";
 }
 
@@ -2390,6 +2392,10 @@ Zotero.Integration.Session.prototype._getTOALongCitation = function (citationIte
 	try {
 		// Keep DOI/URL behavior aligned with the main integration engine.
 		cslEngine.opt.development_extensions.wrap_url_and_doi = false;
+		Zotero.Cite.getAbbreviation.preloadAbbreviations(cslEngine, {
+			citationItems: [{ id: citationItem.id }],
+			properties: {}
+		});
 		cslEngine.updateItems([citationItem.id]);
 		let bibliography = cslEngine.makeBibliography();
 		if (bibliography) {
@@ -2546,6 +2552,7 @@ Zotero.Integration.Session.prototype.restoreProcessorState = function () {
 
 Zotero.Integration.Session.prototype.writeDelayedCitation = async function (field, citation) {
 	try {
+		Zotero.Cite.getAbbreviation.preloadAbbreviations(this.style, citation);
 		var text = citation.properties.custom || this.style.previewCitationCluster(citation, [], [], this.outputFormat);
 	}
 	catch (e) {

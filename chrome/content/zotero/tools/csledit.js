@@ -120,6 +120,23 @@ var Zotero_CSL_Editor = new function () {
 		}
 	};
 	
+	this.openAbbreviations = function () {
+		let cslList = document.getElementById('zotero-csl-list');
+		let style = cslList.value ? Zotero.Styles.get(cslList.value) : false;
+		let io = {
+			styleTitle: style ? style.title : document.title
+		};
+		window.openDialog(
+			'chrome://zotero/content/tools/abbreviations.xhtml',
+			'juris-lit-abbreviations',
+			'chrome,modal,centerscreen,resizable,width=1050,height=720',
+			io
+		);
+		if (io.saved) {
+			this.generateBibliography();
+		}
+	};
+	
 	this.loadCSL = function (cslID) {
 		var style = Zotero.Styles.get(cslID);
 		editor.setValue(style.getXML());
@@ -175,7 +192,9 @@ var Zotero_CSL_Editor = new function () {
 		var selectedLocale = document.getElementById("locale-menu").value;
 		var styleEngine;
 		try {
-			styleEngine = style.getCiteProc(style.locale || selectedLocale, 'html');
+			styleEngine = style.getCiteProc(style.locale || selectedLocale, 'html', {
+				automaticJournalAbbreviations: true
+			});
 		}
 		catch (e) {
 			this.updateIframe(Zotero.getString('styles.editor.warning.parseError') + '<div>' + e + '</div>');
@@ -183,8 +202,6 @@ var Zotero_CSL_Editor = new function () {
 		}
 		
 		var itemIds = items.map(item => item.id);
-
-		styleEngine.updateItems(itemIds);
 
 		// Generate multiple citations
 		var citation = {};
@@ -194,6 +211,9 @@ var Zotero_CSL_Editor = new function () {
 		for (let i = 0, ilen = items.length; i < ilen; i += 1) {
 			citation.citationItems.push({ id: itemIds[i] });
 		}
+		
+		Zotero.Cite.getAbbreviation.preloadAbbreviations(styleEngine, citation);
+		styleEngine.updateItems(itemIds);
 
 		// Generate single citations
 		var author = document.getElementById("preview-suppress-author").checked;
@@ -271,6 +291,10 @@ var Zotero_CSL_Editor = new function () {
 			<style>
 				html {
 					color-scheme: ${isDarkMode ? "dark" : "light"};
+				}
+				.csl-entry .csl-block {
+					display: block;
+					margin: 0;
 				}
 			</style>
 		</head>

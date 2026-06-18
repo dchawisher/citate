@@ -778,11 +778,12 @@ var Zotero_File_Interface = new function () {
 		var cslEngine = style.getCiteProc(locale, 'html', { cache: true });
 		
 		if (asCitations) {
-			cslEngine.updateItems(items.map(item => item.id));
 			var citation = {
 				citationItems: items.map(item => ({ id: item.id })),
 				properties: {}
 			};
+			Zotero.Cite.getAbbreviation.preloadAbbreviations(cslEngine, citation);
+			cslEngine.updateItems(items.map(item => item.id));
 			var output = cslEngine.previewCitationCluster(citation, [], [], "html");
 		}
 		else {

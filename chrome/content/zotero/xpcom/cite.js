@@ -192,6 +192,10 @@ Zotero.Cite = {
 	 */
 	"makeFormattedBibliographyOrCitationList":function (cslEngine, items, format, asCitationList) {
 		cslEngine.setOutputFormat(format);
+		Zotero.Cite.getAbbreviation.preloadAbbreviations(cslEngine, {
+			citationItems: items.map(item => ({ id: item.id })),
+			properties: {}
+		});
 		cslEngine.updateItems(items.map(item => item.id));
 		 		
 		if(!asCitationList) {
@@ -446,6 +450,18 @@ Zotero.Cite = {
 Zotero.Cite.getAbbreviation = new function () {
 	var abbreviations,
 		abbreviationCategories;
+	
+	var LOCAL_ABBREVIATIONS_FILE = "juris-lit-abbreviations.json";
+	var BUNDLED_JURIS_M_ABBREVIATIONS = [
+		{
+			label: "United States legal authorities",
+			url: "resource://zotero/schema/juris-lit/abbreviations/auto-us.json"
+		},
+		{
+			label: "Bluebook secondary materials",
+			url: "resource://zotero/schema/juris-lit/abbreviations/secondary-us-bluebook.json"
+		}
+	];
 
 	/**
 	 * Initialize abbreviations database.
@@ -455,16 +471,29 @@ Zotero.Cite.getAbbreviation = new function () {
 	}
 
 	function loadAbbreviations() {
-		var file = Zotero.File.pathToFile(Zotero.DataDirectory.dir);
-		file.append("abbreviations.json");
+		var legacyFile = Zotero.File.pathToFile(Zotero.DataDirectory.dir);
+		legacyFile.append("abbreviations.json");
 
-		var json, origin;
-		if(file.exists()) {
-			json = Zotero.File.getContents(file);
-			origin = file.path;
-		} else {
-			json = Zotero.File.getContentsFromURL("resource://zotero/schema/abbreviations.json");
-			origin = "resource://zotero/schema/abbreviations.json";
+		var legacyJurisMData = false;
+		var json = Zotero.File.getContentsFromURL("resource://zotero/schema/abbreviations.json");
+		var origin = "resource://zotero/schema/abbreviations.json";
+		if (legacyFile.exists()) {
+			let userJSON = Zotero.File.getContents(legacyFile);
+			let userData;
+			try {
+				userData = JSON.parse(userJSON);
+			}
+			catch(e) {
+				throw new Zotero.Exception.Alert("styles.abbreviations.parseError", legacyFile.path,
+					"styles.abbreviations.title", e);
+			}
+			if (userData.xdata) {
+				legacyJurisMData = userData;
+			}
+			else {
+				json = userJSON;
+				origin = legacyFile.path;
+			}
 		}
 
 		try {
@@ -479,18 +508,22 @@ Zotero.Cite.getAbbreviation = new function () {
 				"styles.abbreviations.title");
 		}
 
-		for (let url of [
-			"resource://zotero/schema/juris-lit/abbreviations/auto-us.json",
-			"resource://zotero/schema/juris-lit/abbreviations/secondary-us-bluebook.json"
-		]) {
+		for (let resource of BUNDLED_JURIS_M_ABBREVIATIONS) {
 			try {
-				let jurisMData = JSON.parse(Zotero.File.getContentsFromURL(url));
-				mergeJurisMAbbreviations(jurisMData.xdata);
+				let jurisMData = JSON.parse(Zotero.File.getContentsFromURL(resource.url));
+				mergeJurisMAbbreviations(abbreviations, jurisMData.xdata);
 			}
 			catch (e) {
-				Zotero.debug(`Unable to load Juris-M abbreviation data from ${url}: ${e}`, 2);
+				Zotero.debug(`Unable to load Juris-M abbreviation data from ${resource.url}: ${e}`, 2);
 			}
 		}
+		
+		if (legacyJurisMData) {
+			mergeJurisMAbbreviations(abbreviations, legacyJurisMData.xdata);
+		}
+		
+		let localJurisMData = loadLocalJurisMData();
+		mergeJurisMAbbreviations(abbreviations, localJurisMData.xdata);
 
 		abbreviationCategories = {};
 		for(var jurisdiction in abbreviations) {
@@ -500,18 +533,83 @@ Zotero.Cite.getAbbreviation = new function () {
 		}
 	}
 
-	function mergeJurisMAbbreviations(xdata) {
+	function mergeJurisMAbbreviations(target, xdata, mode) {
+		if (!xdata) {
+			return;
+		}
 		for (let jurisdiction in xdata) {
-			if (!abbreviations[jurisdiction]) {
-				abbreviations[jurisdiction] = {};
+			if (!xdata[jurisdiction] || typeof xdata[jurisdiction] !== "object") {
+				continue;
+			}
+			if (!target[jurisdiction]) {
+				target[jurisdiction] = {};
 			}
 			for (let category in xdata[jurisdiction]) {
-				if (!abbreviations[jurisdiction][category]) {
-					abbreviations[jurisdiction][category] = {};
+				if (!xdata[jurisdiction][category] || typeof xdata[jurisdiction][category] !== "object") {
+					continue;
 				}
-				Object.assign(abbreviations[jurisdiction][category], xdata[jurisdiction][category]);
+				if (mode === "replace") {
+					target[jurisdiction][category] = Object.assign({}, xdata[jurisdiction][category]);
+					continue;
+				}
+				if (!target[jurisdiction][category]) {
+					target[jurisdiction][category] = {};
+				}
+				for (let key in xdata[jurisdiction][category]) {
+					if (mode === "fill-gaps" && target[jurisdiction][category][key] !== undefined) {
+						continue;
+					}
+					target[jurisdiction][category][key] = xdata[jurisdiction][category][key];
+					if (category === "container-title") {
+						let normalizedKey = lookupKey(normalizeKey(key));
+						if (normalizedKey && target[jurisdiction][category][normalizedKey] === undefined) {
+							target[jurisdiction][category][normalizedKey] = xdata[jurisdiction][category][key];
+						}
+					}
+				}
 			}
 		}
+	}
+	
+	function getLocalFile() {
+		let file = Zotero.File.pathToFile(Zotero.DataDirectory.dir);
+		file.append(LOCAL_ABBREVIATIONS_FILE);
+		return file.path;
+	}
+	
+	function makeEmptyJurisMData() {
+		return {
+			filename: LOCAL_ABBREVIATIONS_FILE,
+			name: "Juris-Lit local abbreviations",
+			version: 1,
+			xdata: {
+				default: {}
+			}
+		};
+	}
+	
+	function loadLocalJurisMData() {
+		let path = getLocalFile();
+		let file = Zotero.File.pathToFile(path);
+		if (!file.exists()) {
+			return makeEmptyJurisMData();
+		}
+		
+		let data;
+		try {
+			data = JSON.parse(Zotero.File.getContents(file));
+		}
+		catch (e) {
+			throw new Zotero.Exception.Alert("styles.abbreviations.parseError", path,
+				"styles.abbreviations.title", e);
+		}
+		if (!data.xdata) {
+			data.xdata = {};
+		}
+		if (!data.xdata.default) {
+			data.xdata.default = {};
+		}
+		return data;
 	}
 	
 	/**
@@ -547,6 +645,7 @@ Zotero.Cite.getAbbreviation = new function () {
 			("" + key).trim(),
 			normalizedKey,
 			lcNormalizedKey,
+			normalizedKey ? normalizedKey.toLowerCase().replace(/\s+/g, ".") : "",
 			("" + key).trim().toLowerCase(),
 			("" + key).trim().toUpperCase()
 		];
@@ -571,10 +670,65 @@ Zotero.Cite.getAbbreviation = new function () {
 		}
 	}
 	
+	function lookupAbbreviationExact(jurisdiction, category, key, humanKey) {
+		let normalizedKey = normalizeKey(key);
+		if (!normalizedKey) {
+			return;
+		}
+		let keys = [
+			key,
+			normalizedKey,
+			lookupKey(normalizedKey)
+		];
+		if (humanKey) {
+			let normalizedHumanKey = normalizeKey(humanKey);
+			keys.push(humanKey, normalizedHumanKey, lookupKey(normalizedHumanKey));
+		}
+		keys = keys.filter((candidate, pos) => {
+			return candidate && keys.indexOf(candidate) === pos;
+		});
+		
+		let jur = abbreviations[jurisdiction];
+		let cat = jur && jur[category];
+		if (!cat) {
+			return;
+		}
+		let abbreviation;
+		for (let candidate of keys) {
+			if (cat[candidate] !== undefined) {
+				abbreviation = cat[candidate];
+				break;
+			}
+		}
+		if (abbreviation === undefined) {
+			return;
+		}
+		return {
+			abbreviation,
+			keys
+		};
+	}
+	
+	function setCachedAbbreviation(obj, jurisdiction, category, key, humanKey) {
+		let result = lookupAbbreviationExact(jurisdiction, category, key, humanKey);
+		if (!result) {
+			return;
+		}
+		if (!obj[jurisdiction]) {
+			obj[jurisdiction] = new Zotero.CiteProc.CSL.AbbreviationSegments();
+		}
+		if (!obj[jurisdiction][category]) {
+			obj[jurisdiction][category] = {};
+		}
+		for (let candidate of result.keys) {
+			obj[jurisdiction][category][candidate] = result.abbreviation;
+		}
+	}
+	
 	/**
 	 * Replace getAbbreviation on citeproc-js with our own handler.
 	 */
-	return function getAbbreviation(listname, obj, jurisdiction, category, key) {
+	function getAbbreviation(listname, obj, jurisdiction, category, key) {
 		init();
 
 		if (!this.automaticJournalAbbreviations && (!jurisdiction || jurisdiction === "default")) {
@@ -670,8 +824,423 @@ Zotero.Cite.getAbbreviation = new function () {
 			obj[jurisdiction] = new Zotero.CiteProc.CSL.AbbreviationSegments();
 		}
 		obj[jurisdiction][category][key] = abbreviation;
+		return jurisdiction;
 	}
+	
+	getAbbreviation.reload = function () {
+		abbreviations = null;
+		abbreviationCategories = null;
+	};
+	
+	getAbbreviation.preloadAbbreviations = function (styleEngine, citation) {
+		init();
+		
+		if (!styleEngine || !styleEngine.transform || !citation || !citation.citationItems) {
+			return;
+		}
+		
+		let obj = styleEngine.transform.abbrevs;
+		if (!obj.default) {
+			obj.default = new Zotero.CiteProc.CSL.AbbreviationSegments();
+		}
+		
+		let CSL = Zotero.CiteProc.CSL;
+		let creators = CSL.CREATORS || [];
+		let rawFieldFunction = {
+			"container-title": function (item, varname) {
+				return item[varname] ? [item[varname]] : [];
+			},
+			"collection-title": function (item, varname) {
+				return item[varname] ? [item[varname]] : [];
+			},
+			"institution-entire": function (item, varname) {
+				let ret = [];
+				let names = item[varname] || [];
+				for (let name of names) {
+					if (name && name.literal) {
+						ret.push(name.literal);
+					}
+				}
+				return ret;
+			},
+			"institution-part": function (item, varname) {
+				let ret = [];
+				let names = item[varname] || [];
+				for (let name of names) {
+					if (name && name.literal) {
+						let nameparts = name.literal.split(/\s*\|\s*/);
+						for (let namepart of nameparts) {
+							if (namepart) {
+								ret.push(namepart);
+							}
+						}
+					}
+				}
+				return ret;
+			},
+			"number": function (item, varname) {
+				return varname === "number" && item[varname] ? [item[varname]] : [];
+			},
+			"title": function (item, varname) {
+				return [
+					"title",
+					"title-short",
+					"genre",
+					"event",
+					"medium"
+				].indexOf(varname) > -1 && item[varname] ? [item[varname]] : [];
+			},
+			"place": function (item, varname) {
+				return [
+					"archive-place",
+					"publisher-place",
+					"event-place",
+					"country",
+					"jurisdiction",
+					"language-name",
+					"language-name-original"
+				].indexOf(varname) > -1 && item[varname] ? [item[varname]] : [];
+			}
+		};
+		
+		let rawItemFunction = {
+			"nickname": function (item) {
+				let ret = [];
+				for (let varname of creators) {
+					if (!item[varname]) {
+						continue;
+					}
+					for (let name of item[varname]) {
+						if (!name.literal) {
+							ret.push(CSL.Util.Names.getRawName(name));
+						}
+					}
+				}
+				return ret;
+			},
+			"hereinafter": function (item) {
+				return item.id ? [item.id] : [];
+			},
+			"classic": function (item) {
+				return item.id ? [item.id] : [];
+			}
+		};
+		
+		let registerEntries = (val, jurisdictions, category, passedField) => {
+			if (!val) {
+				return;
+			}
+			let humanVal = null;
+			if (passedField && styleEngine.sys.normalizeAbbrevsKey) {
+				let topCode = jurisdictions.join(":");
+				if (passedField === "authority") {
+					humanVal = topCode && styleEngine.sys.getHumanForm
+						? styleEngine.sys.getHumanForm(topCode, val)
+						: null;
+					if (humanVal) {
+						humanVal = styleEngine.sys.normalizeAbbrevsKey(passedField, humanVal);
+					}
+					else {
+						val = styleEngine.sys.normalizeAbbrevsKey(passedField, val);
+					}
+				}
+				else {
+					val = styleEngine.sys.normalizeAbbrevsKey(passedField, val);
+				}
+			}
+			for (let i = jurisdictions.length; i > 0; i--) {
+				setCachedAbbreviation(obj, jurisdictions.slice(0, i).join(":"), category, val, humanVal);
+			}
+			setCachedAbbreviation(obj, "default", category, val, humanVal);
+		};
+		
+		for (let citationItem of citation.citationItems) {
+			let item = styleEngine.sys.retrieveItem(citationItem.id);
+			let jurisdictions = item.jurisdiction ? item.jurisdiction.split(":") : [];
+			
+			if (item.language) {
+				let lst = item.language.toLowerCase().split("<");
+				if (lst.length > 0) {
+					item["language-name"] = lst[0];
+				}
+				if (lst.length === 2) {
+					item["language-name-original"] = lst[1];
+				}
+			}
+			
+			for (let field of Object.keys(item)) {
+				let category = CSL.FIELD_CATEGORY_REMAP[field];
+				let rawvals = false;
+				if (field === "authority") {
+					let spoofItem = typeof item[field] === "string"
+						? { authority: [{ literal: item[field] }] }
+						: item;
+					rawvals = rawFieldFunction["institution-entire"](spoofItem, field).map((val) => {
+						return [val, "institution-entire", field];
+					});
+					rawvals = rawvals.concat(rawFieldFunction["institution-part"](spoofItem, field).map((val) => {
+						return [val, "institution-part", field];
+					}));
+				}
+				else if (category) {
+					rawvals = rawFieldFunction[category](item, field).map((val) => {
+						return [val, category, field];
+					});
+					if (field === "jurisdiction") {
+						rawvals = rawvals.concat(rawFieldFunction[category](item, field).map((val) => {
+							return [val.split(":")[0], category, "country"];
+						}));
+					}
+				}
+				else if (creators.indexOf(field) > -1) {
+					rawvals = rawFieldFunction["institution-entire"](item, field).map((val) => {
+						return [val, "institution-entire", field];
+					});
+					rawvals = rawvals.concat(rawFieldFunction["institution-part"](item, field).map((val) => {
+						return [val, "institution-part", field];
+					}));
+				}
+				if (!rawvals) {
+					continue;
+				}
+				for (let rawval of rawvals) {
+					registerEntries(rawval[0], jurisdictions, rawval[1], rawval[2]);
+				}
+			}
+			
+			for (let functionType in rawItemFunction) {
+				for (let val of rawItemFunction[functionType](item)) {
+					registerEntries(val, [], functionType);
+				}
+			}
+		}
+	};
+	
+	getAbbreviation.getBundledJurisMAbbreviationResources = function () {
+		return BUNDLED_JURIS_M_ABBREVIATIONS.slice();
+	};
+	
+	getAbbreviation.getLocalJurisMData = function () {
+		return loadLocalJurisMData();
+	};
+	
+	getAbbreviation.getLocalJurisMDataPath = function () {
+		return getLocalFile();
+	};
+	
+	getAbbreviation.mergeJurisMData = function (target, source, mode) {
+		if (!target.xdata) {
+			target.xdata = {};
+		}
+		mergeJurisMAbbreviations(target.xdata, source.xdata || source, mode);
+		return target;
+	};
+	
+	getAbbreviation.saveLocalJurisMData = async function (data) {
+		if (!data.filename) {
+			data.filename = LOCAL_ABBREVIATIONS_FILE;
+		}
+		if (!data.name) {
+			data.name = "Juris-Lit local abbreviations";
+		}
+		if (!data.version) {
+			data.version = 1;
+		}
+		if (!data.xdata) {
+			data.xdata = { default: {} };
+		}
+		if (!data.xdata.default) {
+			data.xdata.default = {};
+		}
+		await Zotero.File.putContentsAsync(
+			getLocalFile(),
+			JSON.stringify(data, null, 2) + "\n"
+		);
+		getAbbreviation.reload();
+	};
+	
+	getAbbreviation.importJurisMAbbreviationSQLite = async function (path) {
+		let db = new Zotero.DBConnection(path);
+		let imported = makeEmptyJurisMData();
+		let rowsImported = 0;
+		
+		try {
+			let rows = await db.queryAsync(
+				"SELECT l.list AS listName, j.jurisdiction, c.category, "
+					+ "raw.string AS raw, abbr.string AS abbreviation "
+					+ "FROM abbreviations a "
+					+ "JOIN list l ON l.listID = a.listID "
+					+ "JOIN jurisdiction j ON j.jurisdictionID = a.jurisdictionID "
+					+ "JOIN category c ON c.categoryID = a.categoryID "
+					+ "JOIN strings raw ON raw.stringID = a.rawID "
+					+ "JOIN strings abbr ON abbr.stringID = a.abbrID "
+					+ "ORDER BY a.abbreviationIdx"
+			);
+			for (let row of rows) {
+				let jurisdiction = row.jurisdiction || "default";
+				let category = row.category;
+				let longForm = row.raw;
+				let abbreviation = row.abbreviation;
+				
+				if (!category || !longForm || !abbreviation) {
+					continue;
+				}
+				
+				jurisdiction = ("" + jurisdiction).trim() || "default";
+				category = ("" + category).trim();
+				longForm = ("" + longForm).trim();
+				abbreviation = ("" + abbreviation).trim();
+				
+				if (!imported.xdata[jurisdiction]) {
+					imported.xdata[jurisdiction] = {};
+				}
+				if (!imported.xdata[jurisdiction][category]) {
+					imported.xdata[jurisdiction][category] = {};
+				}
+				imported.xdata[jurisdiction][category][longForm] = abbreviation;
+				rowsImported++;
+			}
+		}
+		finally {
+			await db.closeDatabase(true);
+		}
+		
+		if (!rowsImported) {
+			throw new Error("No abbreviation rows could be imported from " + path
+				+ ". Expected Juris-M tables: abbreviations, list, jurisdiction, category, strings.");
+		}
+		
+		return {
+			data: imported,
+			rowsImported
+		};
+	};
+	
+	return getAbbreviation;
 };
+
+Zotero.Cite.StyleModules = new function () {
+	let modulesByName;
+	let modulesByKey;
+	
+	this.reload = function () {
+		modulesByName = null;
+		modulesByKey = null;
+	};
+	
+	this.retrieve = function (jurisdiction, preference) {
+		load();
+		jurisdiction = normalizeModuleKey(jurisdiction);
+		preference = normalizeModuleKey(preference);
+		
+		let key = jurisdiction + "|" + preference;
+		if (modulesByKey[key]) {
+			return modulesByKey[key];
+		}
+		key = jurisdiction + "|";
+		if (modulesByKey[key]) {
+			return modulesByKey[key];
+		}
+		
+		let names = [];
+		if (preference) {
+			names.push(jurisdiction + "-" + preference);
+			names.push(preference + "-" + jurisdiction);
+		}
+		names.push(jurisdiction);
+		for (let name of names) {
+			if (modulesByName[name]) {
+				return modulesByName[name];
+			}
+			if (modulesByName["juris-" + name]) {
+				return modulesByName["juris-" + name];
+			}
+		}
+		return false;
+	};
+	
+	this.getDirectoryPath = function () {
+		return Zotero.getStyleModulesDirectory().path;
+	};
+	
+	function load() {
+		if (modulesByName) {
+			return;
+		}
+		
+		modulesByName = {};
+		modulesByKey = {};
+		
+		let dir = Zotero.getStyleModulesDirectory();
+		if (!dir.exists()) {
+			return;
+		}
+		loadDirectory(dir);
+	}
+	
+	function loadDirectory(dir) {
+		let entries = dir.directoryEntries;
+		while (entries.hasMoreElements()) {
+			let file = entries.getNext().QueryInterface(Components.interfaces.nsIFile);
+			if (file.isDirectory()) {
+				loadDirectory(file);
+				continue;
+			}
+			if (!/\.(?:csl|xml)$/i.test(file.leafName)) {
+				continue;
+			}
+			
+			let xml;
+			try {
+				xml = Zotero.File.getContents(file);
+			}
+			catch (e) {
+				Zotero.debug("Unable to read Juris-M style module " + file.path + ": " + e, 2);
+				continue;
+			}
+			
+			let name = normalizeModuleFileName(file.leafName);
+			modulesByName[name] = xml;
+			
+			indexModuleXML(xml, name);
+		}
+	}
+	
+	function indexModuleXML(xml, fallbackName) {
+		let doc = new DOMParser().parseFromString(xml, "application/xml");
+		let nodes = doc.getElementsByTagName("law-module");
+		for (let i = 0; i < nodes.length; i++) {
+			let node = nodes[i];
+			let jurisdiction = normalizeModuleKey(
+				node.getAttribute("jurisdiction")
+				|| node.getAttribute("jurisdiction-id")
+				|| node.getAttribute("country")
+				|| fallbackName
+			);
+			let preference = normalizeModuleKey(
+				node.getAttribute("preference")
+				|| node.getAttribute("jurisdiction-preference")
+				|| node.getAttribute("style")
+				|| ""
+			);
+			modulesByKey[jurisdiction + "|" + preference] = xml;
+		}
+	}
+	
+	function normalizeModuleFileName(name) {
+		return normalizeModuleKey(name.replace(/\.(?:csl|xml)$/i, ""));
+	}
+	
+	function normalizeModuleKey(value) {
+		return value ? ("" + value)
+			.toLowerCase()
+			.replace(/^(?:juris|style-module)[-_]/, "")
+			.replace(/[:_.\s]+/g, "-")
+			.replace(/[^a-z0-9-]/g, "")
+			.replace(/-+/g, "-")
+			.replace(/^-|-$/g, "") : "";
+	}
+}();
 
 Zotero.CachedJurisdictionData = new function() {
 	var _loaded = false;
@@ -771,11 +1340,10 @@ Zotero.Cite.System = function ({ automaticJournalAbbreviations, uppercaseSubtitl
 
 Zotero.Cite.System.prototype = {
 	/**
-	 * citeproc-js CSL-M hook for jurisdiction-specific modules. Juris-Lit does not
-	 * ship modular styles yet, so this remains dormant unless a module registry is added.
+	 * citeproc-js CSL-M hook for jurisdiction-specific modules.
 	 */
-	"retrieveStyleModule": function () {
-		return false;
+	"retrieveStyleModule": function (jurisdiction, preference) {
+		return Zotero.Cite.StyleModules.retrieve(jurisdiction, preference);
 	},
 
 	/**
@@ -858,6 +1426,9 @@ Zotero.Cite.System.prototype = {
 	 */
 	"normalizeAbbrevsKey": function(variable, key) {
 		key = key ? ("" + key).trim() : "";
+		if (variable === "authority") {
+			return key;
+		}
 		if (["jurisdiction", "country"].indexOf(variable) > -1) {
 			return key.toUpperCase();
 		}
