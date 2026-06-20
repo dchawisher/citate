@@ -65,6 +65,7 @@
 			this._addCreatorRow = false;
 			this._switchedModeOfCreator = null;
 			this._popupNode = null;
+			this._caseOtherFieldsCollapsed = true;
 
 			this._lastUpdateCustomRows = "";
 			// Keep in sync with itemPaneManager.js
@@ -260,6 +261,7 @@
 			// When changing items, reset truncation of creator list
 			if (!this._item || val.id != this._item.id) {
 				this._displayAllCreators = false;
+				this._caseOtherFieldsCollapsed = true;
 			}
 			
 			// If switching items, save the current item first
@@ -473,8 +475,11 @@
 			this.updateItemTypeMenuSelection();
 			var fieldNames = [];
 			
+			if (this._useCaseFieldLayout()) {
+				this.addCaseInfoRows();
+			}
 			// Manual field order
-			if (this._fieldOrder.length) {
+			else if (this._fieldOrder.length) {
 				for (let field of this._fieldOrder) {
 					fieldNames.push(field);
 				}
@@ -772,15 +777,20 @@
 			
 			// Place, in order of preference, after title, after type,
 			// or at beginning
-			var field = this.getTitleField();
-			if (!field) {
-				field = this._infoTable.querySelector('[fieldName="itemType"]');
-			}
-			if (field) {
-				this._firstRowBeforeCreators = field.closest(".meta-row").nextSibling;
+			if (this._useCaseFieldLayout()) {
+				this._firstRowBeforeCreators = this._caseCreatorAnchor;
 			}
 			else {
-				this._firstRowBeforeCreators = this._infoTable.firstChild;
+				var field = this.getTitleField();
+				if (!field) {
+					field = this._infoTable.querySelector('[fieldName="itemType"]');
+				}
+				if (field) {
+					this._firstRowBeforeCreators = field.closest(".meta-row").nextSibling;
+				}
+				else {
+					this._firstRowBeforeCreators = this._infoTable.firstChild;
+				}
 			}
 			
 			this._creatorCount = 0;
@@ -1060,6 +1070,367 @@
 			else {
 				valueElem.dir = Zotero.dir;
 			}
+		}
+
+		_useCaseFieldLayout() {
+			return this.mode != 'fieldmerge'
+				&& Zotero.ItemTypes.getName(this.item.itemTypeID) == 'case';
+		}
+
+		addCaseInfoRows() {
+			let orderedFields = new Set([
+				'caseName',
+				'shortTitle',
+				'dateDecided',
+				'jurisdiction',
+				'court',
+				'division',
+				'reporterVolume',
+				'reporter',
+				'firstPage',
+				'yearAsVolume',
+				'archive',
+				'archiveLocation',
+				'callNumber',
+				'docketNumber',
+				'documentName',
+				'documentNumber',
+				'filingDate'
+			]);
+
+			this.addFieldRow('caseName');
+			this.addFieldRow('shortTitle');
+			this.addFieldRow('dateDecided');
+			this.addFieldRow('jurisdiction');
+			this.addCompoundFieldRow('court', ['court', 'division']);
+			this._caseCreatorAnchor = this.addSeparatorRow({
+				classList: ['juris-lit-case-after-creators']
+			});
+			this.addCompoundFieldRow('reporter', ['reporterVolume', 'reporter', 'firstPage'], {
+				classList: ['juris-lit-citation-field']
+			});
+			this.addCompoundFieldRow('archive', ['yearAsVolume', 'archive', 'archiveLocation'], {
+				classList: ['juris-lit-citation-field']
+			});
+			this.addFieldRow('callNumber');
+			this.addFieldRow('docketNumber');
+			this.addSeparatorRow();
+			this.addCompoundFieldRow('documentName', ['documentName', 'documentNumber'], {
+				labelText: 'Document'
+			});
+			this.addFieldRow('filingDate');
+			this.addSeparatorRow({
+				label: 'Other fields',
+				collapsed: this._caseOtherFieldsCollapsed,
+				onToggle: () => {
+					this._caseOtherFieldsCollapsed = !this._caseOtherFieldsCollapsed;
+					this._forceRenderAll();
+				}
+			});
+			this.addOtherCaseFieldRows(orderedFields);
+		}
+
+		addOtherCaseFieldRows(orderedFields) {
+			let fields = Zotero.ItemFields.getItemTypeFields(this.item.itemTypeID)
+				.map(fieldID => Zotero.ItemFields.getName(fieldID));
+			fields.push('dateAdded', 'dateModified');
+
+			for (let fieldName of fields) {
+				if (orderedFields.has(fieldName) || this._ignoreFields.includes(fieldName)) {
+					continue;
+				}
+				this.addFieldRow(fieldName, {
+					classList: ['juris-lit-other-field-row'],
+					hidden: this._caseOtherFieldsCollapsed
+				});
+			}
+		}
+
+		addFieldRow(fieldName, { labelText, classList = [], hidden = false } = {}) {
+			let val = '';
+			let fieldID = null;
+
+			if (fieldName) {
+				fieldID = Zotero.ItemFields.getID(fieldName);
+				if (fieldID && !Zotero.ItemFields.isValidForType(fieldID, this.item.itemTypeID)) {
+					fieldName = null;
+				}
+			}
+
+			if (fieldName) {
+				if (this._hiddenFields.indexOf(fieldName) != -1) {
+					return null;
+				}
+
+				if (fieldName == 'itemType') {
+					val = this.item.itemTypeID;
+				}
+				else if (fieldName == 'feed') {
+					val = Zotero.Feeds.get(this.item.libraryID)?.name;
+				}
+				else {
+					val = this.item.getField(fieldName);
+				}
+
+				if (!val && this.hideEmptyFields
+						&& this._visibleFields.indexOf(fieldName) == -1
+						&& (this.mode != 'fieldmerge' || typeof this._fieldAlternatives[fieldName] == 'undefined')) {
+					return null;
+				}
+
+				let fieldIsClickable = this._fieldIsClickable(fieldName);
+
+				if (fieldIsClickable
+						&& !Zotero.Items.isPrimaryField(fieldName)
+						&& Zotero.ItemFields.isDate(fieldName)
+						// TEMP - NSF
+						&& fieldName != 'dateSent') {
+					let row = this.addDateRow(fieldName, this.item.getField(fieldName, true));
+					row.classList.add(...classList);
+					row.hidden = hidden;
+					return row;
+				}
+			}
+
+			let rowLabel = document.createElement("div");
+			rowLabel.className = "meta-label";
+			rowLabel.setAttribute('fieldname', fieldName);
+
+			let valueElement = this.createFieldValueElement(
+				val, fieldName
+			);
+
+			if (fieldName) {
+				let label = this.createLabelElement({
+					text: labelText || Zotero.ItemFields.getLocalizedString(fieldName),
+					id: `itembox-field-${fieldName}-label`,
+				});
+				rowLabel.appendChild(label);
+				valueElement.setAttribute('aria-labelledby', label.id);
+			}
+			let openLinkButton;
+			let link = val;
+			let addLinkContextMenu = false;
+			// TEMP - NSF (homepage)
+			if ((fieldName == 'url' || fieldName == 'homepage')
+					// Only make plausible HTTP URLs clickable
+					&& Zotero.Utilities.isHTTPURL(val, true)) {
+				openLinkButton = this.createOpenLinkIcon(val, fieldName);
+				addLinkContextMenu = true;
+			}
+			else if (fieldName == 'DOI' && val && typeof val == 'string') {
+				let doi = Zotero.Utilities.cleanDOI(val);
+				if (doi) {
+					doi = "https://doi.org/"
+						+ doi.replace(/#/g, '%23')
+							.replace(/\?/g, '%3f')
+							.replace(/%/g, '%25')
+							.replace(/"/g, '%22');
+					openLinkButton = this.createOpenLinkIcon(doi, fieldName);
+					link = doi;
+					addLinkContextMenu = true;
+				}
+			}
+			else if (fieldName == 'PMID' && val && typeof val == 'string') {
+				let pmid = val.trim();
+				if (/^\d+$/.test(pmid)) {
+					link = `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`;
+					openLinkButton = this.createOpenLinkIcon(link, fieldName);
+					addLinkContextMenu = true;
+				}
+			}
+			else if (fieldName == 'PMCID' && val && typeof val == 'string') {
+				let pmcid = val.trim().toUpperCase();
+				if (/^\d+$/.test(pmcid)) {
+					pmcid = `PMC${pmcid}`;
+				}
+				if (/^PMC\d+$/.test(pmcid)) {
+					link = `https://pmc.ncbi.nlm.nih.gov/articles/${pmcid}/`;
+					openLinkButton = this.createOpenLinkIcon(link, fieldName);
+					addLinkContextMenu = true;
+				}
+			}
+			if (!openLinkButton && ['url', 'homepage', 'DOI', 'PMID', 'PMCID'].includes(fieldName)) {
+				openLinkButton = this.createOpenLinkIcon(null, fieldName);
+			}
+			let rowData = document.createElement('div');
+			rowData.className = "meta-data";
+			rowData.appendChild(valueElement);
+
+			let onContextMenu = this.createContextMenuHandler(fieldName);
+
+			if (openLinkButton) {
+				rowData.appendChild(openLinkButton);
+			}
+			if (addLinkContextMenu) {
+				onContextMenu = this.createContextMenuHandler(fieldName, () => {
+					this._linkMenu.dataset.link = link;
+					this._linkMenu.dataset.val = val;
+					document.popupNode = rowLabel.parentElement;
+					return this._linkMenu;
+				});
+			}
+
+			if (this.editable && fieldID && (fieldName == 'seriesTitle' || fieldName == 'shortTitle'
+			|| Zotero.ItemFields.isFieldOfBase(fieldID, 'title')
+			|| Zotero.ItemFields.isFieldOfBase(fieldID, 'publicationTitle'))) {
+				let optionsButton = document.createXULElement("toolbarbutton");
+				optionsButton.className = "zotero-clicky zotero-clicky-options show-on-hover";
+				optionsButton.setAttribute('data-l10n-id', "itembox-button-options");
+				optionsButton.id = `itembox-field-${fieldName}-options`;
+				onContextMenu = this.createContextMenuHandler(fieldName, () => {
+					let menupopup = ZoteroPane.buildFieldTransformMenu({
+						target: valueElement,
+						onTransform: (newValue) => {
+							this._setFieldTransformedValue(valueElement, newValue);
+						}
+					});
+					this.querySelector('#info-box > popupset').append(menupopup);
+					menupopup.addEventListener('popuphidden', () => {
+						menupopup.remove();
+					});
+					return menupopup;
+				});
+				optionsButton.addEventListener("click", onContextMenu);
+				rowData.appendChild(optionsButton);
+				if (!val) optionsButton.hidden = true;
+			}
+
+			rowData.oncontextmenu = onContextMenu;
+
+			let row = this.addDynamicRow(rowLabel, rowData);
+			row.classList.add(...classList);
+			row.hidden = hidden;
+
+			let button, popup;
+			if (this.mode == 'fieldmerge' && typeof this._fieldAlternatives[fieldName] != 'undefined') {
+				button = document.createXULElement("toolbarbutton");
+				button.id = `itembox-field-${fieldName}-merge`;
+				button.className = 'zotero-field-version-button zotero-clicky-merge';
+				let fieldLocalName = rowLabel.querySelector("label")?.textContent;
+				document.l10n.setAttributes(button, 'itembox-button-merge', { field: fieldLocalName || "" });
+
+				popup = button.appendChild(document.createXULElement("menupopup"));
+
+				for (let v of this._fieldAlternatives[fieldName]) {
+					let menuitem = document.createXULElement("menuitem");
+					var sv = Zotero.Utilities.ellipsize(v, 60);
+					menuitem.setAttribute('label', sv);
+					if (v != sv) {
+						menuitem.setAttribute('tooltiptext', v);
+					}
+					menuitem.setAttribute('fieldname', fieldName);
+					menuitem.setAttribute('originalValue', v);
+					menuitem.addEventListener('command', () => {
+						this.item.setField(
+							menuitem.getAttribute('fieldname'),
+							menuitem.getAttribute('originalValue')
+						);
+						this._forceRenderAll();
+					});
+					popup.appendChild(menuitem);
+				}
+
+				button.addEventListener("click", (e) => {
+					this.handlePopupOpening(e, popup);
+				});
+
+				rowData.appendChild(button);
+			}
+
+			if (Zotero.Libraries.get(this.item.libraryID).libraryType === 'group') {
+				let userID;
+				let userFieldName;
+				let labelKey;
+				if (fieldName === 'dateAdded') {
+					userID = this.item.createdByUserID;
+					userFieldName = 'addedBy';
+					labelKey = 'items-column-added-by';
+				}
+				else if (fieldName === 'dateModified') {
+					userID = this.item.lastModifiedByUserID
+						|| this.item.createdByUserID;
+					userFieldName = 'lastModifiedBy';
+					labelKey = 'items-column-modified-by';
+				}
+				if (userID) {
+					let userLabel = document.createElement("div");
+					userLabel.className = "meta-label";
+					userLabel.setAttribute("fieldname", userFieldName);
+					userLabel.appendChild(this.createLabelElement({
+						text: Zotero.getString(labelKey),
+						id: `itembox-field-${userFieldName}-label`,
+					}));
+					let userData = document.createElement("div");
+					userData.className = "meta-data";
+					userData.appendChild(this.createValueElement({
+						text: Zotero.Users.getName(userID),
+					}));
+					let userRow = this.addDynamicRow(userLabel, userData);
+					userRow.classList.add(...classList);
+					userRow.hidden = hidden;
+				}
+			}
+
+			return row;
+		}
+
+		addCompoundFieldRow(labelField, fieldNames, { labelText, classList = [] } = {}) {
+			let rowLabel = document.createElement("div");
+			rowLabel.className = "meta-label";
+			rowLabel.setAttribute('fieldname', labelField);
+
+			let label = this.createLabelElement({
+				text: labelText || Zotero.ItemFields.getLocalizedString(labelField),
+				id: `itembox-field-${labelField}-compound-label`,
+			});
+			rowLabel.appendChild(label);
+
+			let rowData = document.createElement('div');
+			rowData.className = "meta-data juris-lit-compound-field";
+			rowData.classList.add(...classList);
+			rowData.oncontextmenu = this.createContextMenuHandler(labelField);
+
+			for (let fieldName of fieldNames) {
+				let valueElement = this.createFieldValueElement(
+					this.item.getField(fieldName),
+					fieldName
+				);
+				valueElement.classList.add('juris-lit-compound-field-part');
+				valueElement.classList.add(`juris-lit-compound-field-${fieldName}`);
+				valueElement.setAttribute('aria-labelledby', label.id);
+				valueElement.placeholder = fieldName == 'yearAsVolume'
+					? 'Year'
+					: Zotero.ItemFields.getLocalizedString(fieldName);
+				rowData.appendChild(valueElement);
+			}
+
+			return this.addDynamicRow(rowLabel, rowData);
+		}
+
+		addSeparatorRow({ label, collapsed = true, onToggle, classList = [] } = {}) {
+			let rowLabel = document.createElement("div");
+			rowLabel.className = "meta-label";
+			let rowData = document.createElement('div');
+			rowData.className = "meta-data juris-lit-separator";
+
+			if (label) {
+				let button = document.createElement("button");
+				button.type = "button";
+				button.className = "juris-lit-other-fields-toggle";
+				button.textContent = label;
+				button.setAttribute("aria-expanded", !collapsed);
+				button.addEventListener("click", onToggle);
+				rowLabel.appendChild(button);
+			}
+
+			let line = document.createElement("div");
+			line.className = "juris-lit-separator-line";
+			rowData.appendChild(line);
+
+			let row = this.addDynamicRow(rowLabel, rowData);
+			row.classList.add('juris-lit-separator-row', ...classList);
+			return row;
 		}
 		
 		addItemTypeMenu() {
@@ -1470,7 +1841,7 @@
 			
 			rowData.oncontextmenu = this.createContextMenuHandler(field);
 			
-			this.addDynamicRow(rowLabel, rowData);
+			return this.addDynamicRow(rowLabel, rowData);
 		}
 		
 		switchCreatorMode(row, fieldMode, initial, updatePref, rowIndex) {

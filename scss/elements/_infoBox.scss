@@ -18,6 +18,92 @@ info-box {
 		.meta-row .zotero-field-version-button {
 			padding: 3px;
 		}
+
+		.juris-lit-compound-field {
+			gap: 4px;
+			min-width: 0;
+
+			editable-text {
+				flex: 1 1 0;
+				min-width: 3em;
+			}
+
+			editable-text[fieldname="jurisdiction"],
+			editable-text[fieldname="reporterVolume"],
+			editable-text[fieldname="yearAsVolume"],
+			editable-text[fieldname="firstPage"] {
+				flex-grow: 0.8;
+			}
+
+			editable-text[fieldname="court"],
+			editable-text[fieldname="reporter"],
+			editable-text[fieldname="archive"] {
+				flex-grow: 1.8;
+			}
+		}
+
+		.juris-lit-citation-field {
+			editable-text {
+				min-width: 0;
+			}
+
+			.juris-lit-compound-field-reporterVolume,
+			.juris-lit-compound-field-yearAsVolume {
+				flex: 0 0 6ch;
+			}
+
+			.juris-lit-compound-field-reporter,
+			.juris-lit-compound-field-archive {
+				flex: 0 0 10ch;
+			}
+
+			.juris-lit-compound-field-firstPage,
+			.juris-lit-compound-field-archiveLocation {
+				flex: 1 1 auto;
+				min-width: 8ch;
+			}
+		}
+
+		.juris-lit-separator-row {
+			margin-block: 6px 4px;
+		}
+
+		.juris-lit-separator {
+			align-items: center;
+			gap: 8px;
+			min-height: 18px;
+		}
+
+		.juris-lit-separator-line {
+			border-top: 1px solid var(--fill-quinary);
+			flex: 1;
+			min-width: 24px;
+		}
+
+		.juris-lit-other-fields-toggle {
+			align-items: center;
+			appearance: none;
+			background: transparent;
+			border: 0;
+			color: var(--fill-secondary);
+			display: inline-flex;
+			font: inherit;
+			gap: 5px;
+			margin: 0;
+			padding: 0;
+
+			&::before {
+				border-block: 4px solid transparent;
+				border-inline-start: 6px solid currentColor;
+				content: "";
+				height: 0;
+				width: 0;
+			}
+
+			&[aria-expanded="true"]::before {
+				transform: rotate(90deg);
+			}
+		}
 	}
 
 	.creator-type-label, #more-creators-label {

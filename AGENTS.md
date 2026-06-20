@@ -16,11 +16,9 @@
   on a schedule. When Zotero 10/11/… ship, that is not an event for this repo. The only
   reason to ever touch upstream is to *cherry-pick a specific security fix* on request —
   never a blanket merge.
-- **Scope is US legal citation only.** We do not really need any jurisdiction but the US, nor do we need 
+- **Scope is US legal citation only.** We do not really need any jurisdiction but the US, nor do we need
   multilingual per-field variants, or the non-US style machinery. We are ignoring
   ~80% of what Juris-M added. Do not reintroduce that surface area "for completeness."
-- License is **AGPL-3.0** (inherited from Zotero). Preserve license headers; any distributed
-  build must carry corresponding source. Do not strip attribution.
 
 ### Hard rules for agents
 1. Do not merge or rebase upstream Zotero. Do not run `git submodule update --remote`
@@ -29,18 +27,17 @@
    localized so they stay legible against the 9.0.5 baseline.
 3. Do not port Juris-M's UI code. It is XUL-era (pre-Zotero-7). The UI was rebuilt into
    custom elements + `itemTree.jsx` in Zotero 7. Reimplement against the *current* structure.
-4. Before any core change, confirm we are past the Phase 1 decision (see §5). In Phase 1,
-   the only writes are to test fixtures and CSL styles — not to core.
-5. Keep this file visible to agents. `AGENTS.md` is project guidance and must not be added
+4. Keep this file visible to agents. `AGENTS.md` is project guidance and must not be added
    to `.gitignore` or otherwise hidden from future coding agents.
-6. Unless the user says otherwise, commits authored by agents should use
+5. Unless the user says otherwise, commits authored by agents should use
    `David Hawisher <dchawisher@gmail.com>`.
+6. Guiding principle: Zotero works and is good code. We should never add kludges. We should be cautious before changing the basic Zotero architecture. E.g. we should be very reluctant to introduce a new step that has to run successfully before the app can run. We should be very reluctant to add new background tasks that run automatically. Etc.
 
 ---
 
 ## 2. Build & run
 
-We have a ./tmp/rebuild-and-run-win-zotero.sh builder/runner that rebuilds both Zotero and the WinWord DLL 
+We have a ./tmp/rebuild-and-run-win-zotero.sh builder/runner that rebuilds both Zotero and the WinWord DLL
 
 **Always confirm a clean 9.0.5 baseline builds and launches before making changes**, so any
 breakage is attributable to our diff and not the environment.
@@ -194,6 +191,27 @@ commit messages, tests, or issue/PR text; use this log to orient future agents q
 - Schema CSL date mappings may map one CSL variable to multiple Zotero date fields. The
   schema utilities and item conversion paths now handle array mappings instead of treating
   them as invalid base-field names.
+
+### Phase 3 case item pane layout work
+- Case-item info pane organization lives in `chrome/content/zotero/elements/itemBox.js`.
+  Keep the generic schema-driven item layout intact; add case-specific layout as a narrow
+  branch so other item types and duplicate field-merge mode keep Zotero behavior.
+- When grouping multiple item fields into one visible row, add the underlying field names to
+  the case layout's ordered/claimed field set so they do not reappear under "Other fields."
+  Current compound rows include court/division, reporter volume/reporter/first page,
+  year-as-volume/archive/archive location, and document name/document number.
+- Style compound item-pane rows with semantic per-field classes, not positional selectors.
+  Positional selectors are too fragile if the row composition changes. The reporter/archive
+  widths should key off classes such as `juris-lit-compound-field-reporterVolume`,
+  `juris-lit-compound-field-yearAsVolume`, `juris-lit-compound-field-reporter`, and
+  `juris-lit-compound-field-archive`.
+- For case reporter/archive rows, keep volume and year-as-volume the same width, reporter and
+  archive the same width, and let first page/archive location consume the remaining row space.
+  The `yearAsVolume` placeholder should read `Year`, not the schema label.
+- The case item pane's "Other fields" expander belongs in the left label column, with the rule
+  line in the value column. It should default closed when switching items.
+- Item-pane styling for this work lives in `scss/elements/_infoBox.scss`; run `npm run sass`
+  after changing it.
 
 ---
 
