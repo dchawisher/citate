@@ -363,6 +363,7 @@ Zotero.ItemFields = new function () {
 				'archiveLocation',
 				'language',
 				'jurisdiction',
+				'court',
 				'programmingLanguage',
 				'rights',
 

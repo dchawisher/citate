@@ -16,16 +16,74 @@ describe("Zotero.Utilities.Item", function () {
 			);
 		});
 
-		it("should leave unknown jurisdictions unchanged", function () {
+		it("should normalize exact human-readable jurisdiction labels", function () {
 			assert.equal(
 				Zotero.Utilities.Item.normalizeJurisdiction('United States|US|North Carolina', { silent: true }),
+				'us:nc'
+			);
+			assert.equal(
+				Zotero.Utilities.Item.normalizeJurisdiction('North Carolina', { silent: true }),
+				'us:nc'
+			);
+		});
+
+		it("should display US jurisdictions without country components by default", function () {
+			assert.equal(Zotero.Utilities.Item.jurisdictionNameFromID('us:nc', true), 'North Carolina');
+			assert.equal(
+				Zotero.Utilities.Item.jurisdictionNameFromID(
+					'us:nc',
+					true,
+					{ omitUSFromLabels: false }
+				),
 				'United States|US|North Carolina'
 			);
 		});
 
 		it("should search human-readable jurisdiction labels and return canonical keys", function () {
 			let matches = Zotero.Utilities.Item.searchJurisdictions('North Carolina');
+			assert.equal(matches[0].id, 'us:nc');
 			assert.include(matches.map(row => row.id), 'us:nc');
+			assert.include(matches.map(row => row.name), 'North Carolina');
+
+			matches = Zotero.Utilities.Item.searchJurisdictions('north car');
+			assert.equal(matches[0].id, 'us:nc');
+
+			matches = Zotero.Utilities.Item.searchJurisdictions(
+				'United States North Carolina',
+				{ omitUSFromLabels: false }
+			);
+			assert.equal(matches[0].id, 'us:nc');
+			assert.include(matches.map(row => row.name), 'United States|US|North Carolina');
+		});
+
+		it("should not search jurisdiction keys as display labels", function () {
+			let matches = Zotero.Utilities.Item.searchJurisdictions('us:nc');
+			assert.notInclude(matches.map(row => row.id), 'us:nc');
+		});
+
+		it("should display and normalize court labels within a jurisdiction", function () {
+			assert.equal(
+				Zotero.Utilities.Item.courtNameFromID('us:nc', 'court.appeals'),
+				'Court of Appeals'
+			);
+			assert.equal(
+				Zotero.Utilities.Item.normalizeCourt('Court of Appeals', 'us:nc'),
+				'court.appeals'
+			);
+			assert.equal(
+				Zotero.Utilities.Item.normalizeCourt('court.appeals', 'us:nc'),
+				'court.appeals'
+			);
+		});
+
+		it("should search court labels within the selected jurisdiction", function () {
+			let matches = Zotero.Utilities.Item.searchCourts('court of appeals', 'us:nc');
+			assert.equal(matches[0].id, 'court.appeals');
+			assert.equal(matches[0].name, 'Court of Appeals');
+
+			matches = Zotero.Utilities.Item.searchCourts('supreme', 'us:nc');
+			assert.equal(matches[0].id, 'supreme.court');
+			assert.equal(matches[0].name, 'Supreme Court');
 		});
 	});
 
@@ -142,6 +200,17 @@ describe("Zotero.Utilities.Item", function () {
 
 			assert.equal(item.jurisdiction, 'us:nc');
 		});
+
+		it("should normalize court values from CSL import", function () {
+			let item = newItem();
+			Zotero.Utilities.Item.itemFromCSLJSON(item, {
+				type: 'legal_case',
+				jurisdiction: 'us:nc',
+				authority: 'Court of Appeals'
+			});
+
+			assert.equal(item.court, 'court.appeals');
+		});
 	});
 
 	describe("itemToCSLJSON", function () {
@@ -207,6 +276,15 @@ describe("Zotero.Utilities.Item", function () {
 			item.jurisdiction = '005us:ncUnited States|US|North Carolina';
 
 			assert.equal(Zotero.Utilities.Item.itemToCSLJSON(item).jurisdiction, 'us:nc');
+		});
+
+		it("should normalize court values before CSL export", function () {
+			let item = newItem('case');
+			item.title = 'State v. Example';
+			item.jurisdiction = 'us:nc';
+			item.court = 'Court of Appeals';
+
+			assert.equal(Zotero.Utilities.Item.itemToCSLJSON(item).authority, 'court.appeals');
 		});
 
 		it("should parse particles in creator names", function () {

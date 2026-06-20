@@ -88,7 +88,8 @@ var Utilities_Item = {
 					if(fieldID
 						&& (typeFieldID = Zotero.ItemFields.getFieldIDFromTypeAndBase(itemTypeID, fieldID))
 					) {
-						value = zoteroItem[Zotero.ItemFields.getName(typeFieldID)];
+						field = Zotero.ItemFields.getName(typeFieldID);
+						value = zoteroItem[field];
 					}
 				}
 
@@ -105,6 +106,9 @@ var Utilities_Item = {
 					}
 					else if (variable == 'jurisdiction') {
 						value = Zotero.Utilities.Item.normalizeJurisdiction(value);
+					}
+					else if (field == 'court') {
+						value = Zotero.Utilities.Item.normalizeCourt(value, zoteroItem.jurisdiction);
 					}
 
 					// Strip enclosing quotes
@@ -307,13 +311,26 @@ var Utilities_Item = {
 
 					if(Zotero.ItemFields.isBaseField(fieldID)) {
 						var newFieldID = Zotero.ItemFields.getFieldIDFromTypeAndBase(itemTypeID, fieldID);
-						if(newFieldID) fieldID = newFieldID;
+						if(newFieldID) {
+							fieldID = newFieldID;
+							field = Zotero.ItemFields.getName(fieldID);
+						}
 					}
 
 					if(Zotero.ItemFields.isValidForType(fieldID, itemTypeID)) {
-						let value = variable == 'jurisdiction'
-							? Zotero.Utilities.Item.normalizeJurisdiction(cslItem[variable])
-							: cslItem[variable];
+						let value;
+						if (variable == 'jurisdiction') {
+							value = Zotero.Utilities.Item.normalizeJurisdiction(cslItem[variable]);
+						}
+						else if (field == 'court') {
+							value = Zotero.Utilities.Item.normalizeCourt(
+								cslItem[variable],
+								cslItem.jurisdiction
+							);
+						}
+						else {
+							value = cslItem[variable];
+						}
 						// TODO: Convert restrictive Extra cheater syntax ('original-date: 2018')
 						// to nicer format we allow ('Original Date: 2018'), unless we've added
 						// those fields before we get to that
@@ -650,6 +667,9 @@ var Utilities_Item = {
 
 		let data = {
 			byID: new Map(),
+			byLabel: new Map(),
+			courtRows: [],
+			courtsByJurisdiction: new Map(),
 			idsByLength: [],
 			searchRows: []
 		};
@@ -693,10 +713,150 @@ var Utilities_Item = {
 			let row = { id, name, shortName };
 			data.byID.set(id, row);
 			data.searchRows.push(row);
+			for (let label of [name, shortName, Utilities_Item._formatJurisdictionName(row, true, { omitUSFromLabels: true })]) {
+				if (!label) {
+					continue;
+				}
+				let normalizedLabel = label.toLowerCase();
+				let existing = data.byLabel.get(normalizedLabel);
+				if (existing === undefined) {
+					data.byLabel.set(normalizedLabel, row);
+				}
+				else if (existing && existing.id != id) {
+					data.byLabel.set(normalizedLabel, false);
+				}
+			}
+
+			let courtRows = [];
+			for (let courtPos of jurisdiction.slice(3)) {
+				let court = obj.courts[courtPos];
+				if (!court) {
+					continue;
+				}
+				let courtRow = {
+					id: court[0],
+					name: court[1].replace(/^%s\s*/, "").replace(/\s*%s$/, ""),
+					jurisdictionID: id,
+					jurisdictionName: name,
+					jurisdictionShortName: shortName
+				};
+				courtRows.push(courtRow);
+				data.courtRows.push(courtRow);
+			}
+			data.courtsByJurisdiction.set(id, courtRows);
 		}
 
 		data.idsByLength = [...data.byID.keys()].sort((a, b) => b.length - a.length);
 		return data;
+	},
+
+	_shouldOmitUSFromJurisdictionLabels: function (options = {}) {
+		if (typeof options.omitUSFromLabels == 'boolean') {
+			return options.omitUSFromLabels;
+		}
+		if (Zotero.Prefs && Zotero.Prefs.get) {
+			try {
+				return Zotero.Prefs.get('jurisdictions.omitUSFromLabels');
+			}
+			catch (e) {
+				// Fall through to the Juris-Lit default below.
+			}
+		}
+		return true;
+	},
+
+	_formatJurisdictionName: function (row, longForm, options = {}) {
+		let name = longForm ? row.name : row.shortName;
+		if (!Utilities_Item._shouldOmitUSFromJurisdictionLabels(options)
+				|| !(row.id == 'us' || row.id.startsWith('us:'))) {
+			return name;
+		}
+
+		let parts = name.split('|');
+		if (parts[0] == 'United States') {
+			parts.shift();
+		}
+		if (parts[0] == 'US') {
+			parts.shift();
+		}
+		return parts.length ? parts.join('|') : name;
+	},
+
+	_normalizeJurisdictionSearchText: function (text) {
+		return (text || "")
+			.toLowerCase()
+			.replace(/[|.,]/g, ' ')
+			.replace(/\s+/g, ' ')
+			.trim();
+	},
+
+	_scoreJurisdictionLabel: function (label, normalizedQuery, tokens) {
+		let normalized = Utilities_Item._normalizeJurisdictionSearchText(label);
+		if (!normalized) {
+			return false;
+		}
+		if (normalized == normalizedQuery) {
+			return [0, 0, normalized.length];
+		}
+		if (normalized.startsWith(normalizedQuery)) {
+			return [1, 0, normalized.length];
+		}
+
+		let phraseIndex = normalized.indexOf(' ' + normalizedQuery);
+		if (phraseIndex != -1) {
+			return [2, phraseIndex + 1, normalized.length];
+		}
+
+		let position = 0;
+		let totalPosition = 0;
+		for (let token of tokens) {
+			let tokenIndex = normalized.indexOf(token, position);
+			if (tokenIndex == -1) {
+				return false;
+			}
+			totalPosition += tokenIndex;
+			position = tokenIndex + token.length;
+		}
+		return [3, totalPosition, normalized.length];
+	},
+
+	_compareJurisdictionSearchScores: function (a, b) {
+		for (let i = 0; i < a.length; i++) {
+			if (a[i] != b[i]) {
+				return a[i] - b[i];
+			}
+		}
+		return 0;
+	},
+
+	_rankJurisdictionSearchResult: function (row, normalizedQuery, tokens, index, options = {}) {
+		if (!tokens.length) {
+			return [0, 0, 0, 0, index];
+		}
+
+		let name = Utilities_Item._formatJurisdictionName(row, true, options);
+		let shortName = Utilities_Item._formatJurisdictionName(row, false, options);
+		let pathDepth = name.split('|').length;
+		let labels = [name, shortName, ...name.split('|'), ...shortName.split('|')];
+		let bestScore = false;
+		let seen = new Set();
+
+		for (let label of labels) {
+			if (seen.has(label)) {
+				continue;
+			}
+			seen.add(label);
+
+			let labelScore = Utilities_Item._scoreJurisdictionLabel(label, normalizedQuery, tokens);
+			if (!labelScore) {
+				continue;
+			}
+			let score = [labelScore[0], pathDepth, labelScore[1], labelScore[2], index];
+			if (!bestScore || Utilities_Item._compareJurisdictionSearchScores(score, bestScore) < 0) {
+				bestScore = score;
+			}
+		}
+		return bestScore;
 	},
 
 	normalizeJurisdiction: function (value, options = {}) {
@@ -710,6 +870,10 @@ var Utilities_Item = {
 
 		if (data.byID.has(lower)) {
 			return lower;
+		}
+		let labelMatch = data.byLabel.get(lower);
+		if (labelMatch) {
+			return labelMatch.id;
 		}
 
 		let recoverKnownKey = (candidate, offset) => {
@@ -749,34 +913,131 @@ var Utilities_Item = {
 		return original;
 	},
 
-	jurisdictionNameFromID: function (id, longForm) {
+	jurisdictionNameFromID: function (id, longForm, options = {}) {
 		if (!id) {
 			return "";
 		}
 		let data = Utilities_Item._loadJurisdictionData();
 		let row = data.byID.get(("" + id).toLowerCase());
-		return row ? (longForm ? row.name : row.shortName) : "";
+		return row ? Utilities_Item._formatJurisdictionName(row, longForm, options) : "";
+	},
+
+	_getCourtCandidates: function (jurisdictionID) {
+		let data = Utilities_Item._loadJurisdictionData();
+		if (jurisdictionID) {
+			let normalizedJurisdictionID = Utilities_Item.normalizeJurisdiction(
+				jurisdictionID,
+				{ silent: true }
+			).toLowerCase();
+			let rows = data.courtsByJurisdiction.get(normalizedJurisdictionID);
+			if (rows && rows.length) {
+				return rows;
+			}
+		}
+
+		let seen = new Set();
+		return data.courtRows.filter(row => {
+			let key = row.id + "\n" + row.name;
+			if (seen.has(key)) {
+				return false;
+			}
+			seen.add(key);
+			return true;
+		});
+	},
+
+	courtNameFromID: function (jurisdictionID, courtID) {
+		if (!courtID) {
+			return "";
+		}
+		let lower = ("" + courtID).toLowerCase();
+		let row = Utilities_Item._getCourtCandidates(jurisdictionID)
+			.find(row => row.id.toLowerCase() == lower);
+		return row ? row.name : "";
+	},
+
+	normalizeCourt: function (value, jurisdictionID, options = {}) {
+		if (!value) {
+			return value;
+		}
+		let original = "" + value;
+		let trimmed = original.trim();
+		let lower = trimmed.toLowerCase();
+		let candidates = Utilities_Item._getCourtCandidates(jurisdictionID);
+
+		let idMatch = candidates.find(row => row.id.toLowerCase() == lower);
+		if (idMatch) {
+			return idMatch.id;
+		}
+
+		let labelMatches = candidates.filter(row => row.name.toLowerCase() == lower);
+		let matchingIDs = new Set(labelMatches.map(row => row.id));
+		if (matchingIDs.size == 1) {
+			return labelMatches[0].id;
+		}
+
+		if (!options.silent) {
+			Zotero.debug(`Unable to normalize court value '${original}'`, 2);
+		}
+		return original;
+	},
+
+	searchCourts: function (query, jurisdictionID, options = {}) {
+		let limit = options.limit || 50;
+		let normalized = Utilities_Item._normalizeJurisdictionSearchText(query);
+		let tokens = normalized ? normalized.split(/\s+/) : [];
+		let candidates = Utilities_Item._getCourtCandidates(jurisdictionID);
+		let rows = candidates
+			.map((row, index) => {
+				let score = tokens.length
+					? Utilities_Item._scoreJurisdictionLabel(row.name, normalized, tokens)
+					: [0, 0, 0];
+				if (!score) {
+					return false;
+				}
+				return {
+					row,
+					score: [score[0], score[1], score[2], index]
+				};
+			})
+			.filter(Boolean)
+			.sort((a, b) => {
+				return Utilities_Item._compareJurisdictionSearchScores(a.score, b.score);
+			})
+			.map(match => match.row);
+
+		return rows.slice(0, limit);
 	},
 
 	searchJurisdictions: function (query, options = {}) {
 		let data = Utilities_Item._loadJurisdictionData();
 		let limit = options.limit || 50;
-		let normalized = (query || "").toLowerCase().trim();
+		let normalized = Utilities_Item._normalizeJurisdictionSearchText(query);
 		let tokens = normalized ? normalized.split(/\s+/) : [];
-		let matches = rows => rows.filter(row => {
-			if (!tokens.length) {
-				return true;
-			}
-			let haystack = (row.id + " " + row.name + " " + row.shortName).toLowerCase();
-			return tokens.every(token => haystack.includes(token));
-		});
+		let matches = rows => rows
+			.map((row, index) => {
+				return {
+					row,
+					score: Utilities_Item._rankJurisdictionSearchResult(
+						row, normalized, tokens, index, options
+					)
+				};
+			})
+			.filter(match => match.score)
+			.sort((a, b) => {
+				return Utilities_Item._compareJurisdictionSearchScores(a.score, b.score);
+			})
+			.map(match => match.row);
 
 		let rows = matches(data.searchRows.filter(row => row.id == "us" || row.id.startsWith("us:")));
 		if (!rows.length) {
 			rows = matches(data.searchRows);
 		}
 
-		return rows.slice(0, limit);
+		return rows.slice(0, limit).map(row => Object.assign({}, row, {
+			name: Utilities_Item._formatJurisdictionName(row, true, options),
+			shortName: Utilities_Item._formatJurisdictionName(row, false, options)
+		}));
 	},
 
 	/**
@@ -975,6 +1236,9 @@ var Utilities_Item = {
 			var val = item[field];
 			if (field === 'jurisdiction') {
 				val = Zotero.Utilities.Item.normalizeJurisdiction(val);
+			}
+			else if (field === 'court') {
+				val = Zotero.Utilities.Item.normalizeCourt(val, item.jurisdiction);
 			}
 
 			if(field === "itemType") {

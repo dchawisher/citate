@@ -167,6 +167,10 @@ var ItemTree = class ItemTree extends LibraryTree {
 			Zotero.Prefs.registerObserver('hideContextAnnotationRows', async () => {
 				await this.refresh();
 				this.tree.invalidate();
+			}),
+			Zotero.Prefs.registerObserver('jurisdictions.omitUSFromLabels', () => {
+				this._rowCache = {};
+				this.tree.invalidate();
 			})
 		];
 		
@@ -1528,6 +1532,14 @@ var ItemTree = class ItemTree extends LibraryTree {
 			case 'jurisdiction': {
 				let val = row.getField(field, false, true);
 				return Zotero.Utilities.Item.jurisdictionNameFromID(val, true) || val;
+			}
+
+			case 'court': {
+				let val = row.getField(field, false, true);
+				return Zotero.Utilities.Item.courtNameFromID(
+					row.getField('jurisdiction', false, true),
+					val
+				) || val;
 			}
 
 			default:
@@ -3695,6 +3707,9 @@ var ItemTree = class ItemTree extends LibraryTree {
 				break;
 			case 'jurisdiction':
 				val = Zotero.Utilities.Item.jurisdictionNameFromID(val, true) || val;
+				break;
+			case 'court':
+				val = Zotero.Utilities.Item.courtNameFromID(treeRow.getField('jurisdiction'), val) || val;
 				break;
 			}
 			row[key] = val;

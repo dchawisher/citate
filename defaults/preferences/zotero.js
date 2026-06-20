@@ -82,6 +82,7 @@ pref("extensions.zotero.uiDensity", "comfortable");
 pref("extensions.zotero.itemPaneHeader", "title");
 pref("extensions.zotero.itemPaneHeader.bibEntry.style", "http://www.zotero.org/styles/apa");
 pref("extensions.zotero.itemPaneHeader.bibEntry.locale", "");
+pref("extensions.zotero.jurisdictions.omitUSFromLabels", true);
 
 //Tag Selector
 pref("extensions.zotero.tagSelector.showAutomatic", true);

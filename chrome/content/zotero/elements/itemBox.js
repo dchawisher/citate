@@ -154,9 +154,14 @@
 			this.addEventListener('popuphidden', this._handlePopupHidden);
 
 			this._notifierID = Zotero.Notifier.registerObserver(this, ['item', 'infobox', 'tab'], 'itemBox');
-			this._prefsObserverID = Zotero.Prefs.registerObserver('fontSize', () => {
-				this._forceRenderAll();
-			});
+			this._prefsObserverIDs = [
+				Zotero.Prefs.registerObserver('fontSize', () => {
+					this._forceRenderAll();
+				}),
+				Zotero.Prefs.registerObserver('jurisdictions.omitUSFromLabels', () => {
+					this._forceRenderAll();
+				})
+			];
 			
 			this.style.setProperty('--comma-character',
 				"'" + Zotero.getString('punctuation.comma') + "'");
@@ -167,7 +172,9 @@
 		destroy() {
 			Zotero.Notifier.unregisterObserver(this._notifierID);
 
-			Zotero.Prefs.unregisterObserver(this._prefsObserverID);
+			for (let id of this._prefsObserverIDs) {
+				Zotero.Prefs.unregisterObserver(id);
+			}
 
 			this._id('zotero-creator-transform-menu')?.removeEventListener('popupshowing', this._handleCreatorTransformMenuShowing);
 			this._id('zotero-creator-transform-menu')?.removeEventListener('command', this._handleCreatorTransformMenuCommand);
@@ -1778,6 +1785,17 @@
 						valueText = jurisdictionName;
 					}
 					break;
+
+				case 'court':
+					let courtName = Zotero.Utilities.Item.courtNameFromID(
+						this.item.getField('jurisdiction'),
+						valueText
+					);
+					if (courtName) {
+						tooltipText = valueText;
+						valueText = courtName;
+					}
+					break;
 				
 				// Convert dates from UTC
 				case 'dateAdded':
@@ -1925,7 +1943,13 @@
 			else {
 				value = this.item.getField(fieldName);
 				if (fieldName == 'jurisdiction') {
-					elem.value = value;
+					elem.value = Zotero.Utilities.Item.jurisdictionNameFromID(value, true) || value;
+				}
+				else if (fieldName == 'court') {
+					elem.value = Zotero.Utilities.Item.courtNameFromID(
+						this.item.getField('jurisdiction'),
+						value
+					) || value;
 				}
 				// Access date needs to be converted from UTC
 				if (value != '') {
@@ -1993,7 +2017,19 @@
 					this.handleCreatorAutoCompleteSelect(elem);
 				});
 			}
+			else if (fieldName == 'jurisdiction') {
+				elem.onTextEntered = () => {
+					this.handleJurisdictionAutoCompleteSelect(elem, true);
+				};
+			}
+			else if (fieldName == 'court') {
+				params.jurisdictionID = this.item.getField('jurisdiction');
+				elem.onTextEntered = () => {
+					this.handleCourtAutoCompleteSelect(elem, true);
+				};
+			}
 			elem.autocomplete = {
+				completeDefaultIndex: fieldName == 'jurisdiction' || fieldName == 'court',
 				completeSelectedIndex: true,
 				ignoreBlurWhileSearching: false,
 				search: 'zotero',
@@ -2073,6 +2109,84 @@
 			}
 			
 			// Otherwise let the autocomplete popup handle matters
+		}
+
+		handleJurisdictionAutoCompleteSelect(textbox, allowDefault = false) {
+			let inputField = textbox.ref;
+			if (!inputField) {
+				return false;
+			}
+			let controller = inputField.controller;
+			if (!controller?.matchCount) {
+				return false;
+			}
+
+			let selectedIndex = inputField.popupSelectedIndex;
+			if (selectedIndex >= 0 && !allowDefault && controller.getValueAt(selectedIndex) != textbox.value) {
+				selectedIndex = -1;
+			}
+			if (selectedIndex < 0) {
+				for (let i = 0; i < controller.matchCount; i++) {
+					if (controller.getValueAt(i) == textbox.value) {
+						selectedIndex = i;
+						break;
+					}
+				}
+			}
+			if (selectedIndex < 0 && allowDefault) {
+				selectedIndex = 0;
+			}
+			if (selectedIndex < 0 || selectedIndex >= controller.matchCount) {
+				return false;
+			}
+
+			let name = controller.getValueAt(selectedIndex);
+			let id = controller.getCommentAt(selectedIndex);
+			if (!id) {
+				return false;
+			}
+			textbox.value = name;
+			textbox.setAttribute('jurisdictionID', id);
+			return true;
+		}
+
+		handleCourtAutoCompleteSelect(textbox, allowDefault = false) {
+			let inputField = textbox.ref;
+			if (!inputField) {
+				return false;
+			}
+			let controller = inputField.controller;
+			if (!controller?.matchCount) {
+				return false;
+			}
+
+			let selectedIndex = inputField.popupSelectedIndex;
+			if (selectedIndex >= 0 && !allowDefault && controller.getValueAt(selectedIndex) != textbox.value) {
+				selectedIndex = -1;
+			}
+			if (selectedIndex < 0) {
+				for (let i = 0; i < controller.matchCount; i++) {
+					if (controller.getValueAt(i) == textbox.value) {
+						selectedIndex = i;
+						break;
+					}
+				}
+			}
+			if (selectedIndex < 0 && allowDefault) {
+				selectedIndex = 0;
+			}
+			if (selectedIndex < 0 || selectedIndex >= controller.matchCount) {
+				return false;
+			}
+
+			let name = controller.getValueAt(selectedIndex);
+			let id = controller.getCommentAt(selectedIndex);
+			if (!id) {
+				return false;
+			}
+			textbox.value = name;
+			textbox.setAttribute('courtID', id);
+			return true;
 		}
 		
 		handleCreatorRowKeyDown(event) {
@@ -2206,6 +2320,12 @@
 			if (fieldName.startsWith('creator-')) {
 				this.handleCreatorAutoCompleteSelect(textbox);
 			}
+			else if (fieldName == 'jurisdiction') {
+				this.handleJurisdictionAutoCompleteSelect(textbox);
+			}
+			else if (fieldName == 'court') {
+				this.handleCourtAutoCompleteSelect(textbox);
+			}
 
 			Zotero.debug(`Hiding editor for ${fieldName}`);
 			
@@ -2300,8 +2420,22 @@
 				}
 				
 				if (fieldName == 'jurisdiction') {
-					value = Zotero.Utilities.Item.normalizeJurisdiction(value);
-					textbox.value = value;
+					value = textbox.getAttribute('jurisdictionID')
+						|| Zotero.Utilities.Item.normalizeJurisdiction(value);
+					textbox.removeAttribute('jurisdictionID');
+					textbox.value = Zotero.Utilities.Item.jurisdictionNameFromID(value, true) || value;
+				}
+				else if (fieldName == 'court') {
+					value = textbox.getAttribute('courtID')
+						|| Zotero.Utilities.Item.normalizeCourt(
+							value,
+							this.item.getField('jurisdiction')
+						);
+					textbox.removeAttribute('courtID');
+					textbox.value = Zotero.Utilities.Item.courtNameFromID(
+						this.item.getField('jurisdiction'),
+						value
+					) || value;
 				}
 				this._modifyField(fieldName, value);
 			}
@@ -2326,6 +2460,12 @@
 		_modifyField(field, value) {
 			if (field == 'jurisdiction') {
 				value = Zotero.Utilities.Item.normalizeJurisdiction(value);
+			}
+			else if (field == 'court') {
+				value = Zotero.Utilities.Item.normalizeCourt(
+					value,
+					this.item.getField('jurisdiction')
+				);
 			}
 			this.item.setField(field, value);
 		}

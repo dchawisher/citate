@@ -62,8 +62,21 @@ ZoteroAutoComplete.prototype.startSearch = async function (searchString, searchP
 	if (fieldName == 'jurisdiction') {
 		let matches = Zotero.Utilities.Item.searchJurisdictions(searchString, { limit: 50 });
 		this.updateResults(
-			matches.map(row => row.id),
 			matches.map(row => row.name),
+			matches.map(row => row.id),
+			false
+		);
+		return;
+	}
+	if (fieldName == 'court') {
+		let matches = Zotero.Utilities.Item.searchCourts(
+			searchString,
+			searchParams.jurisdictionID,
+			{ limit: 50 }
+		);
+		this.updateResults(
+			matches.map(row => row.name),
+			matches.map(row => row.id),
 			false
 		);
 		return;
