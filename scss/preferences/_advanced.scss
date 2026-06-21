@@ -102,3 +102,11 @@
 		margin-inline-start: 6px;
 	}
 }
+
+#preferences-advanced-note-css {
+	width: 100%;
+	min-height: 12em;
+	box-sizing: border-box;
+	font-family: Monaco, Consolas, Inconsolata, monospace;
+	resize: vertical;
+}

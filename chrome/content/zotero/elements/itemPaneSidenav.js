@@ -98,11 +98,11 @@
 		}
 
 		get _defaultPanes() {
-			return ["info", "abstract", "attachments", "notes", "libraries-collections", "tags", "related"];
+			return ["info", "notes", "abstract", "attachments", "libraries-collections", "tags", "related"];
 		}
 
 		get _builtInPanes() {
-			return ["info", "abstract", "attachments", "notes", "note-info", "attachment-info", "attachment-annotations", "libraries-collections", "tags", "related"];
+			return ["info", "notes", "abstract", "attachments", "note-info", "attachment-info", "attachment-annotations", "libraries-collections", "tags", "related"];
 		}
 
 		get container() {

@@ -57,12 +57,12 @@
 					
 					<html:div id="zotero-view-item" class="zotero-view-item" tabindex="0" data-l10n-id="item-details-pane">
 						<info-box id="zotero-editpane-info-box" data-pane="info"/>
+
+						<notes-box id="zotero-editpane-notes" class="zotero-editpane-notes" data-pane="notes"/>
 						
 						<abstract-box id="zotero-editpane-abstract" class="zotero-editpane-abstract" data-pane="abstract"/>
 
 						<attachments-box id="zotero-editpane-attachments" data-pane="attachments"/>
-
-						<notes-box id="zotero-editpane-notes" class="zotero-editpane-notes" data-pane="notes"/>
 
 						<note-box id="zotero-note-box" data-pane="note-info" hidden="true"/>
 

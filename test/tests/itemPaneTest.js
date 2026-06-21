@@ -1475,6 +1475,38 @@ describe("Item pane", function () {
 	
 	
 	describe("Notes pane", function () {
+		it("should appear immediately below Info in the default section order", async function () {
+			let itemDetails = ZoteroPane.itemPane._itemDetails;
+			let order = itemDetails.sidenav.getPersistedOrder("");
+			assert.deepEqual(order.slice(0, 2), ["info", "notes"]);
+		});
+
+		it("should show the note editor for a single child note", async function () {
+			let item;
+			let note;
+			await Zotero.DB.executeTransaction(async function () {
+				item = createUnsavedDataObject('item');
+				await item.save();
+
+				note = new Zotero.Item('note');
+				note.parentID = item.id;
+				note.setNote('<p>Single note content</p>');
+				await note.save();
+			});
+
+			let itemDetails = ZoteroPane.itemPane._itemDetails;
+			await ZoteroPane.selectItem(item.id);
+			await itemDetails._renderPromise;
+
+			let notesBox = doc.querySelector('#zotero-editpane-notes');
+			notesBox.open = true;
+			await waitForCallback(() => notesBox.querySelector('note-editor.single-note-editor'));
+
+			let noteEditor = notesBox.querySelector('note-editor.single-note-editor');
+			assert.equal(noteEditor.item.id, note.id);
+			assert.lengthOf(notesBox.querySelectorAll('.row .label'), 0);
+		});
+
 		it("should refresh on child note change", async function () {
 			var item;
 			var note1;
@@ -1495,6 +1527,7 @@ describe("Item pane", function () {
 			});
 			
 			var body = doc.querySelector('#zotero-editpane-notes .body');
+			doc.querySelector('#zotero-editpane-notes').open = true;
 			// Wait for note list to update
 			do {
 				await Zotero.Promise.delay(1);
@@ -1532,6 +1565,7 @@ describe("Item pane", function () {
 			});
 
 			var body = doc.querySelector('#zotero-editpane-notes .body');
+			doc.querySelector('#zotero-editpane-notes').open = true;
 			// Wait for note list to update
 			do {
 				await Zotero.Promise.delay(1);
@@ -1570,6 +1604,7 @@ describe("Item pane", function () {
 			});
 			
 			var body = doc.querySelector('#zotero-editpane-notes .body');
+			doc.querySelector('#zotero-editpane-notes').open = true;
 			// Wait for note list to update
 			do {
 				await Zotero.Promise.delay(1);

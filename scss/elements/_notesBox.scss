@@ -17,6 +17,14 @@ notes-box, related-box {
 		display: flex;
 		flex-direction: column;
 		padding-inline-start: 12px;
+
+		.single-note-editor {
+			min-height: 600px;
+
+			#links-container {
+				display: none;
+			}
+		}
 	
 		.row {
 			display: flex;

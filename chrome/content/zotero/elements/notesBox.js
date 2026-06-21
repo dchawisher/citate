@@ -37,6 +37,7 @@ import { getCSSItemTypeIcon } from 'components/icons';
 		
 		init() {
 			this._noteIDs = [];
+			this._embeddedNoteEditor = null;
 			this.initCollapsibleSection();
 			this._section.addEventListener('add', this._handleAdd);
 			this._notifierID = Zotero.Notifier.registerObserver(this, ['item'], 'notesBox');
@@ -73,6 +74,10 @@ import { getCSSItemTypeIcon } from 'components/icons';
 			}
 		}
 
+		get _renderDependencies() {
+			return super._renderDependencies.concat(this._item?.getNotes() || []);
+		}
+
 		render() {
 			if (!this._item) {
 				return;
@@ -82,9 +87,25 @@ import { getCSSItemTypeIcon } from 'components/icons';
 			this._noteIDs = this._item.getNotes();
 
 			let body = this.querySelector('.body');
+
+			let count = this._noteIDs.length;
+			this._section.setCount(count);
+			if (!this._section.open) {
+				this._discardEmbeddedNoteEditor();
+				body.replaceChildren();
+				return;
+			}
+			this._section.style.setProperty('--open-height', 'auto');
+
+			if (this._noteIDs.length == 1) {
+				this._renderEmbeddedNoteEditor(body, Zotero.Items.get(this._noteIDs[0]));
+				return;
+			}
+
+			this._discardEmbeddedNoteEditor();
 			body.replaceChildren();
 
-			let notes = Zotero.Items.get(this._item.getNotes());
+			let notes = Zotero.Items.get(this._noteIDs);
 			for (let item of notes) {
 				let id = item.id;
 
@@ -124,9 +145,32 @@ import { getCSSItemTypeIcon } from 'components/icons';
 
 				body.append(row);
 			}
+		}
 
-			let count = this._noteIDs.length;
-			this._section.setCount(count);
+		_renderEmbeddedNoteEditor(body, note) {
+			if (!this._embeddedNoteEditor) {
+				this._embeddedNoteEditor = document.createXULElement('note-editor');
+				this._embeddedNoteEditor.className = 'single-note-editor';
+				this._embeddedNoteEditor.setAttribute('notitle', '1');
+				this._embeddedNoteEditor.viewMode = 'library';
+			}
+
+			let noteEditor = this._embeddedNoteEditor;
+			if (noteEditor.parentElement != body) {
+				body.append(noteEditor);
+			}
+			noteEditor.mode = this.editable ? 'edit' : 'view';
+			noteEditor.parent = null;
+			noteEditor.item = note;
+			noteEditor._id('links-container').hidden = true;
+		}
+
+		_discardEmbeddedNoteEditor() {
+			if (!this._embeddedNoteEditor) {
+				return;
+			}
+			this._embeddedNoteEditor.remove();
+			this._embeddedNoteEditor = null;
 		}
 
 		_handleAdd = (event) => {

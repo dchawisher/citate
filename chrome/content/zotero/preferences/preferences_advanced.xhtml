@@ -68,6 +68,28 @@
 				native="true"
 			/>
 		</groupbox>
+
+		<groupbox aria-labelledby="preferences-advanced-notes-title">
+			<label><html:h2 id="preferences-advanced-notes-title" data-l10n-id="preferences-advanced-notes-title"/></label>
+
+			<html:label
+				id="preferences-advanced-note-css-label"
+				for="preferences-advanced-note-css"
+				data-l10n-id="preferences-advanced-note-css"
+			/>
+			<html:textarea
+				id="preferences-advanced-note-css"
+				class="note-css-editor"
+				preference="extensions.zotero.note.css"
+				rows="8"
+				spellcheck="false"
+				aria-describedby="preferences-advanced-note-css-description"
+			/>
+			<description
+				id="preferences-advanced-note-css-description"
+				data-l10n-id="preferences-advanced-note-css-description"
+			/>
+		</groupbox>
 	</vbox>
 	
 	<vbox class="main-section" role="group" aria-label="&zotero.preferences.advanced.filesAndFolders;">

@@ -1093,6 +1093,7 @@
 				'archiveLocation',
 				'callNumber',
 				'docketNumber',
+				'publicationDate',
 				'documentName',
 				'documentNumber',
 				'filingDate'
@@ -1114,6 +1115,7 @@
 			});
 			this.addFieldRow('callNumber');
 			this.addFieldRow('docketNumber');
+			this.addFieldRow('publicationDate');
 			this.addSeparatorRow();
 			this.addCompoundFieldRow('documentName', ['documentName', 'documentNumber'], {
 				labelText: 'Document'
@@ -1399,13 +1401,22 @@
 				valueElement.classList.add('juris-lit-compound-field-part');
 				valueElement.classList.add(`juris-lit-compound-field-${fieldName}`);
 				valueElement.setAttribute('aria-labelledby', label.id);
-				valueElement.placeholder = fieldName == 'yearAsVolume'
-					? 'Year'
-					: Zotero.ItemFields.getLocalizedString(fieldName);
+				valueElement.placeholder = this.getCompoundFieldPlaceholder(fieldName);
 				rowData.appendChild(valueElement);
 			}
 
 			return this.addDynamicRow(rowLabel, rowData);
+		}
+
+		getCompoundFieldPlaceholder(fieldName) {
+			switch (fieldName) {
+				case 'reporterVolume':
+					return 'Volume';
+				case 'yearAsVolume':
+					return 'Year';
+				default:
+					return Zotero.ItemFields.getLocalizedString(fieldName);
+			}
 		}
 
 		addSeparatorRow({ label, collapsed = true, onToggle, classList = [] } = {}) {
