@@ -42,6 +42,21 @@ We have a ./tmp/rebuild-and-run-win-zotero.sh builder/runner that rebuilds both 
 **Always confirm a clean 9.0.5 baseline builds and launches before making changes**, so any
 breakage is attributable to our diff and not the environment.
 
+### Note editor submodule builds
+- `note-editor` is a submodule whose runtime files are staged into
+  `build/resource/note-editor` by `js-build/note-editor.js`. Do not hand-edit the generated
+  runtime files.
+- For a clean submodule commit, `js-build/note-editor.js` downloads a prebuilt zip keyed by
+  the submodule commit hash. For a dirty submodule, it must build locally and copy
+  `note-editor/build/zotero` into `build/resource/note-editor`.
+- Local dirty submodule changes must affect the note-editor build signature. Otherwise the
+  builder can reuse stale generated files for the same clean commit hash and make source
+  changes appear ineffective.
+- The note-editor webpack build may need network access the first time it runs: `npm ci`
+  fetches dependencies, and the Zotero locale plugin fetches locale `.ftl` files from the
+  pinned Zotero commit. After dependencies and locales are present, rebuilds should generally
+  work from local files.
+
 ### Tests
 - The bundled suite uses **mocha + chai** (`test/`, submodules `test/resource/{mocha,chai}`).
 - Add fixtures/tests for our additions (abbreviation behavior, field suppression, schema
@@ -212,6 +227,17 @@ commit messages, tests, or issue/PR text; use this log to orient future agents q
   line in the value column. It should default closed when switching items.
 - Item-pane styling for this work lives in `scss/elements/_infoBox.scss`; run `npm run sass`
   after changing it.
+
+### Note editor custom CSS and legacy highlight spans
+- Custom note CSS is stored in `extensions.zotero.note.css` and sent into the note-editor
+  iframe from `chrome/content/zotero/xpcom/editorInstance.js`.
+- The note editor injects that CSS into a dedicated `<style id="zotero-custom-note-css">`.
+  Keep it separate from webpack/app stylesheet nodes.
+- Legacy/custom note HTML may contain spans such as
+  `<span class="highlight yellow">`, `red`, `green`, `blue`, `purple`, `pink`, or `orange`.
+  ProseMirror normalizes note HTML into schema nodes, so the `note-editor` schema/node view
+  must preserve those color classes. If it drops them, user CSS selectors like
+  `span.highlight.yellow` cannot match even though custom CSS injection is working.
 
 ---
 

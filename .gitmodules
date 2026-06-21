@@ -27,7 +27,7 @@
 	branch = master
 [submodule "note-editor"]
 	path = note-editor
-	url = https://github.com/zotero/note-editor.git
+	url = https://github.com/dchawisher/note-editor.git
 	branch = master
 [submodule "app/modules/zotero-word-for-mac-integration"]
 	path = app/modules/zotero-word-for-mac-integration

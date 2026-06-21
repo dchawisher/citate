@@ -2,22 +2,46 @@
 
 const fs = require('fs-extra');
 const path = require('path');
+const crypto = require('crypto');
 const util = require('util');
 const exec = util.promisify(require('child_process').exec);
 const { getSignatures, writeSignatures, onSuccess, onError } = require('./utils');
 const { buildsURL } = require('./config');
+
+async function getBuildSignature(modulePath) {
+	const { stdout: head } = await exec('git rev-parse HEAD', { cwd: modulePath });
+	let hash = head.trim();
+	let { stdout: status } = await exec('git status --porcelain', { cwd: modulePath });
+	if (!status.trim()) {
+		return { hash, dirty: false };
+	}
+
+	let { stdout: diff } = await exec(
+		'git diff --binary HEAD -- .',
+		{ cwd: modulePath, maxBuffer: 50 * 1024 * 1024 }
+	);
+	let digest = crypto
+		.createHash('sha256')
+		.update(status)
+		.update(diff)
+		.digest('hex')
+		.slice(0, 16);
+	return { hash: `${hash}-dirty-${digest}`, dirty: true };
+}
 
 async function getZoteroNoteEditor(signatures) {
 	const t1 = Date.now();
 
 	const modulePath = path.join(__dirname, '..', 'note-editor');
 
-	const { stdout } = await exec('git rev-parse HEAD', { cwd: modulePath });
-	const hash = stdout.trim();
+	const { hash, dirty } = await getBuildSignature(modulePath);
 
 	if (!('note-editor' in signatures) || signatures['note-editor'].hash !== hash) {
 		const targetDir = path.join(__dirname, '..', 'build', 'resource', 'note-editor');
 		try {
+			if (dirty) {
+				throw new Error('note-editor has uncommitted changes; building locally');
+			}
 			const filename = hash + '.zip';
 			const tmpDir = path.join(__dirname, '..', 'tmp', 'builds', 'note-editor');
 			const url = buildsURL + 'note-editor/' + filename;
@@ -36,8 +60,12 @@ async function getZoteroNoteEditor(signatures) {
 			await fs.remove(path.join(targetDir, 'zotero'));
 		}
 		catch (e) {
-			console.error(e);
-			await exec('npm ci', { cwd: modulePath });
+			if (!dirty) {
+				console.error(e);
+			}
+			if (!await fs.pathExists(path.join(modulePath, 'node_modules'))) {
+				await exec('npm ci', { cwd: modulePath });
+			}
 			await exec('npm run build', { cwd: modulePath });
 			await fs.copy(path.join(modulePath, 'build', 'zotero'), targetDir);
 		}
