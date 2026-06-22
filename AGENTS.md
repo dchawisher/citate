@@ -59,6 +59,9 @@ breakage is attributable to our diff and not the environment.
 
 ### Tests
 - The bundled suite uses **mocha + chai** (`test/`, submodules `test/resource/{mocha,chai}`).
+- Default to a leaner verification pass than a coding agent might otherwise choose: run the
+  focused tests/build steps that cover the changed surface, and avoid broad suites unless the
+  change is cross-cutting, high-risk, or the user asks for them.
 - Add fixtures/tests for our additions (abbreviation behavior, field suppression, schema
   migration). Every change to citation output should have a fixture proving the rendered
   string.
@@ -259,4 +262,5 @@ commit messages, tests, or issue/PR text; use this log to orient future agents q
   to regress silently.
 - Don't register this build as the system `zotero://` handler or default file handler on a
   machine that also runs real Zotero.
-- Your git runner is having trouble with networking due to WSL issues. When asked to commit/push, commit everything and then give the user command(s) they can copy/paste into another terminal to push.
+- Codex can push to GitHub from this repo via `gh`/HTTPS when network approval is available;
+  do not fall back to manual user-push instructions unless a real push attempt fails.
