@@ -231,16 +231,18 @@ commit messages, tests, or issue/PR text; use this log to orient future agents q
 - Item-pane styling for this work lives in `scss/elements/_infoBox.scss`; run `npm run sass`
   after changing it.
 
-### Note editor custom CSS and legacy highlight spans
+### Note editor custom CSS and legacy highlight conversion
 - Custom note CSS is stored in `extensions.zotero.note.css` and sent into the note-editor
   iframe from `chrome/content/zotero/xpcom/editorInstance.js`.
-- The note editor injects that CSS into a dedicated `<style id="zotero-custom-note-css">`.
-  Keep it separate from webpack/app stylesheet nodes.
+- The stock Zotero 9 note-editor already accepts the style payload from the host app. Do not
+  fork or patch the `note-editor` submodule for custom CSS unless a new, specific need is
+  identified.
 - Legacy/custom note HTML may contain spans such as
   `<span class="highlight yellow">`, `red`, `green`, `blue`, `purple`, `pink`, or `orange`.
-  ProseMirror normalizes note HTML into schema nodes, so the `note-editor` schema/node view
-  must preserve those color classes. If it drops them, user CSS selectors like
-  `span.highlight.yellow` cannot match even though custom CSS injection is working.
+  Convert those once through Tools -> Developer -> Convert Legacy Note Highlights. The
+  converter rewrites them to stock Zotero note-editor background-color spans and leaves real
+  PDF annotation highlights as stock `span.highlight[data-annotation]` nodes. Do not
+  reintroduce the old note-editor schema/node-view patch that preserved the legacy classes.
 
 ---
 

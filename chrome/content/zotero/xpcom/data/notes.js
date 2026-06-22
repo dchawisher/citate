@@ -35,6 +35,110 @@ Zotero.Notes = new function () {
 	this._editorInstances = [];
 	this._downloadInProgressPromise = null;
 
+	const STOCK_HIGHLIGHT_COLORS = {
+		yellow: '#ffd400',
+		green: '#5fb236',
+		blue: '#2ea8e5',
+		orange: '#f19837',
+		red: '#ff6666',
+		pink: '#e56eee',
+		purple: '#a28ae5',
+		gray: '#aaaaaa'
+	};
+	const STOCK_HIGHLIGHT_COLORS_BY_RGB = new Map([
+		['255,212,0', STOCK_HIGHLIGHT_COLORS.yellow],
+		['95,178,54', STOCK_HIGHLIGHT_COLORS.green],
+		['46,168,229', STOCK_HIGHLIGHT_COLORS.blue],
+		['241,152,55', STOCK_HIGHLIGHT_COLORS.orange],
+		['255,102,102', STOCK_HIGHLIGHT_COLORS.red],
+		['229,110,238', STOCK_HIGHLIGHT_COLORS.pink],
+		['162,138,229', STOCK_HIGHLIGHT_COLORS.purple],
+		['170,170,170', STOCK_HIGHLIGHT_COLORS.gray]
+	]);
+	const LEGACY_HIGHLIGHT_CLASS_SELECTOR = Object.keys(STOCK_HIGHLIGHT_COLORS)
+		.map(color => `span.highlight.${color}`)
+		.join(',');
+
+	function getLegacyHighlightColor(node) {
+		for (let color of Object.keys(STOCK_HIGHLIGHT_COLORS)) {
+			if (node.classList.contains(color)) {
+				return color;
+			}
+		}
+		return null;
+	}
+
+	function hasAnnotationData(node) {
+		let encoded = node.getAttribute('data-annotation');
+		if (!encoded || encoded == 'null') {
+			return false;
+		}
+		try {
+			return !!JSON.parse(decodeURIComponent(encoded));
+		}
+		catch (e) {
+			return false;
+		}
+	}
+
+	function setBackgroundColor(style, color) {
+		let styles = style
+			? style.split(';').map(x => x.trim()).filter(Boolean)
+			: [];
+		styles = styles.filter(x => !/^background(?:-color)?\s*:/i.test(x));
+		styles.push(`background-color: ${color}`);
+		return styles.join('; ');
+	}
+
+	function normalizeStockHighlightColor(color) {
+		if (!color) {
+			return null;
+		}
+		color = color.toLowerCase().trim();
+		let hex = color.match(/^#([0-9a-f]{6})(?:80)?$/);
+		if (hex) {
+			let base = '#' + hex[1];
+			return Object.values(STOCK_HIGHLIGHT_COLORS).includes(base) ? base : null;
+		}
+
+		let rgba = color.match(/^rgba?\(\s*(\d+),\s*(\d+),\s*(\d+)(?:,\s*(0?\.\d+|1(?:\.0)?))?\s*\)$/);
+		if (rgba) {
+			return STOCK_HIGHLIGHT_COLORS_BY_RGB.get(`${rgba[1]},${rgba[2]},${rgba[3]}`) || null;
+		}
+
+		return null;
+	}
+
+	function normalizeStockHighlightColorsInHTML(html) {
+		return html.replace(
+			/background-color:\s*(#[0-9a-f]{6}(?:80)?|rgba?\(\s*\d+,\s*\d+,\s*\d+(?:,\s*(?:0?\.\d+|1(?:\.0)?))?\s*\))/gi,
+			(match, color) => {
+				color = normalizeStockHighlightColor(color);
+				return color ? `background-color: ${color}` : match;
+			}
+		);
+	}
+
+	function normalizeBackgroundColor(style) {
+		if (!style) {
+			return style;
+		}
+		let changed = false;
+		let styles = style.split(';').map(x => x.trim()).filter(Boolean).map(declaration => {
+			let parts = declaration.match(/^background-color\s*:\s*(.+)$/i);
+			if (!parts) {
+				return declaration;
+			}
+			let color = normalizeStockHighlightColor(parts[1]);
+			if (!color) {
+				return declaration;
+			}
+			changed = true;
+			return `background-color: ${color}`;
+		});
+		return changed ? styles.join('; ') : style;
+	}
+
 	/**
 	 * Open note in tab or window
 	 * @param {number} itemID
@@ -247,6 +351,118 @@ Zotero.Notes = new function () {
 		await Zotero.DB.executeTransaction(async () => {
 			this._editorInstances = this._editorInstances.filter(x => x !== instance);
 		});
+	};
+
+	this.convertLegacyHighlightClassesInHTML = function (html) {
+		let parser = new DOMParser();
+		let doc = parser.parseFromString(html, 'text/html');
+		let converted = 0;
+
+		for (let node of doc.querySelectorAll(
+			`${LEGACY_HIGHLIGHT_CLASS_SELECTOR}, span[style*="background"]`
+		)) {
+			let changed = false;
+			let color = getLegacyHighlightColor(node);
+			let isAnnotation = hasAnnotationData(node);
+			if (color) {
+				node.classList.remove(color);
+				if (!isAnnotation) {
+					node.classList.remove('highlight');
+					node.removeAttribute('data-annotation');
+					node.setAttribute(
+						'style',
+						setBackgroundColor(node.getAttribute('style'), STOCK_HIGHLIGHT_COLORS[color])
+					);
+				}
+				changed = true;
+			}
+			let style = normalizeBackgroundColor(node.getAttribute('style'));
+			if (style && style != node.getAttribute('style')) {
+				node.setAttribute('style', style);
+				changed = true;
+			}
+			if (!node.getAttribute('class')) {
+				node.removeAttribute('class');
+			}
+			if (changed) {
+				converted++;
+			}
+		}
+
+		return {
+			html: normalizeStockHighlightColorsInHTML(doc.body.innerHTML),
+			converted
+		};
+	};
+
+	this.convertLegacyHighlightClasses = async function () {
+		let rows = await Zotero.DB.queryAsync(
+			"SELECT itemID, note FROM itemNotes WHERE note LIKE ? AND (note LIKE ? OR note LIKE ?)",
+			['%span%', '%highlight%', '%background%']
+		);
+		let noteCount = 0;
+		let spanCount = 0;
+		let idsToRefresh = [];
+
+		await Zotero.DB.executeTransaction(async () => {
+			for (let row of rows) {
+				let itemID = row.itemID;
+				let note = row.note;
+				let result = this.convertLegacyHighlightClassesInHTML(note);
+				if (!result.converted || result.html == note) {
+					continue;
+				}
+
+				let item = await Zotero.Items.getAsync(itemID);
+				await item.loadDataType('note');
+				item.setNote(result.html);
+				await item.save();
+				idsToRefresh.push(itemID);
+				noteCount++;
+				spanCount += result.converted;
+			}
+
+			if (idsToRefresh.length) {
+				for (let instance of this._editorInstances) {
+					if (idsToRefresh.includes(instance.itemID)) {
+						instance.disableSaving = true;
+					}
+				}
+
+				Zotero.DB.addCurrentCallback('commit', async () => {
+					await Zotero.Notifier.trigger('refresh', 'item', idsToRefresh);
+				});
+			}
+		});
+
+		return { noteCount, spanCount };
+	};
+
+	this.promptToConvertLegacyHighlightClasses = async function () {
+		let index = Zotero.Prompt.confirm({
+			title: 'Convert Legacy Note Highlights',
+			text: 'Convert legacy <span class="highlight color"> note highlights to stock Zotero note-editor highlight colors? This updates matching notes in the current data directory.',
+			button0: 'Convert',
+			button1: Zotero.Prompt.BUTTON_TITLE_CANCEL,
+			defaultButton: 1,
+			buttonDelay: true
+		});
+		if (index != 0) {
+			return;
+		}
+
+		try {
+			let { noteCount, spanCount } = await this.convertLegacyHighlightClasses();
+			Services.prompt.alert(
+				null,
+				'Convert Legacy Note Highlights',
+				`Converted ${spanCount} highlight span${spanCount == 1 ? '' : 's'} in ${noteCount} note${noteCount == 1 ? '' : 's'}.`
+			);
+		}
+		catch (e) {
+			Zotero.logError(e);
+			Services.prompt.alert(null, 'Convert Legacy Note Highlights', e.message);
+		}
 	};
 
 	/**

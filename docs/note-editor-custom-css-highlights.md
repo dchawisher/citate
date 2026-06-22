@@ -1,66 +1,34 @@
-# Note Editor Custom CSS Highlights
+# Note Editor Custom CSS and Legacy Highlights
 
-## Problem
+## Current approach
 
-Juris-Lit exposes a custom note CSS setting at `extensions.zotero.note.css`. The setting was
-being passed to note editor instances, but CSS rules targeting legacy highlight spans such as:
+Juris-Lit exposes custom note CSS through `extensions.zotero.note.css`, which is passed from
+`chrome/content/zotero/xpcom/editorInstance.js` into each stock note-editor iframe.
 
-```css
-span.highlight.yellow {
-	background-color: #ffd40080;
-}
-```
-
-did not visibly affect notes.
-
-The issue was not the preference UI. The note editor parses note HTML into a ProseMirror
-document. Before this fix, `<span class="highlight yellow">` was parsed as a `highlight` node
-and then rendered back as `<span class="highlight">`, dropping the color class that the custom
-CSS selector needed.
-
-## Fix
-
-The `note-editor` submodule now preserves known legacy highlight color classes:
-
-- `yellow`
-- `green`
-- `blue`
-- `orange`
-- `red`
-- `pink`
-- `purple`
-
-The class is stored as `highlight.attrs.colorClass`, emitted by the highlight node view, and
-preserved by note/clipboard serialization. The custom CSS injection code also now writes to a
-dedicated style element:
+Legacy imported notes may contain custom highlight spans such as:
 
 ```html
-<style id="zotero-custom-note-css"></style>
+<span class="highlight yellow">...</span>
 ```
 
-This avoids accidentally selecting or replacing another `head > style` node from the webpack
-runtime.
+Do not preserve those classes by patching the `note-editor` submodule. Zotero 9's stock
+note editor already supports the relevant highlight colors through its normal
+`backgroundColor` mark. Legacy spans are converted once from Zotero core via:
 
-## Build Notes
+Tools -> Developer -> Convert Legacy Note Highlights
 
-The source for this behavior is in the `note-editor` submodule, but Zotero runs the generated
-files under `build/resource/note-editor`.
+The converter lives in `chrome/content/zotero/xpcom/data/notes.js`. It rewrites legacy
+class-based highlights to ordinary note-editor background-color spans, and leaves real
+annotation highlights as `span.highlight[data-annotation]`.
 
-Use the repo wrapper:
+## Note editor TODO
 
-```bash
-node js-build/note-editor.js
-```
+The stock note editor currently shows some reopened built-in highlights as ad hoc color menu
+items after parsing saved note HTML, because browser CSS parsing may expose stored highlight
+colors as `rgb(...)` values while the toolbar palette tracks `#rrggbbaa` values. This also
+happens with highlights created directly from the note-editor toolbar, so it is not part of
+the legacy conversion.
 
-Do not hand-edit `build/resource/note-editor`. The wrapper either downloads a prebuilt
-note-editor artifact for a clean submodule commit or builds the dirty submodule locally and
-copies `note-editor/build/zotero` into `build/resource/note-editor`.
-
-This session also updated `js-build/note-editor.js` so dirty submodule changes are included in
-the build signature. Without that, the wrapper can reuse stale generated files for the same
-clean submodule commit hash, making `note-editor` source edits appear to have no runtime
-effect.
-
-First-time local builds may need network access for `npm ci` and for the note-editor locale
-plugin to fetch pinned Zotero locale files. After dependencies and locale files are present,
-the wrapper should rebuild from local files.
+At some point, normalize stock highlight color recognition inside the note editor so
+`rgb(...)`, `rgba(...)`, `#rrggbb`, and `#rrggbbaa` forms for built-in highlight colors all
+map to the same palette entries. This is cosmetic and not currently a priority.
