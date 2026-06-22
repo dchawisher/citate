@@ -57,6 +57,16 @@ breakage is attributable to our diff and not the environment.
   pinned Zotero commit. After dependencies and locales are present, rebuilds should generally
   work from local files.
 
+### Translator submodule development
+- `translators` is intentionally pointed at `https://github.com/dchawisher/translators.git`,
+  not upstream Zotero, because Juris-Lit carries legal-source translators that are not meant
+  for upstream PRs.
+- Work on translators inside a branch in the submodule, then commit the resulting gitlink in
+  the parent repo. Do not run `git submodule update --remote`; this submodule is still pinned
+  by the parent repo.
+- Westlaw translator testing uses a WSL-to-Windows browser loop. See
+  `docs/westlaw-translator-workflow.md` and `scripts/start-translator-dev-server.sh`.
+
 ### Tests
 - The bundled suite uses **mocha + chai** (`test/`, submodules `test/resource/{mocha,chai}`).
 - Default to a leaner verification pass than a coding agent might otherwise choose: run the
@@ -254,6 +264,8 @@ commit messages, tests, or issue/PR text; use this log to orient future agents q
 - For a submodule we *modify* (e.g. `zotero-word-for-windows-integration`): fork it, change its
   URL in `.gitmodules` to our fork, `git submodule sync`, commit the new gitlink. Until we
   modify a submodule, leave it pointing at upstream `zotero/*`.
+- The `translators` submodule has already been forked for Juris-Lit work and should remain on
+  `dchawisher/translators` unless the user explicitly chooses another writable fork.
 
 ---
 
