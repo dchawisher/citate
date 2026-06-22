@@ -25,6 +25,29 @@ been advanced to that commit. The translator has an empty embedded `testCases` b
 Westlaw pages are authenticated and large; we are using private rendered-HTML snapshots for
 development instead of committing fixtures from Westlaw pages.
 
+Current private examples live in:
+
+```text
+tmp/westlaw-fixtures/
+```
+
+That directory is intentionally under `tmp/`, which is ignored by the parent repo. The current
+fixture set includes:
+
+- `Article.html`
+- `CaseFed.html`
+- `CaseNC.html`
+- `FedReg.html`
+- `NCSL.html`
+- `RegulationFed.html`
+- `RegulationState.html`
+- `Restatement.html`
+- `Statute.html`
+- `StatuteFed.html`
+- `Treatise.html`
+
+Use these examples to check parser changes locally, but do not commit raw Westlaw HTML.
+
 Westlaw highlights must be translated into the same format used by the stock note editor:
 ordinary spans with `style="background-color: #..."`. Do not emit legacy
 `span.highlight.yellow` or similar class-based highlights from the translator. The only
@@ -98,7 +121,7 @@ This manual patched connector is for browser testing. Zotero's automated transla
 the upstream dev connector ID internally; if you need to run `.bin/run-tests.mjs` later, rebuild
 the connector from inside the translators submodule with its `--rebuild-connector` option.
 
-Suggested local storage:
+Local fixture storage:
 
 ```text
 tmp/westlaw-fixtures/

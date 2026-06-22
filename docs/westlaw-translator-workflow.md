@@ -44,12 +44,15 @@ the build:
 ./scripts/start-translator-dev-server.sh
 ```
 
-The script prints the unpacked extension path. In the Windows browser:
+The build step also copies the patched unpacked connector to
+`C:\Users\hawisherd\Projects\juris-lit-connector`, replacing that folder if it already exists.
+The script still prints the WSL build path, but the copied Windows path is the easiest one to
+load in the browser. In the Windows browser:
 
 1. Open `chrome://extensions` or `edge://extensions`.
 2. Enable Developer mode.
 3. Choose "Load unpacked".
-4. Select the printed `manifestv3` extension directory.
+4. Select `C:\Users\hawisherd\Projects\juris-lit-connector`.
 5. Keep the WSL server running while testing.
 
 The dev connector is built to fetch translator metadata and code from
@@ -64,6 +67,10 @@ Westlaw HTML snapshot helper. On Westlaw document pages, the unpacked connector 
 "Save Westlaw HTML" button. Clicking it downloads the rendered DOM as an `.html` file through
 the browser's normal download system. Keep those files private and uncommitted; they are for
 local translator debugging only.
+
+The patch also preserves translator-provided `snapshotContent` for HTML snapshot attachments.
+Without this, the generated Zotero Connector routes every HTML snapshot through SingleFile and
+silently replaces the translator's slim Westlaw snapshot with a full-page browser capture.
 
 If you want to retest against a saved HTML file, enable "Allow access to file URLs" for the
 unpacked connector and open the downloaded file in the browser. The helper is also injected on

@@ -606,6 +606,41 @@ describe("Zotero.Attachments", function () {
 			let expectedContents = await Zotero.File.getContentsAsync(file);
 			assert.equal(contents, expectedContents);
 		});
+
+		it("should import Juris-Lit snapshot annotations", async function () {
+			let item = await createDataObject('item');
+			let metadata = encodeURIComponent(JSON.stringify({
+				type: "highlight",
+				text: "highlighted text",
+				color: "#ffd400",
+				isExternal: true,
+				sortIndex: "0000001",
+				position: {
+					type: "CssSelector",
+					value: "#wl-annotation-1"
+				}
+			}));
+			let snapshotContent = `<!DOCTYPE html><html><head><title>Testing Title</title></head><body><p><span id="wl-annotation-1" data-juris-lit-annotation="${metadata}">highlighted text</span></p></body></html>`;
+
+			let attachment = await Zotero.Attachments.importFromSnapshotContent({
+				parentItemID: item.id,
+				url: "https://example.com/test.html",
+				title: "Testing Title",
+				snapshotContent
+			});
+			let annotations = attachment.getAnnotations();
+
+			assert.lengthOf(annotations, 1);
+			assert.equal(annotations[0].annotationType, "highlight");
+			assert.equal(annotations[0].annotationText, "highlighted text");
+			assert.equal(annotations[0].annotationColor, "#ffd400");
+			assert.equal(annotations[0].annotationSortIndex, "0000001");
+			assert.isFalse(annotations[0].annotationIsExternal);
+			assert.deepEqual(JSON.parse(annotations[0].annotationPosition), {
+				type: "CssSelector",
+				value: "#wl-annotation-1"
+			});
+		});
 	});
 	
 	describe("#downloadFile()", function () {

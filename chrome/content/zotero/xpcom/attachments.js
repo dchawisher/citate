@@ -1134,6 +1134,7 @@ Zotero.Attachments = new function () {
 			await OS.File.move(tmpDirectory, destDirectory);
 			
 			await Zotero.FullText.queueItem(attachmentItem);
+			await _importJurisLitSnapshotAnnotations(attachmentItem, snapshotContent, saveOptions);
 		}
 		catch (e) {
 			Zotero.debug(e, 1);
@@ -1153,9 +1154,37 @@ Zotero.Attachments = new function () {
 			
 			throw e;
 		}
-		
+
 		return attachmentItem;
 	};
+
+	async function _importJurisLitSnapshotAnnotations(attachmentItem, snapshotContent, saveOptions = {}) {
+		let parser = new DOMParser();
+		let doc = parser.parseFromString(snapshotContent, 'text/html');
+		let nodes = doc.querySelectorAll('[data-juris-lit-annotation]');
+		if (!nodes.length) return;
+
+		let annotationSaveOptions = Object.assign({}, saveOptions, { skipSelect: true });
+		for (let node of nodes) {
+			let encoded = node.getAttribute('data-juris-lit-annotation');
+			let json;
+			try {
+				json = JSON.parse(decodeURIComponent(encoded));
+			}
+			catch (e) {
+				Zotero.debug(`Skipping invalid Juris-Lit snapshot annotation metadata: ${e}`, 2);
+				continue;
+			}
+
+			if (!json.type || !json.text || !json.color || !json.position || !json.sortIndex) {
+				Zotero.debug("Skipping incomplete Juris-Lit snapshot annotation metadata", 2);
+				continue;
+			}
+			json.key = Zotero.DataObjectUtilities.generateKey();
+			json.isExternal = false;
+			await Zotero.Annotations.saveFromJSON(attachmentItem, json, annotationSaveOptions);
+		}
+	}
 
 
 	/**

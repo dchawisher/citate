@@ -34,6 +34,7 @@ for (let i = 0; i < args.length; i++) {
 }
 
 const manifestPath = path.join(connectorDir, 'manifest.json');
+const itemSaverPath = path.join(connectorDir, 'itemSaver.js');
 const contentScriptName = 'juris-lit-westlaw-snapshot.js';
 const contentScriptPath = path.join(connectorDir, contentScriptName);
 
@@ -85,8 +86,79 @@ else {
 await mkdir(connectorDir, { recursive: true });
 await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 await writeFile(contentScriptPath, contentScriptSource(), 'utf8');
+await patchItemSaver();
 
 console.log(`Patched dev connector with Westlaw HTML snapshot helper: ${contentScriptPath}`);
+
+async function patchItemSaver() {
+	if (!existsSync(itemSaverPath)) {
+		console.warn(`Connector item saver not found, skipping snapshotContent patch: ${itemSaverPath}`);
+		return;
+	}
+
+	let source = await readFile(itemSaverPath, 'utf8');
+	let patched = source;
+
+	patched = replaceOnce(
+		patched,
+		`					if (!zoteroSupportsAttachmentUpload) {
+						payload.singleFile = true;
+						attachment.singleFile = true;
+					}`,
+		`					let hasTranslatorSnapshotContent = !!attachment.snapshotContent;
+					if (!zoteroSupportsAttachmentUpload && !hasTranslatorSnapshotContent) {
+						payload.singleFile = true;
+						attachment.singleFile = true;
+					}`
+	);
+
+	patched = replaceOnce(
+		patched,
+		`					// If Zotero doesn't support attachment upload then we need to pass the snapshot
+					// as an attachment to Zotero via saveItems endpoint.
+					return !zoteroSupportsAttachmentUpload;`,
+		`					// If Zotero doesn't support attachment upload then we need to pass ordinary
+					// snapshots as attachments to Zotero via saveItems endpoint. Translator-provided
+					// HTML is already the finished snapshot, so keep it for saveSingleFile below.
+					return !zoteroSupportsAttachmentUpload && !hasTranslatorSnapshotContent;`
+	);
+
+	patched = replaceOnce(
+		patched,
+		`			let data = { items: this._items, sessionID: this._sessionID };
+			data.snapshotContent = await Zotero.SingleFile.retrievePageData();
+			data.url = this._items[0].url || document.location.href;
+			data.title = this._snapshotAttachment.title;`,
+		`			let data = { items: this._items, sessionID: this._sessionID };
+			data.snapshotContent = this._snapshotAttachment.snapshotContent
+				|| await Zotero.SingleFile.retrievePageData();
+			data.url = this._snapshotAttachment.url || this._items[0].url || document.location.href;
+			data.title = this._snapshotAttachment.title;`
+	);
+
+	patched = replaceOnce(
+		patched,
+		`				attachment.filename = baseName+".html";
+				attachment.data = await Zotero.SingleFile.retrievePageData();`,
+		`				attachment.filename = baseName+".html";
+				attachment.data = attachment.snapshotContent || await Zotero.SingleFile.retrievePageData();`
+	);
+
+	if (patched !== source) {
+		await writeFile(itemSaverPath, patched, 'utf8');
+		console.log(`Patched dev connector to preserve translator snapshotContent: ${itemSaverPath}`);
+	}
+}
+
+function replaceOnce(source, needle, replacement) {
+	if (source.includes(replacement)) {
+		return source;
+	}
+	if (!source.includes(needle)) {
+		throw new Error(`Unable to patch connector itemSaver.js; expected text not found near: ${needle.slice(0, 80)}`);
+	}
+	return source.replace(needle, replacement);
+}
 
 function contentScriptSource() {
 	return String.raw`(() => {

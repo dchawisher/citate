@@ -32,6 +32,9 @@
 5. Unless the user says otherwise, commits authored by agents should use
    `David Hawisher <dchawisher@gmail.com>`.
 6. Guiding principle: Zotero works and is good code. We should never add kludges. We should be cautious before changing the basic Zotero architecture. E.g. we should be very reluctant to introduce a new step that has to run successfully before the app can run. We should be very reluctant to add new background tasks that run automatically. Etc.
+7. Before starting a new feature or workflow, look for relevant notes in `docs/` and follow
+   them. If the work uncovers a non-obvious repo workflow, update the relevant doc so future
+   agents do not have to rediscover it.
 
 ---
 
@@ -65,13 +68,19 @@ breakage is attributable to our diff and not the environment.
   the parent repo. Do not run `git submodule update --remote`; this submodule is still pinned
   by the parent repo.
 - Westlaw translator testing uses a WSL-to-Windows browser loop. See
-  `docs/westlaw-translator-workflow.md` and `scripts/start-translator-dev-server.sh`.
+  `docs/translators.md`, `docs/westlaw-translator-workflow.md`, and
+  `scripts/start-translator-dev-server.sh`.
 
 ### Tests
 - The bundled suite uses **mocha + chai** (`test/`, submodules `test/resource/{mocha,chai}`).
 - Default to a leaner verification pass than a coding agent might otherwise choose: run the
   focused tests/build steps that cover the changed surface, and avoid broad suites unless the
   change is cross-cutting, high-risk, or the user asks for them.
+- In Codex sandboxed sessions, test less rather than more. Prefer checks that are known to run
+  inside the sandbox, such as syntax checks, schema validation, type-level checks, lint for the
+  touched surface, and diff checks. Do not try GUI/browser/full-app harnesses or display-bound
+  tests from the sandbox unless the user explicitly asks for them or the environment is already
+  known to support them.
 - Add fixtures/tests for our additions (abbreviation behavior, field suppression, schema
   migration). Every change to citation output should have a fixture proving the rendered
   string.

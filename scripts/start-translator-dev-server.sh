@@ -4,6 +4,7 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 translators_dir="$repo_root/translators"
 connector_dir="$translators_dir/.ci/pull-request-check/connectors/build/manifestv3"
+windows_extension_dir="/mnt/c/Users/hawisherd/Projects/juris-lit-connector"
 snapshot_patcher="$repo_root/scripts/patch-westlaw-snapshot-connector.mjs"
 
 if ! command -v jq >/dev/null 2>&1; then
@@ -60,6 +61,16 @@ fi
 
 if [[ -f "$connector_dir/manifest.json" ]]; then
 	node "$snapshot_patcher" --connector-dir "$connector_dir"
+	if [[ "$build_connector" -eq 1 ]]; then
+		if [[ ! -d "$(dirname "$windows_extension_dir")" ]]; then
+			echo "Windows Projects directory not found: $(dirname "$windows_extension_dir")" >&2
+			echo "Skipping copied unpacked connector." >&2
+		else
+			rm -rf "$windows_extension_dir"
+			cp -a "$connector_dir" "$windows_extension_dir"
+			echo "Copied unpacked connector to: $windows_extension_dir"
+		fi
+	fi
 else
 	echo "Westlaw HTML snapshot helper not applied because the dev connector is not built yet." >&2
 	echo "Run with --build-connector once, then reload the unpacked extension." >&2
@@ -73,6 +84,7 @@ INFO
 
 if command -v wslpath >/dev/null 2>&1; then
 	printf 'Windows connector path:\n  %s\n' "$(wslpath -w "$connector_dir")"
+	printf 'Copied Windows connector path:\n  %s\n' "$(wslpath -w "$windows_extension_dir")"
 fi
 
 cat <<'INFO'

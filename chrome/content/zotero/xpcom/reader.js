@@ -2252,13 +2252,17 @@ class ReaderPreview extends ReaderInstance {
 			pointer-events: none !important;
 			user-select: none !important;
 			min-width: 1024px;
-			transform: scale(var(--win-scale));
-			transform-origin: 0 0;
 			overflow-x: hidden;
 		}
 		
 		body {
 			overflow-y: visible;
+		}
+
+		body.westlaw-snapshot > .document {
+			box-sizing: border-box;
+			margin-inline: 0 !important;
+			padding-inline: .5rem !important;
 		}`
 	};
 
@@ -2267,6 +2271,7 @@ class ReaderPreview extends ReaderInstance {
 		this._iframe = options.iframe;
 		this._iframeWindow = this._iframe.contentWindow;
 		this._iframeWindow.addEventListener('error', event => Zotero.logError(event.error));
+		this._snapshotPreviewContentBounds = null;
 		this._wrapConsole();
 	}
 
@@ -2285,8 +2290,7 @@ class ReaderPreview extends ReaderInstance {
 			let win = this._internalReader._primaryView._iframeWindow;
 			if (this._type === "snapshot") {
 				win.addEventListener(
-					"resize", this.updateSnapshotAttr);
-				this.updateSnapshotAttr();
+					"resize", this.updateSnapshotAttr, true);
 			}
 			else if (this._type === "pdf") {
 				let viewer = win?.PDFViewerApplication?.pdfViewer;
@@ -2308,6 +2312,10 @@ class ReaderPreview extends ReaderInstance {
 				win.document,
 				ReaderPreview.CSS[this._type]
 			);
+			if (this._type === "snapshot") {
+				this.updateSnapshotAttr();
+				this._internalReader._primaryView._handleViewUpdate(false);
+			}
 
 			return success;
 		}
@@ -2321,7 +2329,7 @@ class ReaderPreview extends ReaderInstance {
 	uninit() {
 		if (this._type === "snapshot") {
 			this._internalReader?._primaryView?._iframeWindow.removeEventListener(
-				"resize", this.updateSnapshotAttr);
+				"resize", this.updateSnapshotAttr, true);
 		}
 		else if (this._type === "pdf") {
 			this._internalReader?._primaryView?._iframeWindow.removeEventListener(
@@ -2397,8 +2405,50 @@ class ReaderPreview extends ReaderInstance {
 	updateSnapshotAttr = () => {
 		let win = this._internalReader?._primaryView?._iframeWindow;
 		let root = win?.document?.documentElement;
-		root?.style.setProperty('--win-scale', String(this._iframe.getBoundingClientRect().width / 1024));
+		if (!win || !root) {
+			return;
+		}
+
+		this._snapshotPreviewContentBounds ||= this._getSnapshotPreviewContentBounds(win);
+		let padding = 8;
+		let previewWidth = this._iframe.getBoundingClientRect().width;
+		let fitWidth = this._snapshotPreviewContentBounds.width + padding * 2;
+		let scale = Math.min(1, previewWidth / fitWidth);
+		// Use the snapshot reader's scale path so annotation rects and text share coordinates.
+		root.style.setProperty('--scale', String(scale));
 	};
+
+	_getSnapshotPreviewContentBounds(win) {
+		let doc = win.document;
+		let candidates = Array.from(doc.querySelectorAll('body.westlaw-snapshot > .document'));
+		if (!candidates.length) {
+			candidates = Array.from(doc.body?.children || []).filter((elem) => {
+				if (elem.id === 'annotation-overlay' || ['SCRIPT', 'STYLE', 'LINK'].includes(elem.tagName)) {
+					return false;
+				}
+				let style = win.getComputedStyle(elem);
+				return style.display !== 'none' && style.visibility !== 'hidden';
+			});
+		}
+
+		let bounds = candidates.map((elem) => {
+			let rect = elem.getBoundingClientRect();
+			return {
+				left: rect.left + win.scrollX,
+				right: rect.right + win.scrollX,
+				width: rect.width,
+				height: rect.height
+			};
+		}).filter(rect => rect.width > 0 && rect.height > 0);
+
+		if (!bounds.length) {
+			return { left: 0, width: 1024 };
+		}
+
+		let left = Math.min(...bounds.map(rect => rect.left));
+		let right = Math.max(...bounds.map(rect => rect.right));
+		return { left, width: Math.max(1, right - left) };
+	}
 
 	updateEPUBAttr() {
 		let view = this._internalReader?._primaryView;
