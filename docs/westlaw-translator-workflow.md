@@ -36,7 +36,9 @@ First build the development connector and start the translator server:
 ```
 
 The first connector build may need network access because it clones/builds
-`zotero-connectors`. Later runs can usually skip the build:
+`zotero-connectors`. If WSL does not have `jq`, the startup script supplies a tiny local
+shim that covers the connector build's manifest cleanup step. Later runs can usually skip
+the build:
 
 ```sh
 ./scripts/start-translator-dev-server.sh
@@ -53,6 +55,19 @@ The script prints the unpacked extension path. In the Windows browser:
 The dev connector is built to fetch translator metadata and code from
 `http://localhost:8085/`. Windows usually forwards `localhost` to WSL automatically. If the
 extension cannot fetch translators, restart the WSL server and reload the unpacked extension.
+
+The startup script also patches the generated connector so it will not collide with the
+official Zotero Connector. The unpacked extension is renamed to `Juris-Lit Connector`, its
+browser action says `Save to Juris-Lit`, and the generated Chrome extension `key` is removed so
+Chrome assigns it a distinct unpacked-extension ID. The same patch adds a Juris-Lit-only
+Westlaw HTML snapshot helper. On Westlaw document pages, the unpacked connector adds a small
+"Save Westlaw HTML" button. Clicking it downloads the rendered DOM as an `.html` file through
+the browser's normal download system. Keep those files private and uncommitted; they are for
+local translator debugging only.
+
+If you want to retest against a saved HTML file, enable "Allow access to file URLs" for the
+unpacked connector and open the downloaded file in the browser. The helper is also injected on
+`file://` pages so you can save another snapshot after editing or inspecting a local fixture.
 
 ## Capturing Westlaw Tests
 

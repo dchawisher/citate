@@ -1,0 +1,27 @@
+#!/usr/bin/env node
+
+const fs = require('fs');
+
+let args = process.argv.slice(2);
+let raw = fs.readFileSync(0, 'utf8');
+let json = raw.trim() ? JSON.parse(raw) : null;
+let rawOutput = false;
+
+if (args[0] === '-r') {
+	rawOutput = true;
+	args = args.slice(1);
+}
+
+let filter = args.join(' ').trim();
+
+if (filter === '. |= del(.applications)' || filter === 'del(.applications)') {
+	delete json.applications;
+	process.stdout.write(JSON.stringify(json, null, 2) + '\n');
+}
+else if (filter === '.version' && rawOutput) {
+	process.stdout.write(String(json.version ?? '') + '\n');
+}
+else {
+	console.error(`dev jq shim does not support filter: ${filter}`);
+	process.exit(2);
+}

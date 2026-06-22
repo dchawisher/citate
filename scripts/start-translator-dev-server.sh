@@ -4,6 +4,11 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 translators_dir="$repo_root/translators"
 connector_dir="$translators_dir/.ci/pull-request-check/connectors/build/manifestv3"
+snapshot_patcher="$repo_root/scripts/patch-westlaw-snapshot-connector.mjs"
+
+if ! command -v jq >/dev/null 2>&1; then
+	export PATH="$repo_root/scripts/dev-bin:$PATH"
+fi
 
 usage() {
 	cat <<'USAGE'
@@ -51,6 +56,13 @@ if [[ "$build_connector" -eq 1 ]]; then
 	else
 		node --input-type=module -e "const m = await import('./.bin/lib/connector.mjs'); await m.ensureConnectorBuild();"
 	fi
+fi
+
+if [[ -f "$connector_dir/manifest.json" ]]; then
+	node "$snapshot_patcher" --connector-dir "$connector_dir"
+else
+	echo "Westlaw HTML snapshot helper not applied because the dev connector is not built yet." >&2
+	echo "Run with --build-connector once, then reload the unpacked extension." >&2
 fi
 
 cat <<INFO
