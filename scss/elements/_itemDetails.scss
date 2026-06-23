@@ -63,6 +63,164 @@
 	margin-left: 5px;
 }
 
+item-pane.stacked[data-juris-lit-stacked-split] {
+	--juris-lit-stacked-splitter-width: 8px;
+	--juris-lit-stacked-left-width: calc((100% - var(--juris-lit-stacked-splitter-width)) * var(--juris-lit-stacked-left-ratio, .5));
+	position: relative;
+	overflow: hidden;
+
+	&[data-juris-lit-stacked-dragging]::after {
+		content: '';
+		position: fixed;
+		inset: 0;
+		z-index: 2147483647;
+		cursor: col-resize;
+	}
+
+	#zotero-item-pane-content,
+	.zotero-view-item-container {
+		min-width: 0;
+		min-height: 0;
+		overflow: hidden;
+	}
+
+	.zotero-view-item-container {
+		display: grid;
+		grid-template-columns:
+			minmax(0, var(--juris-lit-stacked-left-width))
+			var(--juris-lit-stacked-splitter-width)
+			minmax(0, 1fr);
+		align-items: stretch;
+		column-gap: 0;
+		width: 100%;
+		height: 100%;
+	}
+
+	item-pane-sidenav.stacked {
+		position: absolute;
+		inset-inline-start: 0;
+		bottom: 0;
+		box-sizing: border-box;
+		width: var(--juris-lit-stacked-left-width);
+		z-index: 3;
+	}
+
+	.zotero-view-item-main {
+		position: relative;
+		grid-column: 1;
+		min-width: 0;
+		min-height: 0;
+		height: 100%;
+		overflow: hidden;
+	}
+
+	#zotero-item-pane-header {
+		box-sizing: border-box;
+		width: 100%;
+		background: var(--material-sidepane);
+	}
+
+	.zotero-view-item[data-juris-lit-stacked-split] {
+		min-width: 0;
+		min-height: 0;
+		height: 100%;
+		overflow-x: hidden;
+		overflow-y: auto;
+		padding-bottom: $width-sidenav;
+
+		> :not([data-juris-lit-stacked-primary]) {
+			min-width: 0;
+			max-width: 100%;
+		}
+	}
+
+	.juris-lit-stacked-primary-host {
+		grid-column: 3;
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		min-height: 0;
+		height: 100%;
+		overflow: hidden;
+
+		&[hidden] {
+			display: none;
+		}
+
+		> [data-juris-lit-stacked-primary] {
+			box-sizing: border-box;
+			display: flex;
+			flex: 1 1 auto;
+			flex-direction: column;
+			min-width: 0;
+			min-height: 0;
+			max-height: 100%;
+			overflow: hidden;
+		}
+
+		> [data-juris-lit-stacked-primary] > collapsible-section,
+		> [data-juris-lit-stacked-primary] > collapsible-section > .body {
+			flex: 1 1 auto;
+			min-height: 0;
+			max-height: 100%;
+			overflow: hidden;
+		}
+
+		> [data-juris-lit-stacked-primary] > collapsible-section {
+			gap: 0;
+			padding-block-end: 0;
+		}
+
+		> [data-juris-lit-stacked-primary] attachment-preview,
+		> [data-juris-lit-stacked-primary] note-editor.single-note-editor {
+			flex: 1 1 auto;
+			min-height: 0;
+			min-width: 0;
+			max-width: 100%;
+		}
+
+		> [data-juris-lit-stacked-primary] attachment-preview {
+			box-sizing: border-box;
+			height: 100%;
+			--max-height: 100%;
+			max-height: 100%;
+			padding-block: 2px 4px;
+		}
+
+		> [data-juris-lit-stacked-primary] attachment-preview #preview {
+			min-height: 0;
+		}
+
+		> [data-juris-lit-stacked-primary] note-editor.single-note-editor {
+			min-height: 0;
+			height: 100%;
+			max-height: 100%;
+			overflow: auto;
+		}
+	}
+
+	.juris-lit-stacked-splitter {
+		grid-column: 2;
+		width: 100%;
+		min-height: 0;
+		cursor: col-resize;
+
+		&::before {
+			content: '';
+			display: block;
+			width: 1px;
+			height: 100%;
+			margin-inline: auto;
+			background: var(--fill-quinary);
+		}
+
+		&:hover::before,
+		&:focus-visible::before {
+			background: var(--color-accent);
+		}
+	}
+}
+
 .feed-item-addTo-button {
 	--split-button-icon-color: var(--accent-blue);
 }

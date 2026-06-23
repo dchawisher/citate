@@ -586,6 +586,9 @@
 				let state = await this._reader?._internalReader?._state;
 				options.location = state?.primaryViewStats;
 			}
+			else if (this.previewType === "snapshot") {
+				options.location = this._reader?.getOpenLocationFromPreviewEvent(event) || {};
+			}
 			ZoteroPane.viewAttachment(this._item.id, event, false, options);
 		}
 

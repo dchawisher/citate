@@ -37,6 +37,7 @@ import { getCSSItemTypeIcon } from 'components/icons';
 		
 		init() {
 			this._noteIDs = [];
+			this._attachmentIDs = [];
 			this._embeddedNoteEditor = null;
 			this.initCollapsibleSection();
 			this._section.addEventListener('add', this._handleAdd);
@@ -69,13 +70,13 @@ import { getCSSItemTypeIcon } from 'components/icons';
 
 		notify(event, type, ids, _extraData) {
 			if (['modify', 'delete'].includes(event)
-					&& ids.some(id => this._item?.id === id || this._noteIDs.includes(id))) {
+					&& ids.some(id => this._item?.id === id || this._noteIDs.includes(id) || this._attachmentIDs.includes(id))) {
 				this._forceRenderAll();
 			}
 		}
 
 		get _renderDependencies() {
-			return super._renderDependencies.concat(this._item?.getNotes() || []);
+			return super._renderDependencies.concat(this._item?.getNotes() || [], this._item?.getAttachments() || []);
 		}
 
 		render() {
@@ -85,6 +86,7 @@ import { getCSSItemTypeIcon } from 'components/icons';
 			if (this._isAlreadyRendered()) return;
 
 			this._noteIDs = this._item.getNotes();
+			this._attachmentIDs = this._item.getAttachments();
 
 			let body = this.querySelector('.body');
 
@@ -97,7 +99,7 @@ import { getCSSItemTypeIcon } from 'components/icons';
 			}
 			this._section.style.setProperty('--open-height', 'auto');
 
-			if (this._noteIDs.length == 1) {
+			if (this._noteIDs.length == 1 && !this._hasSnapshotAttachment()) {
 				this._renderEmbeddedNoteEditor(body, Zotero.Items.get(this._noteIDs[0]));
 				return;
 			}
@@ -171,6 +173,16 @@ import { getCSSItemTypeIcon } from 'components/icons';
 			}
 			this._embeddedNoteEditor.remove();
 			this._embeddedNoteEditor = null;
+		}
+
+		_hasSnapshotAttachment() {
+			let attachments = Zotero.Items.get(this._attachmentIDs) || [];
+			if (!Array.isArray(attachments)) {
+				attachments = [attachments];
+			}
+			return attachments.some(attachment => {
+				return attachment && !attachment.deleted && attachment.isSnapshotAttachment();
+			});
 		}
 
 		_handleAdd = (event) => {

@@ -58,11 +58,11 @@
 					<html:div id="zotero-view-item" class="zotero-view-item" tabindex="0" data-l10n-id="item-details-pane">
 						<info-box id="zotero-editpane-info-box" data-pane="info"/>
 
-						<notes-box id="zotero-editpane-notes" class="zotero-editpane-notes" data-pane="notes"/>
-						
+						<attachments-box id="zotero-editpane-attachments" data-pane="attachments"/>
+
 						<abstract-box id="zotero-editpane-abstract" class="zotero-editpane-abstract" data-pane="abstract"/>
 
-						<attachments-box id="zotero-editpane-attachments" data-pane="attachments"/>
+						<notes-box id="zotero-editpane-notes" class="zotero-editpane-notes" data-pane="notes"/>
 
 						<note-box id="zotero-note-box" data-pane="note-info" hidden="true"/>
 
@@ -77,6 +77,8 @@
 						<related-box id="zotero-editpane-related" class="zotero-editpane-related" data-pane="related"/>
 					</html:div>
 				</html:div>
+				<html:div class="juris-lit-stacked-splitter" role="separator" aria-orientation="vertical" tabindex="0" hidden="true"/>
+				<html:div class="juris-lit-stacked-primary-host" hidden="true"/>
 			</hbox>
 		`);
 
@@ -216,12 +218,26 @@
 			this._container = this.querySelector('#zotero-view-item-container');
 			this._header = this.querySelector('#zotero-item-pane-header');
 			this._paneParent = this.querySelector('#zotero-view-item');
+			this._stackedSplitter = this.querySelector('.juris-lit-stacked-splitter');
+			this._stackedPrimaryHost = this.querySelector('.juris-lit-stacked-primary-host');
+			this._itemPane = this.closest('item-pane');
 
 			this._container.addEventListener("keydown", this._handleKeydown);
 			this._paneParent.addEventListener('scroll', this._handleContainerScroll);
+			this._stackedSplitter.addEventListener('mousedown', this._handleJurisLitStackedSplitterMouseDown);
+			this._stackedSplitter.addEventListener('keydown', this._handleJurisLitStackedSplitterKeyDown);
+			this._jurisLitItemPaneClassObserver = new MutationObserver(() => {
+				if (this.item) {
+					this._applyJurisLitPaneOrder(this.item);
+				}
+			});
+			this._itemPane && this._jurisLitItemPaneClassObserver.observe(this._itemPane, {
+				attributes: true,
+				attributeFilter: ["class"],
+			});
 
 			this._paneHiddenOb = new MutationObserver(this._handlePaneStatus);
-			this._paneHiddenOb.observe(this._paneParent, {
+			this._paneHiddenOb.observe(this._container, {
 				attributes: true,
 				attributeFilter: ["hidden"],
 				subtree: true,
@@ -249,6 +265,10 @@
 		destroy() {
 			this._container.removeEventListener("keydown", this._handleKeydown);
 			this._paneParent.removeEventListener('scroll', this._handleContainerScroll);
+			this._stackedSplitter?.removeEventListener('mousedown', this._handleJurisLitStackedSplitterMouseDown);
+			this._stackedSplitter?.removeEventListener('keydown', this._handleJurisLitStackedSplitterKeyDown);
+			this._jurisLitItemPaneClassObserver?.disconnect();
+			this._setJurisLitStackedPrimaryPane(null);
 
 			this._paneHiddenOb.disconnect();
 			this._intersectionOb.disconnect();
@@ -279,6 +299,7 @@
 
 			this.renderCustomSections();
 			this._restorePinnedPane();
+			this._applyJurisLitPaneOrder(item);
 
 			let panes = this.getPanes();
 
@@ -432,19 +453,138 @@
 		};
 
 		getPane(id) {
-			return this._paneParent.querySelector(`:scope > [data-pane="${CSS.escape(id)}"]`);
+			return this._container.querySelector(`:scope .zotero-view-item > [data-pane="${CSS.escape(id)}"], :scope .juris-lit-stacked-primary-host > [data-pane="${CSS.escape(id)}"]`);
+		}
+
+		_applyJurisLitPaneOrder(item) {
+			this._restoreJurisLitStackedPrimaryPane();
+			if (!item?.isRegularItem() || item.isFeedItem) {
+				this._jurisLitStackedPrimaryPaneID = null;
+				this._setJurisLitStackedPrimaryPane(null);
+				return;
+			}
+
+			let hasSnapshot = this._hasSnapshotAttachment(item);
+			let useNoteAsPrimary = item.getNotes().length == 1 && !hasSnapshot;
+			let order = useNoteAsPrimary
+				? ['info', 'notes', 'abstract', 'attachments']
+				: ['info', 'attachments', 'abstract', 'notes'];
+			this.initPaneOrder(order);
+			this._jurisLitStackedPrimaryPaneID = useNoteAsPrimary ? 'notes' : (hasSnapshot ? 'attachments' : null);
+			this._setJurisLitStackedPrimaryPane(this._jurisLitStackedPrimaryPaneID);
+		}
+
+		_setJurisLitStackedPrimaryPane(paneID) {
+			this._restoreJurisLitStackedPrimaryPane();
+			let useSplit = !!paneID && this._itemPane?.classList.contains('stacked');
+			this._container.toggleAttribute('data-juris-lit-stacked-split', useSplit);
+			this._paneParent.toggleAttribute('data-juris-lit-stacked-split', useSplit);
+			this._itemPane?.toggleAttribute('data-juris-lit-stacked-split', useSplit);
+			this._stackedSplitter.hidden = !useSplit;
+			this._stackedPrimaryHost.hidden = !useSplit;
+			if (!useSplit) {
+				return;
+			}
+			this._minScrollHeight = 0;
+			let primaryPane = this.getPane(paneID);
+			if (primaryPane) {
+				primaryPane.setAttribute('data-juris-lit-stacked-primary', '');
+				this._stackedPrimaryHost.append(primaryPane);
+			}
+		}
+
+		_restoreJurisLitStackedPrimaryPane() {
+			let primaryPane = this._stackedPrimaryHost?.querySelector(':scope > [data-juris-lit-stacked-primary]');
+			if (!primaryPane) {
+				return;
+			}
+			primaryPane.removeAttribute('data-juris-lit-stacked-primary');
+			this._paneParent.append(primaryPane);
+		}
+
+		_handleJurisLitStackedSplitterMouseDown = (event) => {
+			if (event.button !== 0) {
+				return;
+			}
+			event.preventDefault();
+			this._draggingJurisLitStackedSplitter = true;
+			this._jurisLitStackedDragItemPane = this.closest('item-pane');
+			this._jurisLitStackedDragItemPane?.setAttribute('data-juris-lit-stacked-dragging', '');
+			document.addEventListener('mousemove', this._handleJurisLitStackedSplitterMouseMove, true);
+			document.addEventListener('mouseup', this._handleJurisLitStackedSplitterMouseUp, true);
+			this._setJurisLitStackedSplitFromClientX(event.clientX);
+		};
+
+		_handleJurisLitStackedSplitterMouseMove = (event) => {
+			if (!this._draggingJurisLitStackedSplitter) {
+				return;
+			}
+			event.preventDefault();
+			this._setJurisLitStackedSplitFromClientX(event.clientX);
+		};
+
+		_handleJurisLitStackedSplitterMouseUp = () => {
+			this._draggingJurisLitStackedSplitter = false;
+			this._jurisLitStackedDragItemPane?.removeAttribute('data-juris-lit-stacked-dragging');
+			this._jurisLitStackedDragItemPane = null;
+			document.removeEventListener('mousemove', this._handleJurisLitStackedSplitterMouseMove, true);
+			document.removeEventListener('mouseup', this._handleJurisLitStackedSplitterMouseUp, true);
+		};
+
+		_handleJurisLitStackedSplitterKeyDown = (event) => {
+			if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+				return;
+			}
+			event.preventDefault();
+			let itemPane = this.closest('item-pane');
+			let current = parseFloat(itemPane?.style.getPropertyValue('--juris-lit-stacked-left-ratio')) || 0.5;
+			let next = current;
+			if (event.key === 'Home') {
+				next = 0.25;
+			}
+			else if (event.key === 'End') {
+				next = 0.75;
+			}
+			else {
+				next += (event.key === 'ArrowLeft' ? -0.05 : 0.05);
+			}
+			this._setJurisLitStackedSplitRatio(next);
+		};
+
+		_setJurisLitStackedSplitFromClientX(clientX) {
+			let rect = this._container.getBoundingClientRect();
+			if (!rect.width) {
+				return;
+			}
+			let ratio = (clientX - rect.left) / rect.width;
+			this._setJurisLitStackedSplitRatio(ratio);
+		}
+
+		_setJurisLitStackedSplitRatio(ratio) {
+			ratio = Math.min(0.75, Math.max(0.25, ratio));
+			this._itemPane?.style.setProperty('--juris-lit-stacked-left-ratio', ratio.toFixed(3));
+		}
+
+		_hasSnapshotAttachment(item) {
+			let attachments = Zotero.Items.get(item.getAttachments()) || [];
+			if (!Array.isArray(attachments)) {
+				attachments = [attachments];
+			}
+			return attachments.some(attachment => {
+				return attachment && !attachment.deleted && attachment.isSnapshotAttachment();
+			});
 		}
 
 		getEnabledPane(id) {
-			return this._paneParent.querySelector(`:scope > [data-pane="${CSS.escape(id)}"]:not([hidden])`);
+			return this._container.querySelector(`:scope .zotero-view-item > [data-pane="${CSS.escape(id)}"]:not([hidden]), :scope .juris-lit-stacked-primary-host > [data-pane="${CSS.escape(id)}"]:not([hidden])`);
 		}
 
 		getPanes() {
-			return Array.from(this._paneParent.querySelectorAll(':scope > [data-pane]'));
+			return Array.from(this._container.querySelectorAll(':scope .zotero-view-item > [data-pane], :scope .juris-lit-stacked-primary-host > [data-pane]'));
 		}
 
 		getEnabledPanes() {
-			return Array.from(this._paneParent.querySelectorAll(':scope > [data-pane]:not([hidden])'));
+			return Array.from(this._container.querySelectorAll(':scope .zotero-view-item > [data-pane]:not([hidden]), :scope .juris-lit-stacked-primary-host > [data-pane]:not([hidden])'));
 		}
 
 		getVisiblePanes() {

@@ -321,7 +321,7 @@ Zotero.CollectionTreeRow.prototype.getItems = async function () {
 	return Zotero.Items.getAsync(ids);
 };
 
-Zotero.CollectionTreeRow.prototype.getSearchResults = async function (asTempTable) {
+Zotero.CollectionTreeRow.prototype.getSearchResults = async function (asTempTable, options = {}) {
 	if (Zotero.CollectionTreeCache.lastTreeRow && Zotero.CollectionTreeCache.lastTreeRow.id !== this.id) {
 		Zotero.CollectionTreeCache.clear();
 	}
@@ -341,13 +341,172 @@ Zotero.CollectionTreeRow.prototype.getSearchResults = async function (asTempTabl
 		Zotero.CollectionTreeCache.lastTreeRow = this;
 	}
 	
+	let results = Zotero.CollectionTreeCache.lastResults;
+	if (!options.ignoreJurisdictionFilter && this.hasJurisdictionFilter()) {
+		results = await this._applyJurisdictionFilter(results);
+	}
+	
 	if(asTempTable) {
+		if (!options.ignoreJurisdictionFilter && this.hasJurisdictionFilter()) {
+			let key = this.getJurisdictionFilterKey();
+			if (Zotero.CollectionTreeCache.lastJurisdictionFilterTempTableKey != key) {
+				if (Zotero.CollectionTreeCache.lastJurisdictionFilterTempTable) {
+					await Zotero.DB.queryAsync(
+						"DROP TABLE IF EXISTS " + Zotero.CollectionTreeCache.lastJurisdictionFilterTempTable,
+						false,
+						{ noCache: true }
+					);
+				}
+				Zotero.CollectionTreeCache.lastJurisdictionFilterTempTable = await Zotero.Search.idsToTempTable(results);
+				Zotero.CollectionTreeCache.lastJurisdictionFilterTempTableKey = key;
+			}
+			return Zotero.CollectionTreeCache.lastJurisdictionFilterTempTable;
+		}
 		if(!Zotero.CollectionTreeCache.lastTempTable) {
-			Zotero.CollectionTreeCache.lastTempTable = await Zotero.Search.idsToTempTable(Zotero.CollectionTreeCache.lastResults);
+			Zotero.CollectionTreeCache.lastTempTable = await Zotero.Search.idsToTempTable(results);
 		}
 		return Zotero.CollectionTreeCache.lastTempTable;
 	}
-	return Zotero.CollectionTreeCache.lastResults;
+	return results;
+};
+
+Zotero.CollectionTreeRow.prototype.getJurisdictionFilterKey = function () {
+	let filter = this.jurisdictionFilter;
+	if (!filter) {
+		return '';
+	}
+	return JSON.stringify({
+		jurisdictions: Array.from(filter.jurisdictions || []).sort(),
+		courts: Array.from(filter.courts || []).sort(),
+		includeMissing: filter.includeMissingFields !== false
+	});
+};
+
+Zotero.CollectionTreeRow.prototype.hasJurisdictionFilter = function () {
+	let filter = this.jurisdictionFilter;
+	return !!(
+		filter
+		&& (
+			(filter.jurisdictions && filter.jurisdictions.size)
+			|| (filter.courts && filter.courts.size)
+		)
+	);
+};
+
+Zotero.CollectionTreeRow.prototype._getFieldSupportSubquery = function (fieldName) {
+	let fieldID = Zotero.ItemFields.getID(fieldName);
+	if (!fieldID) {
+		throw new Error(`Unknown item field '${fieldName}'`);
+	}
+	return {
+		fieldID,
+		sql: "SELECT itemTypeID FROM itemTypeFieldsCombined WHERE fieldID=?"
+	};
+};
+
+Zotero.CollectionTreeRow.prototype._getMissingJurisdictionFilterFieldSQL = function (field) {
+	return `(JFS.itemTypeID NOT IN (${field.sql}) OR NOT EXISTS (`
+		+ "SELECT 1 FROM itemData MFD "
+		+ "WHERE MFD.itemID=JFS.itemID AND MFD.fieldID=?"
+	+ "))";
+};
+
+Zotero.CollectionTreeRow.prototype._getJurisdictionFilterSubjectJoinSQL = function (tmpTable) {
+	return `FROM ${tmpTable}
+		JOIN items I USING (itemID)
+		LEFT JOIN itemNotes JFN ON JFN.itemID=I.itemID
+		LEFT JOIN itemAttachments JFA ON JFA.itemID=I.itemID
+		LEFT JOIN itemAnnotations JFAN ON JFAN.itemID=I.itemID
+		LEFT JOIN itemAttachments JFAPA ON JFAPA.itemID=JFAN.parentItemID
+		JOIN items JFS ON JFS.itemID=COALESCE(
+			JFAPA.parentItemID,
+			JFN.parentItemID,
+			JFA.parentItemID,
+			JFAN.parentItemID,
+			I.itemID
+		)`;
+};
+
+Zotero.CollectionTreeRow.prototype._applyJurisdictionFilter = async function (ids) {
+	if (!ids.length) {
+		return [];
+	}
+	
+	let filter = this.jurisdictionFilter;
+	let jurisdictionValues = Array.from(filter.jurisdictions || []);
+	let courtKeys = Array.from(filter.courts || []);
+	let includeMissingFields = filter.includeMissingFields !== false;
+	if (!jurisdictionValues.length && !courtKeys.length) {
+		return ids;
+	}
+	
+	let tmpTable = await Zotero.Search.idsToTempTable(ids);
+	let matchClauses = [];
+	let params = [];
+	
+	if (jurisdictionValues.length) {
+		let jurisdictionField = this._getFieldSupportSubquery('jurisdiction');
+		let valueClauses = [];
+		let valueParams = [];
+		for (let jurisdiction of jurisdictionValues) {
+			valueClauses.push("IDV.value=? OR IDV.value LIKE ? ESCAPE '\\'");
+			valueParams.push(jurisdiction, jurisdiction.replace(/([%_\\])/g, '\\$1') + ':%');
+		}
+		let matchSQL = "EXISTS ("
+			+ "SELECT 1 FROM itemData ID "
+			+ "JOIN itemDataValues IDV USING (valueID) "
+			+ "WHERE ID.itemID=JFS.itemID AND ID.fieldID=? AND ("
+			+ valueClauses.join(' OR ')
+			+ "))";
+		matchClauses.push(matchSQL);
+		params.push(jurisdictionField.fieldID, ...valueParams);
+		if (includeMissingFields) {
+			matchClauses.push(this._getMissingJurisdictionFilterFieldSQL(jurisdictionField));
+			params.push(jurisdictionField.fieldID, jurisdictionField.fieldID);
+		}
+	}
+	
+	if (courtKeys.length) {
+		let courtField = this._getFieldSupportSubquery('court');
+		let jurisdictionField = this._getFieldSupportSubquery('jurisdiction');
+		let jurisdictionFieldID = Zotero.ItemFields.getID('jurisdiction');
+		let valueClauses = [];
+		let valueParams = [];
+		for (let key of courtKeys) {
+			let [jurisdiction, court] = key.split("\t");
+			valueClauses.push(
+				"(CDV.value=? AND EXISTS ("
+					+ "SELECT 1 FROM itemData JID "
+					+ "JOIN itemDataValues JIDV USING (valueID) "
+					+ "WHERE JID.itemID=JFS.itemID AND JID.fieldID=? AND JIDV.value=?"
+				+ "))"
+			);
+			valueParams.push(court, jurisdictionFieldID, jurisdiction);
+		}
+		let matchSQL = "EXISTS ("
+			+ "SELECT 1 FROM itemData CD "
+			+ "JOIN itemDataValues CDV USING (valueID) "
+			+ "WHERE CD.itemID=JFS.itemID AND CD.fieldID=? AND ("
+			+ valueClauses.join(' OR ')
+			+ "))";
+		matchClauses.push(matchSQL);
+		params.push(courtField.fieldID, ...valueParams);
+		if (includeMissingFields) {
+			matchClauses.push(this._getMissingJurisdictionFilterFieldSQL(courtField));
+			params.push(courtField.fieldID, courtField.fieldID);
+			matchClauses.push(this._getMissingJurisdictionFilterFieldSQL(jurisdictionField));
+			params.push(jurisdictionField.fieldID, jurisdictionField.fieldID);
+		}
+	}
+	
+	try {
+		let sql = `SELECT I.itemID ${this._getJurisdictionFilterSubjectJoinSQL(tmpTable)} `
+			+ `WHERE (${matchClauses.join(' OR ')})`;
+		return await Zotero.DB.columnQueryAsync(sql, params);
+	}
+	finally {
+		await Zotero.DB.queryAsync(`DROP TABLE IF EXISTS ${tmpTable}`, false, { noCache: true });
+	}
 };
 
 /*
@@ -487,6 +646,62 @@ Zotero.CollectionTreeRow.prototype.getTags = async function (types, tagIDs) {
 	return Zotero.Tags.getAllWithin({ tmpTable: results, types, tagIDs });
 };
 
+Zotero.CollectionTreeRow.prototype.getJurisdictionFilterData = async function () {
+	switch (this.type) {
+		case 'share':
+		case 'bucket':
+		case 'feeds':
+			return { jurisdictions: [], courts: [] };
+	}
+	
+	let tmpTable = await this.getSearchResults(true, { ignoreJurisdictionFilter: true });
+	let jurisdictionFieldID = Zotero.ItemFields.getID('jurisdiction');
+	let courtFieldID = Zotero.ItemFields.getID('court');
+	let rows = await Zotero.DB.queryAsync(
+		`SELECT DISTINCT JDV.value AS jurisdiction, CDV.value AS court
+		${this._getJurisdictionFilterSubjectJoinSQL(tmpTable)}
+		LEFT JOIN itemData JD ON JD.itemID=JFS.itemID AND JD.fieldID=?
+		LEFT JOIN itemDataValues JDV ON JDV.valueID=JD.valueID
+		LEFT JOIN itemData CD ON CD.itemID=JFS.itemID AND CD.fieldID=?
+		LEFT JOIN itemDataValues CDV ON CDV.valueID=CD.valueID
+		WHERE JDV.value IS NOT NULL OR CDV.value IS NOT NULL`,
+		[jurisdictionFieldID, courtFieldID]
+	);
+	
+	let jurisdictions = new Set();
+	let courts = new Set();
+	for (let row of rows) {
+		let jurisdiction = Zotero.Utilities.Item.normalizeJurisdiction(
+			row.jurisdiction,
+			{ silent: true }
+		);
+		if (jurisdiction) {
+			jurisdictions.add(jurisdiction);
+			let parts = jurisdiction.split(':');
+			while (parts.length > 1) {
+				parts.pop();
+				jurisdictions.add(parts.join(':'));
+			}
+		}
+		
+		if (row.court && jurisdiction) {
+			let court = Zotero.Utilities.Item.normalizeCourt(
+				row.court,
+				jurisdiction,
+				{ silent: true }
+			);
+			if (court) {
+				courts.add(jurisdiction + "\t" + court);
+			}
+		}
+	}
+	
+	return {
+		jurisdictions: Array.from(jurisdictions),
+		courts: Array.from(courts)
+	};
+};
+
 
 Zotero.CollectionTreeRow.prototype.setSearch = function (searchText, mode = null) {
 	Zotero.CollectionTreeCache.clear();
@@ -497,6 +712,15 @@ Zotero.CollectionTreeRow.prototype.setSearch = function (searchText, mode = null
 Zotero.CollectionTreeRow.prototype.setTags = function (tags) {
 	Zotero.CollectionTreeCache.clear();
 	this.tags = tags;
+}
+
+Zotero.CollectionTreeRow.prototype.setJurisdictionFilter = function (filter) {
+	Zotero.CollectionTreeCache.clear();
+	this.jurisdictionFilter = {
+		jurisdictions: new Set(filter?.jurisdictions || []),
+		courts: new Set(filter?.courts || []),
+		includeMissingFields: filter?.includeMissingFields !== false
+	};
 }
 
 /*
@@ -519,6 +743,22 @@ Zotero.CollectionTreeRow.prototype.isSearchMode = function () {
 	if (this.tags && this.tags.size) {
 		return true;
 	}
+	
+	if (this.hasJurisdictionFilter()) {
+		return true;
+	}
+}
+
+Zotero.CollectionTreeRow.prototype.hasActiveItemFilter = function () {
+	if (this.searchText != '') {
+		return true;
+	}
+	
+	if (this.tags && this.tags.size) {
+		return true;
+	}
+	
+	return this.hasJurisdictionFilter();
 }
 
 Zotero.CollectionTreeRow.prototype.isSortable = function () {
@@ -528,14 +768,18 @@ Zotero.CollectionTreeRow.prototype.isSortable = function () {
 Zotero.CollectionTreeCache = {
 	"lastTreeRow":null,
 	"lastTempTable":null,
+	"lastJurisdictionFilterTempTable":null,
+	"lastJurisdictionFilterTempTableKey":null,
 	"lastSearch":null,
 	"lastResults":null,
 
 	"clear": function () {
 		this.lastTreeRow = null;
 		this.lastSearch = null;
-		if (this.lastTempTable) {
-			let tableName = this.lastTempTable;
+		for (let tableName of [this.lastTempTable, this.lastJurisdictionFilterTempTable]) {
+			if (!tableName) {
+				continue;
+			}
 			let id = Zotero.DB.addCallback('commit', async function () {
 				await Zotero.DB.queryAsync(
 					"DROP TABLE IF EXISTS " + tableName, false, { noCache: true }
@@ -544,6 +788,8 @@ Zotero.CollectionTreeCache = {
 			});
 		}
 		this.lastTempTable = null;
+		this.lastJurisdictionFilterTempTable = null;
+		this.lastJurisdictionFilterTempTableKey = null;
 		this.lastResults = null;
 	}
 }

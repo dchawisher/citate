@@ -314,6 +314,7 @@ var ItemTree = class ItemTree extends LibraryTree {
 			
 			var newCellTextCache = {};
 			var newSearchMode = this.collectionTreeRow.isSearchMode();
+			var activeItemFilter = this.collectionTreeRow.hasActiveItemFilter?.();
 			var newRows = [];
 			var allItemIDs = new Set();
 			var addedItemIDs = new Set();
@@ -334,8 +335,9 @@ var ItemTree = class ItemTree extends LibraryTree {
 					}
 					let attachments = row.ref.isRegularItem() ? row.ref.getAttachments() : [];
 					let isSearchParent = newSearchParentIDs.has(row.ref.treeViewID) || attachments.some(id => newSearchParentIDs.has(id));
-					// If not showing children or no children match the search, close
-					if (this.props.regularOnly || !isSearchParent) {
+					// If an active filter/search is applied, show only top-level items even
+					// when a child row matched and caused the parent item to appear.
+					if (activeItemFilter || this.props.regularOnly || !isSearchParent) {
 						row.isOpen = false;
 						skipChildren = true;
 					}
@@ -427,7 +429,7 @@ var ItemTree = class ItemTree extends LibraryTree {
 			
 			this._rowCache = {};
 				
-			if (!this.collectionTreeRow.isPublications()) {
+			if (!activeItemFilter && !this.collectionTreeRow.isPublications()) {
 				this.expandMatchParents(newSearchParentIDs);
 			}
 			
@@ -1309,15 +1311,20 @@ var ItemTree = class ItemTree extends LibraryTree {
 					if (!noRecurse && window.ZoteroPane) {
 						let hasQuickSearch = !!this.collectionTreeRow.searchText;
 						let hasTagFilters = this.collectionTreeRow.tags?.size > 0;
-						if (hasQuickSearch || hasTagFilters) {
+						let hasJurisdictionFilters = this.collectionTreeRow.hasJurisdictionFilter?.();
+						if (hasQuickSearch || hasTagFilters || hasJurisdictionFilters) {
 							// Clear all searches set on the collection tree row directly on
 							// collectionTreeRow (vs using ZoteroPane functions) to avoid
 							// refreshing the itemTree multiple times at the same time, which can lead
 							// to tag selector not showing all tags after quickSearch is cleared
 							this.collectionTreeRow.setTags(new Set());
+							this.collectionTreeRow.setJurisdictionFilter();
 							this.collectionTreeRow.setSearch('');
 							// Clear quickSearch text field and tag selection without
 							// rerunning search
+							if (window.ZoteroPane.jurisdictionFilter) {
+								window.ZoteroPane.jurisdictionFilter.clearSelection();
+							}
 							if (window.ZoteroPane.tagSelector) {
 								window.ZoteroPane.tagSelector.clearTagSelection();
 							}
@@ -1704,6 +1711,9 @@ var ItemTree = class ItemTree extends LibraryTree {
 				break;
 			case 'tags':
 				this.collectionTreeRow.setTags(data);
+				break;
+			case 'jurisdiction':
+				this.collectionTreeRow.setJurisdictionFilter(data);
 				break;
 			default:
 				throw ('Invalid filter type in setFilter');

@@ -1,0 +1,211 @@
+//
+// Jurisdictions filter
+// --------------------------------------------------
+#zotero-jurisdiction-filter-container {
+	display: flex;
+	min-height: 120px;
+}
+
+#zotero-jurisdiction-filter-container[collapsed=true] {
+	visibility: collapse;
+}
+
+#zotero-jurisdiction-filter {
+	width: 100%;
+	display: flex;
+	height: 100%;
+}
+
+.jurisdiction-filter {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-width: 0;
+	overflow: hidden;
+}
+
+.jurisdiction-filter-header {
+	align-items: center;
+	border-bottom: var(--material-panedivider);
+	display: flex;
+	flex: 0 0 auto;
+	gap: 6px;
+	min-height: 28px;
+	padding: 4px 8px;
+}
+
+.jurisdiction-filter-title {
+	color: var(--fill-secondary);
+	flex: 1 1 auto;
+	font-size: $font-size-small;
+	font-weight: 600;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.jurisdiction-filter-clear {
+	appearance: none;
+	background: transparent;
+	border: 0;
+	border-radius: 4px;
+	color: var(--fill-secondary);
+	flex: 0 0 auto;
+	font-size: $font-size-small;
+	margin: 0;
+	padding: 2px 4px;
+
+	&:not(:disabled) {
+		cursor: pointer;
+	}
+
+	&:not(:disabled):hover {
+		background-color: var(--fill-quinary);
+	}
+
+	&:disabled {
+		opacity: .45;
+	}
+
+	@include focus-ring;
+}
+
+.jurisdiction-filter-mode {
+	appearance: none;
+	align-items: center;
+	background: transparent;
+	border: 0;
+	border-radius: 4px;
+	color: var(--fill-secondary);
+	display: flex;
+	flex: 0 0 auto;
+	height: 22px;
+	justify-content: center;
+	margin: 0;
+	padding: 3px;
+	width: 24px;
+
+	&:hover {
+		background-color: var(--fill-quinary);
+	}
+
+	&.selected {
+		background-color: var(--fill-quarternary);
+		color: var(--fill-primary);
+	}
+
+	.icon-css {
+		fill: currentcolor;
+	}
+
+	@include focus-ring;
+}
+
+.jurisdiction-filter-list {
+	flex: 1 1 auto;
+	overflow: auto;
+	padding: 4px 0 8px;
+	scrollbar-color: var(--color-scrollbar) var(--color-scrollbar-background);
+}
+
+.jurisdiction-filter-message {
+	align-items: center;
+	color: var(--fill-secondary);
+	display: flex;
+	height: 100%;
+	justify-content: center;
+	padding: 8px;
+	text-align: center;
+}
+
+.jurisdiction-filter-group,
+.jurisdiction-filter-row {
+	appearance: none;
+	align-items: center;
+	background: transparent;
+	border: 0;
+	border-radius: 4px;
+	box-sizing: border-box;
+	color: var(--fill-primary);
+	cursor: pointer;
+	display: flex;
+	font-size: $font-size-small;
+	gap: 6px;
+	line-height: 1.272727273;
+	margin: 0 4px;
+	min-height: 22px;
+	min-width: 0;
+	padding: 2px 4px 2px calc(4px + (var(--jurisdiction-filter-depth) * 14px));
+	text-align: start;
+	width: calc(100% - 8px);
+
+	&:hover {
+		background-color: var(--fill-quinary);
+	}
+
+	&.selected {
+		background-color: var(--fill-quarternary);
+		color: var(--fill-primary);
+
+		&:hover {
+			background-color: var(--fill-quarternary);
+		}
+	}
+
+	@include focus-ring(true);
+}
+
+.jurisdiction-filter-group {
+	color: var(--fill-secondary);
+	font-size: $font-size-small;
+	font-weight: 600;
+	margin-top: 4px;
+	padding-left: 4px;
+}
+
+.jurisdiction-filter-court {
+	color: var(--fill-secondary);
+
+	&.selected {
+		color: var(--fill-primary);
+	}
+}
+
+.jurisdiction-filter-disclosure,
+.jurisdiction-filter-disclosure-spacer {
+	flex: 0 0 auto;
+	height: 16px;
+	width: 16px;
+}
+
+.jurisdiction-filter-disclosure {
+	border-radius: 3px;
+	position: relative;
+
+	&::before {
+		border-bottom: 4px solid transparent;
+		border-left: 5px solid currentcolor;
+		border-top: 4px solid transparent;
+		content: "";
+		height: 0;
+		left: 6px;
+		opacity: .75;
+		position: absolute;
+		top: 4px;
+		width: 0;
+	}
+
+	&.open::before {
+		transform: rotate(90deg);
+		transform-origin: 2px 4px;
+	}
+}
+
+.jurisdiction-filter-label {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

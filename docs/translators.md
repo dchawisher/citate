@@ -48,6 +48,21 @@ fixture set includes:
 
 Use these examples to check parser changes locally, but do not commit raw Westlaw HTML.
 
+## Semantic Snapshot Preview
+
+Westlaw snapshots are generated as cleaned semantic HTML with imported Zotero annotations,
+quieter generated page prefixes, and preview-specific item-pane behavior. New snapshots mark the
+body with `juris-lit-semantic-snapshot`; older `westlaw-snapshot` bodies are still treated as
+semantic snapshots for compatibility.
+
+Semantic snapshots reflow in the item-pane preview while arbitrary saved web snapshots continue
+to use Zotero's fixed-layout preview fitting. The preview keeps `scale = 100%` while it can reflow
+the document down to 50% of its default width, then begins scaling below that threshold. This makes
+better use of the item-pane width without applying the behavior to generic SingleFile snapshots,
+where fixed layout is often part of the saved page's fidelity. Watch future legal-source semantic
+snapshot work for annotation range drift, changed line breaks around highlights, and page-image
+fidelity tradeoffs.
+
 Westlaw highlights must be translated into the same format used by the stock note editor:
 ordinary spans with `style="background-color: #..."`. Do not emit legacy
 `span.highlight.yellow` or similar class-based highlights from the translator. The only
