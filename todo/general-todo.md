@@ -14,7 +14,9 @@ Remove "save westlaw HTML" button from juris-lit connector since we have incorpo
 
 The full snapshot viewer tab currently displays "Westlaw Snapshot" as the tab name. I think that the snapshot viewer/attachment viewer should display the title of the parent, not the title of the snapshot.
 
-Snapshot page numbers. (paragraph numbers?)
+URLs inserted in citations should have zero-width spaces at least after every slash and underscore. There should be a document-level option to control how aggressive the insertion of zero-width spaces is; the options should be "minimal" (what I have described) and "aggressive" (after every character). There should also be a default setting for that document-level option, controllable in the cite section of the settings menu. They should also automatically strip out http/https and www. 
+
+Snapshot page numbers. (paragraph numbers?) this one is not ready to work on; if we run out of other stuff, ask me about it.
 
 IN PROGRESS:
 Snapshot viewer, in preview or in full, is not very performant. It takes a while to load, about three times as long as the notes viewer. I had thought it would load more quickly than the note editor, since the snapshot is not editable, but this does not seem to be the case. Before changing anything on this one, talk me through possible causes and tradeoffs.
