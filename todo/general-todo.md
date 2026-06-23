@@ -16,6 +16,8 @@ The full snapshot viewer tab currently displays "Westlaw Snapshot" as the tab na
 
 URLs inserted in citations should have zero-width spaces at least after every slash and underscore. There should be a document-level option to control how aggressive the insertion of zero-width spaces is; the options should be "minimal" (what I have described) and "aggressive" (after every character). There should also be a default setting for that document-level option, controllable in the cite section of the settings menu. They should also automatically strip out http/https and www. 
 
+Workspaces. Ask me about this one.
+
 Snapshot page numbers. (paragraph numbers?) this one is not ready to work on; if we run out of other stuff, ask me about it.
 
 Debug default behavior should be restored -- currently it goes to a file in /tmp
@@ -29,3 +31,5 @@ When the user expands the snapshot viewer from condensed to full view, the conte
 Item pane now has a dedicated reading pane for the selected snapshot or child note. Metadata sections stay in normal order, attachments/notes list only rows, and row clicks persist the parent-specific reading document in local settings.
 
 Snapshot viewer, in preview or in full, is not very performant. It takes a while to load, about three times as long as the notes viewer. I had thought it would load more quickly than the note editor, since the snapshot is not editable, but this does not seem to be the case. Before changing anything on this one, talk me through possible causes and tradeoffs.
+
+In the collapsed form of the snapshot viewer, anything above the first displayed snippet is displayed without a dinkus. That's fine if the elided content is just header materials (as is often the case with court cases), but if there is substantive material omitted, we need to indicate that with a dinkus.
