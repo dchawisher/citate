@@ -159,10 +159,14 @@ class ReaderInstance {
 	async _open({ state, location, secondViewState, preview }) {
 		// Set `ReaderTab` title as fast as possible
 		this.updateTitle();
+		let snapshotOpenTiming = this._type === 'snapshot' ? { start: Date.now() } : null;
 
 		await Zotero.SyncedSettings.loadAll(Zotero.Libraries.userLibraryID);
 
 		let data = await this._getData();
+		if (snapshotOpenTiming) {
+			snapshotOpenTiming.data = Date.now();
+		}
 		let annotationItems = this._item.getAnnotations();
 		let annotations = (await Promise.all(annotationItems.map(x => this._getAnnotation(x)))).filter(x => x);
 
@@ -172,6 +176,9 @@ class ReaderInstance {
 		if (migrated) {
 			annotationItems = this._item.getAnnotations();
 			annotations = (await Promise.all(annotationItems.map(x => this._getAnnotation(x)))).filter(x => x);
+		}
+		if (snapshotOpenTiming) {
+			snapshotOpenTiming.annotations = Date.now();
 		}
 
 		this.annotationItemIDs = annotationItems.map(x => x.id);
@@ -220,6 +227,9 @@ class ReaderInstance {
 			catch {
 				// Ignore
 			}
+		}
+		if (snapshotOpenTiming) {
+			snapshotOpenTiming.setup = Date.now();
 		}
 
 		this._internalReader = this._iframeWindow.wrappedJSObject.createReader(Components.utils.cloneInto({
@@ -631,6 +641,18 @@ class ReaderInstance {
 				setTimeout(() => this._openReadAloudVoicesDialog({ lang, tier, ftl }));
 			},
 		}, this._iframeWindow, { cloneFunctions: true }));
+		if (snapshotOpenTiming) {
+			let now = Date.now();
+			Zotero.debug(
+				`Zotero snapshot reader ${preview ? 'preview' : 'tab'} startup: `
+				+ `data=${snapshotOpenTiming.data - snapshotOpenTiming.start}ms, `
+				+ `annotations=${snapshotOpenTiming.annotations - snapshotOpenTiming.data}ms, `
+				+ `setup=${snapshotOpenTiming.setup - snapshotOpenTiming.annotations}ms, `
+				+ `create=${now - snapshotOpenTiming.setup}ms, `
+				+ `total=${now - snapshotOpenTiming.start}ms`,
+				5
+			);
+		}
 
 		this._resolveInitPromise();
 		if (this._type === 'snapshot') {
@@ -2322,10 +2344,12 @@ class ReaderPreview extends ReaderInstance {
 			user-select: none !important;
 			min-width: 1024px;
 			overflow-x: hidden;
+			overflow-anchor: none;
 		}
 		
 		body {
 			overflow-y: visible;
+			overflow-anchor: none;
 		}
 
 		html.juris-lit-semantic-snapshot-preview {
@@ -2388,6 +2412,8 @@ class ReaderPreview extends ReaderInstance {
 		this._iframeWindow.addEventListener('error', event => Zotero.logError(event.error));
 		this._snapshotPreviewContentBounds = null;
 		this._snapshotPreviewDefaultWidth = null;
+		this._snapshotPreviewCondensedBlocks = null;
+		this._snapshotPreviewCondensedBlocksDocument = null;
 		this._snapshotPreviewExpanded = false;
 		this._wrapConsole();
 	}
@@ -2409,6 +2435,8 @@ class ReaderPreview extends ReaderInstance {
 				this._snapshotPreviewExpanded = false;
 				this._snapshotPreviewContentBounds = null;
 				this._snapshotPreviewDefaultWidth = null;
+				this._snapshotPreviewCondensedBlocks = null;
+				this._snapshotPreviewCondensedBlocksDocument = null;
 				win.addEventListener(
 					"resize", this.updateSnapshotAttr, true);
 				win.addEventListener("blur", this._handleSnapshotPreviewBlur, true);
@@ -2756,11 +2784,18 @@ class ReaderPreview extends ReaderInstance {
 		if (!win) {
 			return;
 		}
+		let started = this._type === "snapshot" ? Date.now() : 0;
 		if (!this._snapshotPreviewExpanded) {
 			this._applySnapshotPreviewMode(win);
 		}
 		this.updateSnapshotAttr();
 		this._internalReader?._primaryView?._handleViewUpdate(false);
+		if (started && this._isSemanticSnapshotDocument(win.document)) {
+			Zotero.debug(
+				`Juris-Lit semantic snapshot preview refresh took ${Date.now() - started}ms`,
+				5
+			);
+		}
 	}
 
 	_applySnapshotPreviewMode(win) {
@@ -2830,7 +2865,10 @@ class ReaderPreview extends ReaderInstance {
 		this.updateSnapshotAttr();
 		this._internalReader?._primaryView?._handleViewUpdate(false);
 		if (scrollAnchor) {
-			win.requestAnimationFrame(() => this._scrollSnapshotPreviewToAnchor(win, scrollAnchor));
+			win.requestAnimationFrame(() => {
+				this._scrollSnapshotPreviewToAnchor(win, scrollAnchor);
+				win.requestAnimationFrame(() => this._scrollSnapshotPreviewToAnchor(win, scrollAnchor));
+			});
 		}
 	}
 
@@ -2842,13 +2880,7 @@ class ReaderPreview extends ReaderInstance {
 			if (!position || position.type !== 'CssSelector' || !position.value) {
 				continue;
 			}
-			let target;
-			try {
-				target = doc.querySelector(position.value);
-			}
-			catch (e) {
-				continue;
-			}
+			let target = this._getSnapshotElementForSelector(doc, position.value);
 			if (target) {
 				blocks.add(this._snapshotCondensedBlock(target));
 			}
@@ -2869,7 +2901,12 @@ class ReaderPreview extends ReaderInstance {
 	}
 
 	_getSnapshotCondensedBlocks(doc) {
-		return Array.from(doc.querySelectorAll(
+		if (this._snapshotPreviewCondensedBlocksDocument === doc
+				&& this._snapshotPreviewCondensedBlocks) {
+			return this._snapshotPreviewCondensedBlocks;
+		}
+
+		this._snapshotPreviewCondensedBlocks = Array.from(doc.querySelectorAll(
 			'body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) > .document h1, '
 			+ 'body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) > .document h2, '
 			+ 'body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) > .document h3, '
@@ -2881,40 +2918,43 @@ class ReaderPreview extends ReaderInstance {
 			+ 'body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) > .document li, '
 			+ 'body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) > .document .footnote'
 		)).filter(block => !block.closest('.documentHeader, .juris-lit-snapshot-omission'));
+		this._snapshotPreviewCondensedBlocksDocument = doc;
+		return this._snapshotPreviewCondensedBlocks;
 	}
 
 	_insertSnapshotOmissionMarkers(doc, blocks, keptBlocks) {
-		let grouped = new Map();
+		let omitted = false;
+		let firstOmittedBlock = null;
+		let lastOmittedBlock = null;
+		let sawKeptBlock = false;
+
 		for (let block of blocks) {
-			let parent = block.parentElement;
-			if (!parent) {
+			if (keptBlocks.has(block)) {
+				if (omitted) {
+					block.parentElement?.insertBefore(
+						this._createSnapshotOmissionMarker(doc, firstOmittedBlock),
+						block
+					);
+				}
+				omitted = false;
+				firstOmittedBlock = null;
+				lastOmittedBlock = null;
+				sawKeptBlock = true;
 				continue;
 			}
-			if (!grouped.has(parent)) {
-				grouped.set(parent, []);
+			if (this._snapshotBlockNeedsOmissionMarker(block)) {
+				if (!omitted) {
+					firstOmittedBlock = block;
+				}
+				omitted = true;
+				lastOmittedBlock = block;
 			}
-			grouped.get(parent).push(block);
 		}
 
-		for (let [parent, childBlocks] of grouped) {
-			let omitted = false;
-			let sawKeptBlock = false;
-			for (let block of childBlocks) {
-				if (keptBlocks.has(block)) {
-					if (omitted && sawKeptBlock) {
-						parent.insertBefore(this._createSnapshotOmissionMarker(doc), block);
-					}
-					omitted = false;
-					sawKeptBlock = true;
-					continue;
-				}
-				if (this._snapshotBlockNeedsOmissionMarker(block)) {
-					omitted = true;
-				}
-			}
-			if (omitted && sawKeptBlock) {
-				parent.appendChild(this._createSnapshotOmissionMarker(doc));
-			}
+		if (omitted && sawKeptBlock) {
+			lastOmittedBlock?.parentElement?.appendChild(
+				this._createSnapshotOmissionMarker(doc, firstOmittedBlock)
+			);
 		}
 	}
 
@@ -2923,12 +2963,31 @@ class ReaderPreview extends ReaderInstance {
 			&& !!(block.textContent || '').trim();
 	}
 
-	_createSnapshotOmissionMarker(doc) {
+	_getSnapshotElementForSelector(doc, selector) {
+		if (!selector) {
+			return null;
+		}
+		let idMatch = selector.match(/^#([A-Za-z][A-Za-z0-9_-]*)$/);
+		if (idMatch) {
+			return doc.getElementById(idMatch[1]);
+		}
+		try {
+			return doc.querySelector(selector);
+		}
+		catch (e) {
+			return null;
+		}
+	}
+
+	_createSnapshotOmissionMarker(doc, omittedBlock = null) {
 		let marker = doc.createElement('button');
 		marker.type = 'button';
 		marker.className = 'juris-lit-snapshot-omission';
 		marker.textContent = '* * *';
 		marker.setAttribute('aria-label', 'Show full snapshot');
+		if (omittedBlock) {
+			marker._jurisLitOmittedBlock = omittedBlock;
+		}
 		marker.addEventListener('click', (event) => {
 			event.preventDefault();
 			event.stopPropagation();
@@ -2948,6 +3007,9 @@ class ReaderPreview extends ReaderInstance {
 	}
 
 	_getSnapshotOmittedBlockForMarker(marker) {
+		if (marker._jurisLitOmittedBlock?.isConnected) {
+			return marker._jurisLitOmittedBlock;
+		}
 		let node = marker.previousElementSibling;
 		let firstOmitted = null;
 		while (node?.classList.contains('juris-lit-condensed-hidden')) {
