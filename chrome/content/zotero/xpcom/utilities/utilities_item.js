@@ -969,6 +969,14 @@ var Utilities_Item = {
 		return row ? Utilities_Item._formatJurisdictionName(row, longForm, options) : "";
 	},
 
+	isFederalJurisdiction: function (id) {
+		if (!id || id == 'us' || !id.startsWith('us:')) {
+			return false;
+		}
+		let topLevel = id.slice(3).split(':')[0];
+		return /^c(?:\d+)?$/.test(topLevel) || topLevel == 'fed' || topLevel.endsWith('.d');
+	},
+
 	_getCourtCandidates: function (jurisdictionID) {
 		let data = Utilities_Item._loadJurisdictionData();
 		if (jurisdictionID) {

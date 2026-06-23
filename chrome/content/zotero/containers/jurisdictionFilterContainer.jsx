@@ -53,14 +53,6 @@ function getCourtLabel(jurisdictionID, courtID) {
 	return Zotero.Utilities.Item.courtNameFromID(jurisdictionID, courtID) || courtID;
 }
 
-function isFederalJurisdiction(id) {
-	if (!id || id == 'us' || !id.startsWith('us:')) {
-		return false;
-	}
-	let topLevel = id.slice(3).split(':')[0];
-	return /^c(?:\d+)?$/.test(topLevel);
-}
-
 function makeCourtKey(jurisdictionID, courtID) {
 	return jurisdictionID + "\t" + courtID;
 }
@@ -74,6 +66,7 @@ function getParentJurisdictionID(id) {
 Zotero.JurisdictionFilter = class JurisdictionFilterContainer extends React.PureComponent {
 	constructor(props) {
 		super(props);
+		this.selectedGroups = new Set();
 		this.selectedJurisdictions = new Set();
 		this.selectedCourts = new Set();
 		this.collapsedRows = new Set();
@@ -103,6 +96,7 @@ Zotero.JurisdictionFilter = class JurisdictionFilterContainer extends React.Pure
 	
 	getFilterSelection() {
 		return {
+			groups: new Set(this.selectedGroups),
 			jurisdictions: new Set(this.selectedJurisdictions),
 			courts: new Set(this.selectedCourts),
 			includeMissingFields: this.state.includeMissingFields
@@ -110,6 +104,7 @@ Zotero.JurisdictionFilter = class JurisdictionFilterContainer extends React.Pure
 	}
 	
 	clearSelection() {
+		this.selectedGroups = new Set();
 		this.selectedJurisdictions = new Set();
 		this.selectedCourts = new Set();
 		this.forceUpdate();
@@ -124,6 +119,24 @@ Zotero.JurisdictionFilter = class JurisdictionFilterContainer extends React.Pure
 		return event.ctrlKey || event.metaKey;
 	}
 	
+	handleGroupSelected = (id, event) => {
+		if (this._isMultiSelectEvent(event)) {
+			if (this.selectedGroups.has(id)) {
+				this.selectedGroups.delete(id);
+			}
+			else {
+				this.selectedGroups.add(id);
+			}
+		}
+		else {
+			this.selectedGroups = new Set([id]);
+			this.selectedJurisdictions = new Set();
+			this.selectedCourts = new Set();
+		}
+		this.forceUpdate();
+		this.props.onSelection(this.getFilterSelection());
+	}
+	
 	handleJurisdictionSelected = (id, event) => {
 		if (this._isMultiSelectEvent(event)) {
 			if (this.selectedJurisdictions.has(id)) {
@@ -134,6 +147,7 @@ Zotero.JurisdictionFilter = class JurisdictionFilterContainer extends React.Pure
 			}
 		}
 		else {
+			this.selectedGroups = new Set();
 			this.selectedJurisdictions = new Set([id]);
 			this.selectedCourts = new Set();
 		}
@@ -151,6 +165,7 @@ Zotero.JurisdictionFilter = class JurisdictionFilterContainer extends React.Pure
 			}
 		}
 		else {
+			this.selectedGroups = new Set();
 			this.selectedJurisdictions = new Set();
 			this.selectedCourts = new Set([key]);
 		}
@@ -199,7 +214,7 @@ Zotero.JurisdictionFilter = class JurisdictionFilterContainer extends React.Pure
 				id: row.id,
 				label: getJurisdictionLabel(row.id),
 				depth: row.id.split(':').length - 1,
-				federal: isFederalJurisdiction(row.id),
+				federal: Zotero.Utilities.Item.isFederalJurisdiction(row.id),
 				parentID: getParentJurisdictionID(row.id)
 			}));
 		for (let row of jurisdictionRows) {
@@ -242,26 +257,32 @@ Zotero.JurisdictionFilter = class JurisdictionFilterContainer extends React.Pure
 		for (let group of [
 			{
 				key: 'group:federal',
+				id: 'federal',
 				label: Zotero.getString('pane.jurisdictionFilter.federalCourts'),
+				rootInScope: jurisdictionScope.has('us'),
 				rows: (childJurisdictions.get('us') || []).filter(row => row.federal)
 			},
 			{
 				key: 'group:state',
+				id: 'state',
 				label: Zotero.getString('pane.jurisdictionFilter.stateCourts'),
+				rootInScope: false,
 				rows: (childJurisdictions.get('us') || []).filter(row => !row.federal)
 			}
 		]) {
-			if (!group.rows.length) {
+			if (!group.rows.length && !group.rootInScope && !this.selectedGroups.has(group.id)) {
 				continue;
 			}
 			rows.push({
 				type: 'group',
 				key: group.key,
+				id: group.id,
 				label: group.label,
-				collapsible: true,
-				collapsed: this.collapsedRows.has(group.key)
+				collapsible: !!group.rows.length,
+				collapsed: group.rows.length && this.collapsedRows.has(group.key),
+				selected: this.selectedGroups.has(group.id)
 			});
-			if (!this.collapsedRows.has(group.key)) {
+			if (group.rows.length && !this.collapsedRows.has(group.key)) {
 				group.rows.forEach(appendJurisdiction);
 			}
 		}
@@ -273,13 +294,22 @@ Zotero.JurisdictionFilter = class JurisdictionFilterContainer extends React.Pure
 			return (
 				<button
 					type="button"
-					className="jurisdiction-filter-group"
+					className={`jurisdiction-filter-group${row.selected ? ' selected' : ''}`}
 					role="treeitem"
-					aria-expanded={row.collapsed ? 'false' : 'true'}
+					aria-selected={row.selected ? 'true' : 'false'}
+					aria-expanded={row.collapsible ? row.collapsed ? 'false' : 'true' : undefined}
 					key={row.key}
-					onClick={() => this.toggleCollapsed(row.key)}
+					onClick={(event) => this.handleGroupSelected(row.id, event)}
 				>
-					<span className={`jurisdiction-filter-disclosure${row.collapsed ? '' : ' open'}`} />
+					{row.collapsible
+						? <span
+							className={`jurisdiction-filter-disclosure${row.collapsed ? '' : ' open'}`}
+							onClick={(event) => {
+								event.stopPropagation();
+								this.toggleCollapsed(row.key);
+							}}
+						/>
+						: <span className="jurisdiction-filter-disclosure-spacer" />}
 					<span className="jurisdiction-filter-label">{row.label}</span>
 				</button>
 			);
@@ -319,7 +349,9 @@ Zotero.JurisdictionFilter = class JurisdictionFilterContainer extends React.Pure
 	
 	render() {
 		let rows = this.getRows();
-		let selectedCount = this.selectedJurisdictions.size + this.selectedCourts.size;
+		let selectedCount = this.selectedGroups.size
+			+ this.selectedJurisdictions.size
+			+ this.selectedCourts.size;
 		return (
 			<div className="jurisdiction-filter">
 				<div className="jurisdiction-filter-header">
@@ -328,8 +360,8 @@ Zotero.JurisdictionFilter = class JurisdictionFilterContainer extends React.Pure
 					</div>
 					<button
 						type="button"
-						className={`jurisdiction-filter-mode${this.state.includeMissingFields ? ' selected' : ''}`}
-						aria-pressed={this.state.includeMissingFields ? 'true' : 'false'}
+						className={`jurisdiction-filter-mode${this.state.includeMissingFields ? '' : ' selected'}`}
+						aria-pressed={this.state.includeMissingFields ? 'false' : 'true'}
 						title={Zotero.getString(
 							this.state.includeMissingFields
 								? 'pane.jurisdictionFilter.includeMissing'

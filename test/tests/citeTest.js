@@ -91,6 +91,42 @@ describe("Zotero.Cite", function () {
 			assert.include(output, "N.C. Ct. App.");
 			assert.notInclude(output, "court.appeals");
 		});
+
+		it("should expose court abbreviations for case display titles", function () {
+			assert.equal(
+				Zotero.Cite.getAbbreviation.lookupDisplayAbbreviation(
+					"us:nc",
+					"institution-part",
+					"court.appeals",
+					"Court of Appeals"
+				),
+				"N.C. Ct. App."
+			);
+			assert.equal(
+				Zotero.Cite.getAbbreviation.lookupDisplayAbbreviation(
+					"us:c4:nc.wd",
+					"institution-part",
+					"district.court",
+					"District Court"
+				),
+				"W.D.N.C."
+			);
+		});
+
+		it("should use court abbreviations instead of reporters in case display titles", async function () {
+			var item = new Zotero.Item("case");
+			item.setField("caseName", "Gunter v. Southern Health Partners, Inc.");
+			item.setField("reporter", "F. Supp. 3d");
+			item.setField("jurisdiction", "us:c4:nc.wd");
+			item.setField("court", "district.court");
+			await item.saveTx();
+
+			assert.equal(
+				item.getDisplayTitle(),
+				"Gunter v. Southern Health Partners, Inc. (W.D.N.C.)"
+			);
+			assert.notInclude(item.getDisplayTitle(), "F. Supp. 3d");
+		});
 	});
 	
 	describe("#extraToCSL()", function () {

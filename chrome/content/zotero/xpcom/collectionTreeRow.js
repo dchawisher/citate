@@ -376,6 +376,7 @@ Zotero.CollectionTreeRow.prototype.getJurisdictionFilterKey = function () {
 		return '';
 	}
 	return JSON.stringify({
+		groups: Array.from(filter.groups || []).sort(),
 		jurisdictions: Array.from(filter.jurisdictions || []).sort(),
 		courts: Array.from(filter.courts || []).sort(),
 		includeMissing: filter.includeMissingFields !== false
@@ -387,7 +388,8 @@ Zotero.CollectionTreeRow.prototype.hasJurisdictionFilter = function () {
 	return !!(
 		filter
 		&& (
-			(filter.jurisdictions && filter.jurisdictions.size)
+			(filter.groups && filter.groups.size)
+			|| (filter.jurisdictions && filter.jurisdictions.size)
 			|| (filter.courts && filter.courts.size)
 		)
 	);
@@ -427,16 +429,38 @@ Zotero.CollectionTreeRow.prototype._getJurisdictionFilterSubjectJoinSQL = functi
 		)`;
 };
 
+Zotero.CollectionTreeRow.prototype._getJurisdictionFilterGroupMatches = function (groups) {
+	let data = Zotero.Utilities.Item._loadJurisdictionData();
+	let matches = [];
+	
+	if (groups.includes('federal')) {
+		matches.push({ value: 'us', includeDescendants: false });
+	}
+	
+	for (let row of data.searchRows) {
+		if (row.id == 'us' || !row.id.startsWith('us:') || row.id.split(':').length != 2) {
+			continue;
+		}
+		let federal = Zotero.Utilities.Item.isFederalJurisdiction(row.id);
+		if ((groups.includes('federal') && federal) || (groups.includes('state') && !federal)) {
+			matches.push({ value: row.id, includeDescendants: true });
+		}
+	}
+	
+	return matches;
+};
+
 Zotero.CollectionTreeRow.prototype._applyJurisdictionFilter = async function (ids) {
 	if (!ids.length) {
 		return [];
 	}
 	
 	let filter = this.jurisdictionFilter;
+	let groups = Array.from(filter.groups || []);
 	let jurisdictionValues = Array.from(filter.jurisdictions || []);
 	let courtKeys = Array.from(filter.courts || []);
 	let includeMissingFields = filter.includeMissingFields !== false;
-	if (!jurisdictionValues.length && !courtKeys.length) {
+	if (!groups.length && !jurisdictionValues.length && !courtKeys.length) {
 		return ids;
 	}
 	
@@ -444,13 +468,22 @@ Zotero.CollectionTreeRow.prototype._applyJurisdictionFilter = async function (id
 	let matchClauses = [];
 	let params = [];
 	
-	if (jurisdictionValues.length) {
+	let jurisdictionMatches = [
+		...this._getJurisdictionFilterGroupMatches(groups),
+		...jurisdictionValues.map(value => ({ value, includeDescendants: true }))
+	];
+	
+	if (jurisdictionMatches.length) {
 		let jurisdictionField = this._getFieldSupportSubquery('jurisdiction');
 		let valueClauses = [];
 		let valueParams = [];
-		for (let jurisdiction of jurisdictionValues) {
-			valueClauses.push("IDV.value=? OR IDV.value LIKE ? ESCAPE '\\'");
-			valueParams.push(jurisdiction, jurisdiction.replace(/([%_\\])/g, '\\$1') + ':%');
+		for (let match of jurisdictionMatches) {
+			valueClauses.push("IDV.value=?");
+			valueParams.push(match.value);
+			if (match.includeDescendants) {
+				valueClauses.push("IDV.value LIKE ? ESCAPE '\\'");
+				valueParams.push(match.value.replace(/([%_\\])/g, '\\$1') + ':%');
+			}
 		}
 		let matchSQL = "EXISTS ("
 			+ "SELECT 1 FROM itemData ID "
@@ -500,6 +533,9 @@ Zotero.CollectionTreeRow.prototype._applyJurisdictionFilter = async function (id
 	}
 	
 	try {
+		if (!matchClauses.length) {
+			return [];
+		}
 		let sql = `SELECT I.itemID ${this._getJurisdictionFilterSubjectJoinSQL(tmpTable)} `
 			+ `WHERE (${matchClauses.join(' OR ')})`;
 		return await Zotero.DB.columnQueryAsync(sql, params);
@@ -717,6 +753,7 @@ Zotero.CollectionTreeRow.prototype.setTags = function (tags) {
 Zotero.CollectionTreeRow.prototype.setJurisdictionFilter = function (filter) {
 	Zotero.CollectionTreeCache.clear();
 	this.jurisdictionFilter = {
+		groups: new Set(filter?.groups || []),
 		jurisdictions: new Set(filter?.jurisdictions || []),
 		courts: new Set(filter?.courts || []),
 		includeMissingFields: filter?.includeMissingFields !== false

@@ -886,6 +886,45 @@ Zotero.Item.prototype.getDisplayTitle = function (includeAuthorAndDate) {
 	return this._displayTitle = this.getField('title', false, true);
 }
 
+function getCaseTitleParenthetical(item) {
+	let jurisdiction = item.getField('jurisdiction');
+	let court = item.getField('court');
+	let courtName = court ? Zotero.Utilities.Item.courtNameFromID(jurisdiction, court) : "";
+
+	if (court) {
+		let abbreviation = "";
+		try {
+			if (Zotero.Cite && Zotero.Cite.getAbbreviation
+					&& Zotero.Cite.getAbbreviation.lookupDisplayAbbreviation) {
+				abbreviation = Zotero.Cite.getAbbreviation.lookupDisplayAbbreviation(
+					jurisdiction,
+					'institution-part',
+					court,
+					courtName
+				);
+			}
+		}
+		catch (e) {
+			Zotero.debug(`Unable to abbreviate case court for display title: ${e}`, 2);
+		}
+		if (abbreviation) {
+			return abbreviation;
+		}
+
+		if (courtName) {
+			let jurisdictionName = Zotero.Utilities.Item.jurisdictionNameFromID(jurisdiction, false);
+			return jurisdictionName ? jurisdictionName + ' ' + courtName : courtName;
+		}
+		return court;
+	}
+
+	if (jurisdiction) {
+		let jurisdictionName = Zotero.Utilities.Item.jurisdictionNameFromID(jurisdiction, false);
+		return jurisdictionName || jurisdiction;
+	}
+	return "";
+}
+
 
 /**
  * Update the generated display title from the loaded data
@@ -961,14 +1000,9 @@ Zotero.Item.prototype.updateDisplayTitle = function () {
 	// 'case'
 	else if (itemTypeID == itemTypeCase) {
 		if (title) { // common law cases always have case names
-			var reporter = this.getField('reporter');
-			if (reporter) {
-				title = title + ' (' + reporter + ')';
-			} else {
-				var court = this.getField('court');
-				if (court) {
-					title = title + ' (' + court + ')';
-				}
+			let parenthetical = getCaseTitleParenthetical(this);
+			if (parenthetical) {
+				title = title + ' (' + parenthetical + ')';
 			}
 		}
 		else { // civil law cases have only shortTitle as case name

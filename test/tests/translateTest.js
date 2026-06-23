@@ -1591,6 +1591,115 @@ describe("Zotero.Translate", function () {
 
 		});
 		describe('#saveItems', function () {
+			it("should auto-merge ItemSaver Westlaw duplicates into the existing item", async function () {
+				let existingItem = await createDataObject('item', {
+					itemType: 'case',
+					title: 'Corrected Case Name'
+				});
+				existingItem.setField(
+					'url',
+					'https://1.next.westlaw.com/Document/IITEMSAVER/View/FullText.html'
+				);
+				await existingItem.saveTx();
+
+				let itemSaver = new Zotero.Translate.ItemSaver({
+					libraryID: Zotero.Libraries.userLibraryID,
+					attachmentMode: Zotero.Translate.ItemSaver.ATTACHMENT_MODE_IGNORE
+				});
+				let newItems = await itemSaver.saveItems([{
+					itemType: 'case',
+					title: 'Imported Case Name',
+					url: 'https://1.next.westlaw.com/Document/IITEMSAVER/View/FullText.html'
+						+ '?transitionType=Default&contextData=(sc.Default)'
+				}], () => 0, () => 0);
+
+				assert.lengthOf(newItems, 1);
+				assert.equal(newItems[0].id, existingItem.id);
+				assert.equal(existingItem.getField('title'), 'Corrected Case Name');
+			});
+
+			it("should replace the old snapshot after ItemSaver merges a Westlaw duplicate", async function () {
+				let content = getTestDataDirectory();
+				content.append('snapshot');
+				content.append('index.html');
+				let snapshotContent = await Zotero.File.getContentsAsync(content);
+
+				let existingItem = await createDataObject('item', {
+					itemType: 'case',
+					title: 'Corrected Case Name'
+				});
+				existingItem.setField(
+					'url',
+					'https://1.next.westlaw.com/Document/IREPLACESNAPSHOT/View/FullText.html'
+				);
+				await existingItem.saveTx();
+				let oldSnapshot = await Zotero.Attachments.importFromSnapshotContent({
+					parentItemID: existingItem.id,
+					url: 'https://1.next.westlaw.com/Document/IREPLACESNAPSHOT/View/FullText.html',
+					title: 'Westlaw Snapshot',
+					snapshotContent
+				});
+				let oldAnnotation = await createAnnotation('highlight', oldSnapshot);
+				let note = await createDataObject('item', {
+					itemType: 'note',
+					parentItemID: existingItem.id,
+					note: `Note linked to data-attachment-key="${oldSnapshot.key}"`
+				});
+
+				let itemSaver = new Zotero.Translate.ItemSaver({
+					libraryID: Zotero.Libraries.userLibraryID,
+					attachmentMode: Zotero.Translate.ItemSaver.ATTACHMENT_MODE_IGNORE
+				});
+				let newItems = await itemSaver.saveItems([{
+					itemType: 'case',
+					title: 'Imported Case Name',
+					url: 'https://1.next.westlaw.com/Document/IREPLACESNAPSHOT/View/FullText.html'
+				}], () => 0, () => 0);
+
+				itemSaver.attachmentMode = Zotero.Translate.ItemSaver.ATTACHMENT_MODE_DOWNLOAD;
+				let newSnapshot = await itemSaver.saveSnapshotAttachments({
+					parentItemID: newItems[0].id,
+					url: 'https://1.next.westlaw.com/Document/IREPLACESNAPSHOT/View/FullText.html'
+						+ '?transitionType=Default',
+					title: 'Westlaw Snapshot',
+					snapshotContent
+				});
+				let newAnnotation = await createAnnotation('highlight', newSnapshot);
+
+				assert.isTrue(oldSnapshot.deleted);
+				assert.isFalse(newSnapshot.deleted);
+				assert.isTrue(oldAnnotation.deleted);
+				assert.isFalse(newAnnotation.deleted);
+				assert.equal(newAnnotation.parentItemID, newSnapshot.id);
+				assert.equal(note.parentItemID, existingItem.id);
+				assert.include(note.getNote(), oldSnapshot.key);
+				assert.notInclude(note.getNote(), newSnapshot.key);
+				assert.equal(existingItem.numAttachments(true), 1);
+			});
+
+			it("should auto-merge translated Westlaw duplicates into the existing item", async function () {
+				let existingItem = await createDataObject('item', {
+					itemType: 'case',
+					title: 'Corrected Case Name'
+				});
+				existingItem.setField(
+					'url',
+					'https://1.next.westlaw.com/Document/ITRANSLATE/View/FullText.html'
+				);
+				await existingItem.saveTx();
+
+				let newItems = await saveItemsThroughTranslator('web', [{
+					itemType: 'case',
+					title: 'Imported Case Name',
+					url: 'https://1.next.westlaw.com/Document/ITRANSLATE/View/FullText.html'
+						+ '?transitionType=Default&contextData=(sc.Default)'
+				}]);
+
+				assert.lengthOf(newItems, 1);
+				assert.equal(newItems[0].id, existingItem.id);
+				assert.equal(existingItem.getField('title'), 'Corrected Case Name');
+			});
+
 			it("should deproxify item and attachment urls when proxy provided", async function () {
 				var itemID;
 				var item = loadSampleData('journalArticle');

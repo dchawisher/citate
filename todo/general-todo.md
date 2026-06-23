@@ -1,0 +1,29 @@
+Pick a todo starting from the top, move it to in progress, fix it, and when I confirm it's fixed, move it to done.
+
+NOT STARTED:
+Snapshot viewer, in preview or in full, is not very performant. It takes a while to load, about three times as long as the notes viewer. I had thought it would load more quickly than the note editor, since the snapshot is not editable, but this does not seem to be the case. Before changing anything on this one, talk me through possible causes and tradeoffs.
+
+When the user expands the snapshot viewer from condensed to full view, the content immediately above the dinkus they clicked on MUST stay exactly in place. In other words, the location of the dinkus they clicked on should be the location of the very start of the elided content that is inserted. This is essential because otherwise the user will lose their place and have to go searching for it. It must look to them like the content they're interested in hasn't moved at all. If content is added above the bit they're interested in, that's fine! it should just be added out of sight; it shouldn't push the content they're looking at down.
+
+In the collapsed form of the snapshot viewer, anything above the first displayed snippet is displayed without a dinkus. That's fine if the elided content is just header materials (as is often the case with court cases), but if there is substantive material omitted, we need to indicate that with a dinkus.
+
+Statute and regulation metadata should be logically organized similar to how case metadata is. Talk to me before implementing this so I can tell you what goes where.
+
+Westlaw translator: The case name "Estate of Savino v. Charlotte-Mecklenburg Hospital Authority" yields the short title "Charlotte-Mecklenburg Hospital Authority," which is not correct. Because "Estate of Savino" comes first, it should be used as the short title unless the other side is shorter. But the other side is in fact longer. I think this is happening because "Estate" matches to "State," and generally we don't want "State v. Smith" to have a short name of "State." We need to tighten that up.
+
+Case metadata schema and display:
+    * Subsequent history should be above the line in the "history" field, where "author" is currently.
+    * author should be below the line in the "other fields"
+    * We need a way of tracking yes/no if the item was designated unpublished. I don't want to alter the schema, but we may have to, unless we can use Publisher or Publish Date to accomplish this. (I'm thinking maybe we display publish date as a checkbox on the front end, checked means the publish date = filing date, unchecked means null, and then for rendering csl we will check whether it has a publication date? let's discuss)
+
+Remove "save westlaw HTML" button from juris-lit connector since we have incorporated similar functionality more elegantly.
+
+The full snapshot viewer tab currently displays "Westlaw Snapshot" as the tab name. I think that the snapshot viewer/attachment viewer should display the title of the parent, not the title of the snapshot.
+
+Snapshot page numbers. (paragraph numbers?)
+
+IN PROGRESS:
+
+
+DONE:
+

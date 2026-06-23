@@ -191,6 +191,16 @@ Zotero.Translate.ItemSaver.prototype = {
 				await this.saveOpenAccessAttachment(item, attachmentCallback);
 			}
 		}
+
+		try {
+			let { autoMergeTranslatedItems } = ChromeUtils.importESModule(
+				"chrome://zotero/content/jurisLitAutoMerge.mjs"
+			);
+			items = await autoMergeTranslatedItems(items);
+		}
+		catch (e) {
+			Zotero.logError(e);
+		}
 		
 		return items;
 	},
@@ -212,18 +222,25 @@ Zotero.Translate.ItemSaver.prototype = {
 		if (snapshotContent) {
 			attachment.snapshotContent = snapshotContent;
 		}
-		await new Promise(async (resolve, reject) => {
-			await this._saveAttachment(
-				attachment,
-				parentItemID,
-				(attachment, progress, e) => {
-					if (e) reject(e);
-					if (progress === 100) {
-						resolve(progress);
-					}
-				}
-			);
-		});
+		let saveError;
+		let newAttachment = await this._saveAttachment(
+			attachment,
+			parentItemID,
+			(attachment, progress, e) => {
+				if (e) saveError = e;
+			}
+		);
+		if (saveError) {
+			throw saveError;
+		}
+		if (!newAttachment) {
+			return false;
+		}
+		let { replaceMatchingWestlawSnapshots } = ChromeUtils.importESModule(
+			"chrome://zotero/content/jurisLitAutoMerge.mjs"
+		);
+		await replaceMatchingWestlawSnapshots(parentItemID, newAttachment);
+		return newAttachment;
 	},
 	
 	

@@ -669,6 +669,19 @@ Zotero.Cite.getAbbreviation = new function () {
 			}
 		}
 	}
+
+	function cleanDisplayAbbreviation(abbreviation) {
+		abbreviation = abbreviation ? ("" + abbreviation).trim() : "";
+		if (!abbreviation) {
+			return "";
+		}
+
+		let quashMarker = abbreviation.match(/^![^:>]+(?::([^>]*))?>>>(.*)$/);
+		if (quashMarker) {
+			abbreviation = (quashMarker[1] || quashMarker[2] || "").trim();
+		}
+		return abbreviation;
+	}
 	
 	function lookupAbbreviationExact(jurisdiction, category, key, humanKey) {
 		let normalizedKey = normalizeKey(key);
@@ -830,6 +843,36 @@ Zotero.Cite.getAbbreviation = new function () {
 	getAbbreviation.reload = function () {
 		abbreviations = null;
 		abbreviationCategories = null;
+	};
+
+	getAbbreviation.lookupDisplayAbbreviation = function (jurisdiction, category, key, humanKey) {
+		init();
+		if (!category || (!key && !humanKey)) {
+			return "";
+		}
+
+		let jurisdictions = getJurisdictionList(jurisdiction);
+		for (let candidate of [key, humanKey]) {
+			if (!candidate) {
+				continue;
+			}
+			let normalizedKey = normalizeKey(candidate);
+			if (!normalizedKey) {
+				continue;
+			}
+			let abbreviation = lookupAbbreviation(
+				jurisdictions,
+				category,
+				candidate,
+				normalizedKey,
+				lookupKey(normalizedKey)
+			);
+			abbreviation = cleanDisplayAbbreviation(abbreviation);
+			if (abbreviation) {
+				return abbreviation;
+			}
+		}
+		return "";
 	};
 	
 	getAbbreviation.preloadAbbreviations = function (styleEngine, citation) {
