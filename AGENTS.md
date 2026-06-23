@@ -70,6 +70,9 @@ breakage is attributable to our diff and not the environment.
 - Westlaw translator testing uses a WSL-to-Windows browser loop. See
   `docs/translators.md`, `docs/westlaw-translator-workflow.md`, and
   `scripts/start-translator-dev-server.sh`.
+- When debugging a Westlaw import issue, look first for the Zotero database item for the
+  citation in question and its attached `[Juris-Lit Debug] Raw Page HTML` sidecar. If either
+  cannot be found or does not exist, ask the user for the item and debug HTML attachment.
 
 ### Tests
 - The bundled suite uses **mocha + chai** (`test/`, submodules `test/resource/{mocha,chai}`).

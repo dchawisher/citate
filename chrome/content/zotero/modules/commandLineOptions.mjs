@@ -6,6 +6,7 @@ export var CommandLineOptions = {
 	test: false,
 	automatedTest: false,
 	skipBundledFiles: false,
+	jurisLitRawHTMLAttachments: false,
 	file: false,
 	url: false,
 };

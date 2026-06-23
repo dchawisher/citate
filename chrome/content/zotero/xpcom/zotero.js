@@ -213,7 +213,8 @@ const { CommandLineOptions } = ChromeUtils.importESModule("chrome://zotero/conte
 				'openPane',
 				'test',
 				'automatedTest',
-				'skipBundledFiles'
+				'skipBundledFiles',
+				'jurisLitRawHTMLAttachments'
 			];
 			opts.filter(opt => options[opt]).forEach(opt => this[opt] = true);
 			

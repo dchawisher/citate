@@ -91,6 +91,40 @@ describe("Connector Server", function () {
 			);
 			assert.include(response, 'Zotero is running');
 		});
+
+		it("should advertise Juris-Lit raw HTML attachment support only when enabled", async function () {
+			let originalRawHTMLAttachments = Zotero.jurisLitRawHTMLAttachments;
+			try {
+				Zotero.jurisLitRawHTMLAttachments = false;
+				let req = await httpRequest(
+					'POST',
+					connectorServerPath + "/connector/ping",
+					{
+						headers: {
+							"Content-Type": "application/json"
+						},
+						body: '{}'
+					}
+				);
+				assert.isFalse(JSON.parse(req.response).prefs.jurisLitRawHTMLAttachments);
+
+				Zotero.jurisLitRawHTMLAttachments = true;
+				req = await httpRequest(
+					'POST',
+					connectorServerPath + "/connector/ping",
+					{
+						headers: {
+							"Content-Type": "application/json"
+						},
+						body: '{}'
+					}
+				);
+				assert.isTrue(JSON.parse(req.response).prefs.jurisLitRawHTMLAttachments);
+			}
+			finally {
+				Zotero.jurisLitRawHTMLAttachments = originalRawHTMLAttachments;
+			}
+		});
 	});
 
 	describe('/connector/getTranslatorCode', function () {
@@ -651,6 +685,73 @@ describe("Connector Server", function () {
 			assert.isTrue(await OS.File.exists(path));
 			let contents = await Zotero.File.getSample(path);
 			assert.equal(contents, pdfSample);
+		});
+
+		it("should save marked Juris-Lit raw HTML attachments without indexing them", async function () {
+			const sessionID = Zotero.Utilities.randomString();
+			const itemID = Zotero.Utilities.randomString();
+			const filename = 'juris-lit-raw-page-html-2026-06-23T120000Z.html';
+			const rawHTML = '<html><head><title>Raw</title></head><body><p>Unindexed Raw HTML</p></body></html>';
+
+			let itemAddPromise = waitForItemEvent('add');
+			let saveItemsReq = await httpRequest(
+				'POST',
+				connectorServerPath + "/connector/saveItems",
+				{
+					headers: {
+						"Content-Type": "application/json"
+					},
+					body: JSON.stringify({
+						sessionID,
+						items: [{
+							id: itemID,
+							itemType: "webpage",
+							title: "Raw HTML Parent"
+						}]
+					})
+				}
+			);
+			assert.equal(saveItemsReq.status, 201);
+			await itemAddPromise;
+
+			let originalRawHTMLAttachments = Zotero.jurisLitRawHTMLAttachments;
+			Zotero.jurisLitRawHTMLAttachments = true;
+			try {
+				let attachmentAddPromise = waitForItemEvent('add');
+				let attachmentReq = await httpRequest(
+					'POST',
+					connectorServerPath + "/connector/saveAttachment",
+					{
+						headers: {
+							"Content-Type": "text/html",
+							"X-Metadata": JSON.stringify({
+								sessionID,
+								parentItemID: "stale-parent-key",
+								title: "[Juris-Lit Debug] Raw Page HTML",
+								url: `${testServerPath}/raw-html`,
+								filename,
+								jurisLitRawHTML: true
+							})
+						},
+						body: rawHTML
+					}
+				);
+				assert.equal(attachmentReq.status, 201);
+				let attachmentIDs = await attachmentAddPromise;
+				let attachment = Zotero.Items.get(attachmentIDs[0]);
+
+				assert.equal(attachment.getField('title'), "[Juris-Lit Debug] Raw Page HTML");
+				assert.equal(attachment.parentID, itemID);
+				assert.equal(attachment.attachmentPath, `storage:${filename}`);
+				assert.isTrue(Zotero.Attachments.isJurisLitRawHTMLDebugAttachment(attachment));
+				assert.equal(
+					await Zotero.DB.valueQueryAsync("SELECT COUNT(*) FROM fulltextItems WHERE itemID=?", attachment.id),
+					0
+				);
+			}
+			finally {
+				Zotero.jurisLitRawHTMLAttachments = originalRawHTMLAttachments;
+			}
 		});
 	});
 

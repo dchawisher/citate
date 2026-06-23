@@ -72,6 +72,13 @@ The patch also preserves translator-provided `snapshotContent` for HTML snapshot
 Without this, the generated Zotero Connector routes every HTML snapshot through SingleFile and
 silently replaces the translator's slim Westlaw snapshot with a full-page browser capture.
 
+When Zotero is launched with `build_and_run -d`, the patched connector also saves a raw
+rendered-DOM HTML debug child attachment for every connector save. This sidecar is not a
+SingleFile snapshot, is not full-text indexed, and is labeled `[Juris-Lit Debug] Raw Page HTML`
+with a `juris-lit-raw-page-html-` storage filename prefix so Tools -> Developer -> Delete
+Juris-Lit Raw HTML Attachments can remove only these debug attachments. Ordinary source builds
+that are not launched with that debug flag do not enable this sidecar upload.
+
 If you want to retest against a saved HTML file, enable "Allow access to file URLs" for the
 unpacked connector and open the downloaded file in the browser. The helper is also injected on
 `file://` pages so you can save another snapshot after editing or inspecting a local fixture.

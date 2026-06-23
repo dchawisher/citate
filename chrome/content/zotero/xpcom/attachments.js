@@ -25,6 +25,8 @@
 
 Zotero.Attachments = new function () {
 	const { HiddenBrowser } = ChromeUtils.importESModule("chrome://zotero/content/HiddenBrowser.mjs");
+	const JURIS_LIT_RAW_HTML_ATTACHMENT_TITLE = '[Juris-Lit Debug] Raw Page HTML';
+	const JURIS_LIT_RAW_HTML_ATTACHMENT_FILENAME_PREFIX = 'juris-lit-raw-page-html-';
 	
 	// Keep in sync with Zotero.Schema.integrityCheck() and this.linkModeToName()
 	this.LINK_MODE_IMPORTED_FILE = 0;
@@ -672,6 +674,7 @@ Zotero.Attachments = new function () {
 	 * @param {String} options.contentType
 	 * @param {String[]} [options.collections]
 	 * @param {Object} [options.saveOptions] - Options to pass to Zotero.Item::save()
+	 * @param {Boolean} [options.skipFullText] - Don't queue the attachment for full-text indexing
 	 * @return {Zotero.Item}
 	 */
 	this.createURLAttachmentFromTemporaryStorageDirectory = async function (options) {
@@ -725,7 +728,9 @@ Zotero.Attachments = new function () {
 			await Zotero.Notifier.commit(notifierQueue);
 		}
 		
-		await Zotero.FullText.queueItem(attachmentItem);
+		if (!options.skipFullText) {
+			await Zotero.FullText.queueItem(attachmentItem);
+		}
 		
 		return attachmentItem;
 	};
@@ -982,12 +987,14 @@ Zotero.Attachments = new function () {
 	 * @param {Integer} options.byteCount - Number of bytes in the stream, usually from the
 	 * 										'Content-Length' HTTP header.
 	 * @param {String} options.contentType - Expected content type
+	 * @param {String} [options.filename] - Filename to use in Zotero storage
 	 * @param {Integer} [options.libraryID] Parent item ID if child attachment
 	 * @param {Integer} [options.parentItemID] Parent item ID if child attachment
 	 * 			Either options.libraryID or options.parentItemID are mandatory
 	 * @param {Array<String|Integer>} [options.collections] Collection ids or keys
 	 * @param {String} [options.title]
 	 * @param {Object} [options.saveOptions] - Options to pass to Zotero.Item::save()
+	 * @param {Boolean} [options.skipFullText] - Don't queue the attachment for full-text indexing
 	 * @return {Promise<Zotero.Item>} - A promise for the created attachment item
 	 */
 	this.importFromNetworkStream = async (options) => {
@@ -1005,6 +1012,7 @@ Zotero.Attachments = new function () {
 		let collections = options.collections;
 		let title = options.title;
 		let saveOptions = options.saveOptions;
+		let skipFullText = options.skipFullText;
 
 		if (parentItemID && collections) {
 			throw new Error("parentItemID and collections cannot both be provided");
@@ -1012,7 +1020,10 @@ Zotero.Attachments = new function () {
 		
 		// Create a temporary file
 		let filename;
-		if (parentItemID) {
+		if (options.filename) {
+			filename = Zotero.File.truncateFileName(Zotero.File.getValidFileName(options.filename), 100);
+		}
+		else if (parentItemID) {
 			let parentItem = Zotero.Items.get(parentItemID);
 			let fileBaseName = this.getFileBaseNameFromItem(parentItem, { attachmentTitle: title });
 			let ext = this._getExtensionFromURL(url, contentType);
@@ -1038,7 +1049,8 @@ Zotero.Attachments = new function () {
 				url,
 				contentType,
 				collections,
-				saveOptions
+				saveOptions,
+				skipFullText
 			});
 		}
 		catch (e) {
@@ -1061,6 +1073,61 @@ Zotero.Attachments = new function () {
 		}
 
 		return attachmentItem;
+	};
+
+	this.isJurisLitRawHTMLDebugAttachment = function (item) {
+		return item
+			&& item.isAttachment()
+			&& item.parentID
+			&& item.attachmentContentType == 'text/html'
+			&& item.attachmentPath?.startsWith(`storage:${JURIS_LIT_RAW_HTML_ATTACHMENT_FILENAME_PREFIX}`)
+			&& item.getField('title') == JURIS_LIT_RAW_HTML_ATTACHMENT_TITLE;
+	};
+
+	this.getJurisLitRawHTMLDebugAttachmentIDs = async function () {
+		let ids = await Zotero.DB.columnQueryAsync(
+			"SELECT itemID FROM itemAttachments "
+			+ "WHERE parentItemID IS NOT NULL AND contentType='text/html' AND path LIKE ?",
+			[`storage:${JURIS_LIT_RAW_HTML_ATTACHMENT_FILENAME_PREFIX}%`]
+		);
+		let items = await Zotero.Items.getAsync(ids);
+		return items.filter(item => this.isJurisLitRawHTMLDebugAttachment(item)).map(item => item.id);
+	};
+
+	this.deleteJurisLitRawHTMLDebugAttachments = async function () {
+		let ids = await this.getJurisLitRawHTMLDebugAttachmentIDs();
+		if (ids.length) {
+			await Zotero.Items.erase(ids, { skipEditCheck: true });
+		}
+		return ids.length;
+	};
+
+	this.promptToDeleteJurisLitRawHTMLDebugAttachments = async function () {
+		let ids = await this.getJurisLitRawHTMLDebugAttachmentIDs();
+		let index = Zotero.Prompt.confirm({
+			title: 'Delete Juris-Lit Raw HTML Attachments',
+			text: `Delete ${ids.length} Juris-Lit raw HTML debug attachment${ids.length == 1 ? '' : 's'} from this data directory? Only attachments with the exact Juris-Lit debug title and storage filename marker will be deleted.`,
+			button0: 'Delete',
+			button1: Zotero.Prompt.BUTTON_TITLE_CANCEL,
+			defaultButton: 1,
+			buttonDelay: true
+		});
+		if (index != 0) {
+			return;
+		}
+
+		try {
+			let count = await this.deleteJurisLitRawHTMLDebugAttachments();
+			Services.prompt.alert(
+				null,
+				'Delete Juris-Lit Raw HTML Attachments',
+				`Deleted ${count} Juris-Lit raw HTML debug attachment${count == 1 ? '' : 's'}.`
+			);
+		}
+		catch (e) {
+			Zotero.logError(e);
+			Services.prompt.alert(null, 'Delete Juris-Lit Raw HTML Attachments', e.message);
+		}
 	};
 	
 	

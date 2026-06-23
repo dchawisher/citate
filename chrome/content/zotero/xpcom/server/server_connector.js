@@ -499,16 +499,56 @@ Zotero.Server.Connector.SaveAttachment.prototype = {
 			return [200, 'text/plain', 'Library files are not editable.'];
 		}
 
+		let allowJurisLitRawHTML = Zotero.jurisLitRawHTMLAttachments && metadata.jurisLitRawHTML;
+		if (metadata.jurisLitRawHTML) {
+			Zotero.debug('[Juris-Lit Raw HTML] /connector/saveAttachment received: ' + JSON.stringify({
+				enabled: !!Zotero.jurisLitRawHTMLAttachments,
+				sessionID,
+				parentItemID: metadata.parentItemID,
+				filename: metadata.filename,
+				contentType: requestData.headers['Content-Type'],
+				contentLength: requestData.headers['Content-Length']
+			}), 1);
+		}
+
 		// Save attachment based on provided parent id from stream
 		let parentItem = session.getItemByConnectorKey(metadata.parentItemID);
-		await Zotero.Attachments.importFromNetworkStream({
-			url: metadata.url,
-			parentItemID: parentItem.id,
-			title: metadata.title,
-			contentType: requestData.headers['Content-Type'],
-			stream: requestData.data,
-			byteCount: requestData.headers['Content-Length'],
-		});
+		if (!parentItem && allowJurisLitRawHTML) {
+			let sessionItems = Object.values(session._items || {});
+			if (sessionItems.length == 1) {
+				parentItem = sessionItems[0];
+			}
+		}
+		if (!parentItem) {
+			if (metadata.jurisLitRawHTML) {
+				Zotero.debug('[Juris-Lit Raw HTML] Parent item not found for connector key: ' + metadata.parentItemID, 1);
+			}
+			return [400, "application/json", JSON.stringify({
+				error: "PARENT_ITEM_NOT_FOUND",
+				parentItemID: metadata.parentItemID
+			})];
+		}
+		try {
+			await Zotero.Attachments.importFromNetworkStream({
+				url: metadata.url,
+				parentItemID: parentItem.id,
+				title: metadata.title,
+				contentType: requestData.headers['Content-Type'],
+				stream: requestData.data,
+				byteCount: requestData.headers['Content-Length'],
+				filename: allowJurisLitRawHTML && metadata.filename ? metadata.filename : undefined,
+				skipFullText: allowJurisLitRawHTML,
+			});
+			if (metadata.jurisLitRawHTML) {
+				Zotero.debug('[Juris-Lit Raw HTML] /connector/saveAttachment succeeded for parent item ' + parentItem.id, 1);
+			}
+		}
+		catch (e) {
+			if (metadata.jurisLitRawHTML) {
+				Zotero.debug('[Juris-Lit Raw HTML] /connector/saveAttachment failed: ' + e, 1);
+			}
+			throw e;
+		}
 
 		return 201;
 	}
@@ -1109,6 +1149,7 @@ Zotero.Server.Connector.Ping.prototype = {
 					googleDocsAddAnnotationEnabled: true,
 					canUserAddNote: true,
 					googleDocsCitationExplorerEnabled: false,
+					jurisLitRawHTMLAttachments: !!Zotero.jurisLitRawHTMLAttachments,
 					translatorsHash,
 					sortedTranslatorHash
 				}

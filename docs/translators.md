@@ -132,6 +132,11 @@ On Westlaw document pages, the patched connector adds a small `Save Westlaw HTML
 it to download the rendered DOM for local debugging. These files are private working artifacts:
 do not commit raw Westlaw HTML.
 
+When Zotero runs via `build_and_run -d`, the patched connector also sends a raw rendered-DOM
+HTML sidecar through Zotero's normal `saveAttachment` path. It is titled `[Juris-Lit Debug] Raw
+Page HTML`, uses a `juris-lit-raw-page-html-` storage filename, and is not full-text indexed.
+Use the Developer menu cleanup command to remove them.
+
 This manual patched connector is for browser testing. Zotero's automated translator runner uses
 the upstream dev connector ID internally; if you need to run `.bin/run-tests.mjs` later, rebuild
 the connector from inside the translators submodule with its `--rebuild-connector` option.
