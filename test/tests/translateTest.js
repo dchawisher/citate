@@ -1645,6 +1645,14 @@ describe("Zotero.Translate", function () {
 					parentItemID: existingItem.id,
 					note: `Note linked to data-attachment-key="${oldSnapshot.key}"`
 				});
+				await Zotero.DB.queryAsync(
+					"REPLACE INTO settings (setting, key, value) VALUES (?, ?, ?)",
+					[
+						'jurisLitReadingDocument',
+						`${existingItem.libraryID}/${existingItem.key}`,
+						JSON.stringify({ type: "note", key: note.key })
+					]
+				);
 
 				let itemSaver = new Zotero.Translate.ItemSaver({
 					libraryID: Zotero.Libraries.userLibraryID,
@@ -1674,6 +1682,11 @@ describe("Zotero.Translate", function () {
 				assert.equal(note.parentItemID, existingItem.id);
 				assert.include(note.getNote(), oldSnapshot.key);
 				assert.notInclude(note.getNote(), newSnapshot.key);
+				let readingDocument = JSON.parse(await Zotero.DB.valueQueryAsync(
+					"SELECT value FROM settings WHERE setting=? AND key=?",
+					['jurisLitReadingDocument', `${existingItem.libraryID}/${existingItem.key}`]
+				));
+				assert.deepEqual(readingDocument, { type: "snapshot", key: newSnapshot.key });
 				assert.equal(existingItem.numAttachments(true), 1);
 			});
 

@@ -37,8 +37,6 @@ import { getCSSItemTypeIcon } from 'components/icons';
 		
 		init() {
 			this._noteIDs = [];
-			this._attachmentIDs = [];
-			this._embeddedNoteEditor = null;
 			this.initCollapsibleSection();
 			this._section.addEventListener('add', this._handleAdd);
 			this._notifierID = Zotero.Notifier.registerObserver(this, ['item'], 'notesBox');
@@ -70,13 +68,13 @@ import { getCSSItemTypeIcon } from 'components/icons';
 
 		notify(event, type, ids, _extraData) {
 			if (['modify', 'delete'].includes(event)
-					&& ids.some(id => this._item?.id === id || this._noteIDs.includes(id) || this._attachmentIDs.includes(id))) {
+					&& ids.some(id => this._item?.id === id || this._noteIDs.includes(id))) {
 				this._forceRenderAll();
 			}
 		}
 
 		get _renderDependencies() {
-			return super._renderDependencies.concat(this._item?.getNotes() || [], this._item?.getAttachments() || []);
+			return super._renderDependencies.concat(this._item?.getNotes() || []);
 		}
 
 		render() {
@@ -86,25 +84,17 @@ import { getCSSItemTypeIcon } from 'components/icons';
 			if (this._isAlreadyRendered()) return;
 
 			this._noteIDs = this._item.getNotes();
-			this._attachmentIDs = this._item.getAttachments();
 
 			let body = this.querySelector('.body');
 
 			let count = this._noteIDs.length;
 			this._section.setCount(count);
 			if (!this._section.open) {
-				this._discardEmbeddedNoteEditor();
 				body.replaceChildren();
 				return;
 			}
 			this._section.style.setProperty('--open-height', 'auto');
 
-			if (this._noteIDs.length == 1 && !this._hasSnapshotAttachment()) {
-				this._renderEmbeddedNoteEditor(body, Zotero.Items.get(this._noteIDs[0]));
-				return;
-			}
-
-			this._discardEmbeddedNoteEditor();
 			body.replaceChildren();
 
 			let notes = Zotero.Items.get(this._noteIDs);
@@ -123,7 +113,8 @@ import { getCSSItemTypeIcon } from 'components/icons';
 				}));
 
 				let box = document.createElement('div');
-				box.addEventListener('click', () => this._handleShowItem(id));
+				box.addEventListener('click', (event) => this._handleShowItem(event, id));
+				box.addEventListener('dblclick', () => this._handleOpenNote(id));
 				box.className = 'box keyboard-clickable';
 				box.setAttribute("tabindex", 0);
 				box.setAttribute("aria-label", label.textContent);
@@ -149,42 +140,6 @@ import { getCSSItemTypeIcon } from 'components/icons';
 			}
 		}
 
-		_renderEmbeddedNoteEditor(body, note) {
-			if (!this._embeddedNoteEditor) {
-				this._embeddedNoteEditor = document.createXULElement('note-editor');
-				this._embeddedNoteEditor.className = 'single-note-editor';
-				this._embeddedNoteEditor.setAttribute('notitle', '1');
-				this._embeddedNoteEditor.viewMode = 'library';
-			}
-
-			let noteEditor = this._embeddedNoteEditor;
-			if (noteEditor.parentElement != body) {
-				body.append(noteEditor);
-			}
-			noteEditor.mode = this.editable ? 'edit' : 'view';
-			noteEditor.parent = null;
-			noteEditor.item = note;
-			noteEditor._id('links-container').hidden = true;
-		}
-
-		_discardEmbeddedNoteEditor() {
-			if (!this._embeddedNoteEditor) {
-				return;
-			}
-			this._embeddedNoteEditor.remove();
-			this._embeddedNoteEditor = null;
-		}
-
-		_hasSnapshotAttachment() {
-			let attachments = Zotero.Items.get(this._attachmentIDs) || [];
-			if (!Array.isArray(attachments)) {
-				attachments = [attachments];
-			}
-			return attachments.some(attachment => {
-				return attachment && !attachment.deleted && attachment.isSnapshotAttachment();
-			});
-		}
-
 		_handleAdd = (event) => {
 			ZoteroPane_Local.newNote(event.shiftKey, this._item.key);
 		};
@@ -196,8 +151,18 @@ import { getCSSItemTypeIcon } from 'components/icons';
 			}
 		}
 
-		_handleShowItem(id) {
-			ZoteroPane_Local.selectItem(id);
+		_handleShowItem(event, id) {
+			if (event.detail > 1) {
+				return;
+			}
+			this.dispatchEvent(new CustomEvent('juris-lit-reading-document-select', {
+				bubbles: true,
+				detail: { itemID: id }
+			}));
+		}
+
+		_handleOpenNote(id) {
+			ZoteroPane.openNote(id);
 		}
 
 		_id(id) {

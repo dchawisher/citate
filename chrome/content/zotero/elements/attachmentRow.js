@@ -82,6 +82,7 @@ import { getCSSItemTypeIcon } from 'components/icons';
 			this._removeButton = this.querySelector('.zotero-clicky-minus');
 
 			this._attachmentButton.addEventListener('click', this._handleAttachmentClick);
+			this._attachmentButton.addEventListener('dblclick', this._handleAttachmentDoubleClick);
 			this._attachmentButton.addEventListener('dragstart', this._handleAttachmentDragStart);
 			this._annotationButton.addEventListener('click', this._handleAnnotationClick);
 
@@ -94,11 +95,28 @@ import { getCSSItemTypeIcon } from 'components/icons';
 
 		destroy() {
 			this._attachmentButton.removeEventListener('click', this._handleAttachmentClick);
+			this._attachmentButton.removeEventListener('dblclick', this._handleAttachmentDoubleClick);
 			this._attachmentButton.removeEventListener('dragstart', this._handleAttachmentDragStart);
 			this._annotationButton.removeEventListener('click', this._handleAnnotationClick);
 		}
 		
 		_handleAttachmentClick = (event) => {
+			if (this._attachment.isSnapshotAttachment()) {
+				if (event.detail <= 1) {
+					this.dispatchEvent(new CustomEvent('juris-lit-reading-document-select', {
+						bubbles: true,
+						detail: { itemID: this._attachment.id }
+					}));
+				}
+				return;
+			}
+			ZoteroPane.viewAttachment(this._attachment.id, event);
+		};
+
+		_handleAttachmentDoubleClick = (event) => {
+			if (!this._attachment.isSnapshotAttachment()) {
+				return;
+			}
 			ZoteroPane.viewAttachment(this._attachment.id, event);
 		};
 

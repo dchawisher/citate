@@ -63,6 +63,22 @@
 	margin-left: 5px;
 }
 
+item-reading-pane {
+	display: flex;
+	min-height: 320px;
+
+	&[hidden] {
+		display: none;
+	}
+
+	attachment-preview {
+		flex: 1 1 auto;
+		min-width: 0;
+		max-width: 100%;
+		--max-height: min(70vh, 720px);
+	}
+}
+
 item-pane.stacked[data-juris-lit-stacked-split] {
 	--juris-lit-stacked-splitter-width: 8px;
 	--juris-lit-stacked-left-width: calc((100% - var(--juris-lit-stacked-splitter-width)) * var(--juris-lit-stacked-left-ratio, .5));
@@ -128,7 +144,7 @@ item-pane.stacked[data-juris-lit-stacked-split] {
 		overflow-y: auto;
 		padding-bottom: $width-sidenav;
 
-		> :not([data-juris-lit-stacked-primary]) {
+		> :not([data-juris-lit-reading-primary]) {
 			min-width: 0;
 			max-width: 100%;
 		}
@@ -147,7 +163,7 @@ item-pane.stacked[data-juris-lit-stacked-split] {
 			display: none;
 		}
 
-		> [data-juris-lit-stacked-primary] {
+		> [data-juris-lit-reading-primary] {
 			box-sizing: border-box;
 			display: flex;
 			flex: 1 1 auto;
@@ -158,28 +174,11 @@ item-pane.stacked[data-juris-lit-stacked-split] {
 			overflow: hidden;
 		}
 
-		> [data-juris-lit-stacked-primary] > collapsible-section,
-		> [data-juris-lit-stacked-primary] > collapsible-section > .body {
-			flex: 1 1 auto;
-			min-height: 0;
-			max-height: 100%;
-			overflow: hidden;
-		}
-
-		> [data-juris-lit-stacked-primary] > collapsible-section {
-			gap: 0;
-			padding-block-end: 0;
-		}
-
-		> [data-juris-lit-stacked-primary] attachment-preview,
-		> [data-juris-lit-stacked-primary] note-editor.single-note-editor {
+		> [data-juris-lit-reading-primary] attachment-preview {
 			flex: 1 1 auto;
 			min-height: 0;
 			min-width: 0;
 			max-width: 100%;
-		}
-
-		> [data-juris-lit-stacked-primary] attachment-preview {
 			box-sizing: border-box;
 			height: 100%;
 			--max-height: 100%;
@@ -187,15 +186,8 @@ item-pane.stacked[data-juris-lit-stacked-split] {
 			padding-block: 2px 4px;
 		}
 
-		> [data-juris-lit-stacked-primary] attachment-preview #preview {
+		> [data-juris-lit-reading-primary] attachment-preview #preview {
 			min-height: 0;
-		}
-
-		> [data-juris-lit-stacked-primary] note-editor.single-note-editor {
-			min-height: 0;
-			height: 100%;
-			max-height: 100%;
-			overflow: auto;
 		}
 	}
 

@@ -46,12 +46,6 @@
 
 		_body = null;
 
-		_preview = null;
-
-		_discardPreviewTimeout = 60000;
-
-		_previewDiscarded = false;
-
 		get item() {
 			return this._item;
 		}
@@ -64,7 +58,6 @@
 			super.item = item;
 			let hidden = !item?.isRegularItem() || item?.isFeedItem;
 			this.hidden = hidden;
-			if (this._preview) this._preview.disableResize = !!hidden;
 		}
 
 		get inTrash() {
@@ -73,24 +66,6 @@
 			}
 			return ZoteroPane.collectionsView.selectedTreeRow
 				&& ZoteroPane.collectionsView.selectedTreeRow.isTrash();
-		}
-
-		get usePreview() {
-			return this.hasAttribute('data-use-preview');
-		}
-
-		set usePreview(val) {
-			this.toggleAttribute('data-use-preview', val);
-			if (this.item) {
-				this.updatePreview();
-			}
-		}
-
-		get previewElem() {
-			if (!this._preview) {
-				this._initPreview();
-			}
-			return this._preview;
 		}
 
 		get _renderDependencies() {
@@ -119,11 +94,7 @@
 			addLink.addEventListener('command', this._handleAddLink);
 			addWebLink.addEventListener('command', this._handleAddWebLink);
 			
-			this.usePreview = Zotero.Prefs.get('showAttachmentPreview');
-
 			this._notifierID = Zotero.Notifier.registerObserver(this, ['item'], 'attachmentsBox');
-
-			this._section._contextMenu.addEventListener('popupshowing', this._handleContextMenu, { once: true });
 
 			// For tests
 			this._asyncRendering = false;
@@ -132,13 +103,6 @@
 		}
 
 		destroy() {
-			if (this._preview) {
-				this._preview._clearPendingTasks();
-				this._preview.discard?.();
-			}
-			this._preview?.remove();
-			delete this._preview;
-
 			Zotero.Notifier.unregisterObserver(this._notifierID);
 
 			this._section?.removeEventListener('add', this._handleAdd);
@@ -149,8 +113,6 @@
 				addLink?.removeEventListener('command', this._handleAddLink);
 				addWebLink?.removeEventListener('command', this._handleAddWebLink);
 			}
-			
-			this._section?._contextMenu?.removeEventListener('popupshowing', this._handleContextMenu);
 		}
 
 		notify(action, type, ids) {
@@ -161,8 +123,6 @@
 			if (!this._item?.isRegularItem()) return;
 
 			this._updateAttachmentIDs().then(() => {
-				this.updatePreview();
-
 				for (let id of ids) {
 					this.querySelector(`attachment-row[attachment-id="${id}"]`)
 						?.remove();
@@ -203,44 +163,14 @@
 		async asyncRender() {
 			if (!this._item) return;
 			if (this._isAlreadyRendered("async")) {
-				if (this._previewDiscarded) {
-					this._previewDiscarded = false;
-					// Only re-render preview if conditions allow it
-					// This prevents creating preview DOM when box is invisible
-					if (this.initialized && this._renderStage === "final") {
-						let attachment = await this._getPreviewAttachment();
-						if (attachment && this.usePreview && (!this._attachmentIDs.length || this._section?.open)) {
-							this.previewElem.render();
-						}
-					}
-				}
-				else {
-					this.previewElem.keepAlive();
-				}
 				return;
 			}
 			this._renderStage = "final";
 			this._asyncRendering = true;
 			
-			// Execute sub-tasks concurrently to avoid race condition between different calls
-			await Promise.all([
-				this.updateRows(),
-				this.updatePreview(),
-			]);
+			await this.updateRows();
 
 			this._asyncRendering = false;
-		}
-
-		discard() {
-			if (!this._preview) {
-				return;
-			}
-
-			this._preview.deferredDiscard(this._discardPreviewTimeout).then((success) => {
-				if (success) {
-					this._previewDiscarded = true;
-				}
-			});
 		}
 
 		updateCount() {
@@ -260,46 +190,6 @@
 			for (let attachment of itemAttachments) {
 				this.addRow(attachment);
 			}
-		}
-
-		async updatePreview() {
-			// Skip if asyncRender is not finished/executed, which means the box is invisible
-			// The box will be rendered when it becomes visible
-			if (!this.initialized || this._renderStage !== "final") {
-				return;
-			}
-			let attachment = await this._getPreviewAttachment();
-			this.toggleAttribute('data-use-preview', !!attachment && Zotero.Prefs.get('showAttachmentPreview'));
-			if (!attachment) {
-				return;
-			}
-			if (!this.usePreview
-				// Skip only when the section is manually collapsed (when there's attachment),
-				// This is necessary to ensure the rendering of the first added attachment
-				// because the section is force-collapsed if no attachment.
-				|| (this._attachmentIDs.length && !this._section?.open)) {
-				return;
-			}
-			this.previewElem.item = attachment;
-			await this.previewElem.render();
-		}
-
-		async _getPreviewAttachment() {
-			let attachment = await this._item.getBestAttachment();
-			if (this.tabType === "reader"
-				&& Zotero_Tabs._getTab(this.tabID)?.tab?.data?.itemID == attachment.id) {
-				// In the reader, only show the preview when viewing a secondary attachment
-				return null;
-			}
-			return attachment;
-		}
-
-		_initPreview() {
-			this._preview = document.createXULElement('attachment-preview');
-			this._preview.setAttribute('tabindex', '0');
-			this._preview.setAttribute('data-l10n-id', 'attachment-preview');
-			this._body.prepend(this._preview);
-			this._preview.disableResize = !!this.hidden;
 		}
 
 		_handleAdd = (event) => {
@@ -326,29 +216,6 @@
 			ZoteroPane.addAttachmentFromURI(true, this.item.id);
 		};
 
-		_handleTogglePreview = () => {
-			let toOpen = !Zotero.Prefs.get('showAttachmentPreview');
-			Zotero.Prefs.set('showAttachmentPreview', toOpen);
-			this.usePreview = toOpen;
-			let menu = this._section._contextMenu.querySelector('.zotero-menuitem-toggle-preview');
-			menu.dataset.l10nArgs = `{ "type": "${this.usePreview ? "open" : "collapsed"}" }`;
-			
-			if (toOpen) {
-				this.previewElem.render();
-			}
-		};
-
-		_handleContextMenu = async () => {
-			if (!await this._getPreviewAttachment()) return;
-			let contextMenu = this._section._contextMenu;
-			let menu = document.createXULElement("menuitem");
-			menu.classList.add('menuitem-iconic', 'zotero-menuitem-toggle-preview');
-			menu.setAttribute('data-l10n-id', 'toggle-preview');
-			menu.addEventListener('command', this._handleTogglePreview);
-			menu.dataset.l10nArgs = `{ "type": "${this.usePreview ? "open" : "collapsed"}" }`;
-			contextMenu.append(menu);
-		};
-		
 		_updateRowAttributes(row, attachment) {
 			let hidden = !this.inTrash && attachment.deleted;
 			row.attachment = attachment;

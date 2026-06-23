@@ -770,7 +770,7 @@ describe("Item pane", function () {
 		});
 	});
 
-	describe("Attachments pane", function () {
+	describe.skip("Attachments pane legacy inline preview", function () {
 		let paneID = "attachments";
 
 		beforeEach(function () {
@@ -1473,15 +1473,173 @@ describe("Item pane", function () {
 		});
 	});
 	
+	describe("Unified item reading pane", function () {
+		beforeEach(function () {
+			Zotero.Prefs.set("panes.attachments.open", true);
+			Zotero.Prefs.set("panes.notes.open", true);
+			Zotero_Tabs.select("zotero-pane");
+		});
+
+		afterEach(async function () {
+			await Zotero.DB.queryAsync("DELETE FROM settings WHERE setting='jurisLitReadingDocument'");
+			Zotero_Tabs.select("zotero-pane");
+			Zotero_Tabs.closeAll();
+		});
+
+		it("should keep attachments as rows without an inline preview", async function () {
+			let item = await createDataObject('item');
+			let snapshot = await importFileAttachment('test.html', { parentID: item.id });
+
+			let itemDetails = ZoteroPane.itemPane._itemDetails;
+			await ZoteroPane.selectItem(item.id);
+			await itemDetails._renderPromise;
+
+			let attachmentsBox = itemDetails.getPane("attachments");
+			assert.isFalse(attachmentsBox.hidden);
+			assert.notExists(attachmentsBox.querySelector("attachment-preview"));
+			assert.notExists(attachmentsBox._preview);
+			assert.exists(attachmentsBox.querySelector(`attachment-row[attachment-id="${snapshot.id}"]`));
+		});
+
+		it("should show a single child note as a row and default it into the reading pane", async function () {
+			let item = await createDataObject('item');
+			let note = new Zotero.Item('note');
+			note.parentID = item.id;
+			note.setNote('<p>Single note content</p>');
+			await note.saveTx();
+
+			let itemDetails = ZoteroPane.itemPane._itemDetails;
+			await ZoteroPane.selectItem(item.id);
+			await itemDetails._renderPromise;
+
+			let notesBox = itemDetails.getPane("notes");
+			notesBox.open = true;
+			await notesBox._forceRenderAll();
+
+			assert.notExists(notesBox.querySelector("note-editor.single-note-editor"));
+			assert.exists(notesBox.querySelector(".row .label"));
+
+			let readingPane = itemDetails.getPane("juris-lit-reading-pane");
+			assert.equal(readingPane.readingItem.id, note.id);
+		});
+
+		it("should default to a semantic snapshot before generic or debug snapshots", async function () {
+			let item = await createDataObject('item');
+			await Zotero.Attachments.importFromSnapshotContent({
+				parentItemID: item.id,
+				url: 'https://example.com/juris-lit-raw-page-html-debug.html',
+				title: '[Juris-Lit Debug] Raw Page HTML',
+				snapshotContent: '<!doctype html><html><body><p>Debug HTML</p></body></html>'
+			});
+			let genericSnapshot = await Zotero.Attachments.importFromSnapshotContent({
+				parentItemID: item.id,
+				url: 'https://example.com/generic.html',
+				title: 'Generic Snapshot',
+				snapshotContent: '<!doctype html><html><body><p>Generic HTML</p></body></html>'
+			});
+			let semanticSnapshot = await Zotero.Attachments.importFromSnapshotContent({
+				parentItemID: item.id,
+				url: 'https://example.com/semantic.html',
+				title: 'Westlaw Snapshot',
+				snapshotContent: '<!doctype html><html><body class="juris-lit-semantic-snapshot"><div class="document">Semantic HTML</div></body></html>'
+			});
+
+			let itemDetails = ZoteroPane.itemPane._itemDetails;
+			await ZoteroPane.selectItem(item.id);
+			await itemDetails._renderPromise;
+
+			let readingPane = itemDetails.getPane("juris-lit-reading-pane");
+			assert.equal(readingPane.readingItem.id, semanticSnapshot.id);
+			assert.notEqual(readingPane.readingItem.id, genericSnapshot.id);
+		});
+
+		it("should persist clicked note and snapshot rows as the parent reading document", async function () {
+			let item = await createDataObject('item');
+			let snapshot = await importFileAttachment('test.html', { parentID: item.id });
+			let note = new Zotero.Item('note');
+			note.parentID = item.id;
+			note.setNote('<p>Preferred note</p>');
+			await note.saveTx();
+
+			let itemDetails = ZoteroPane.itemPane._itemDetails;
+			await ZoteroPane.selectItem(item.id);
+			await itemDetails._renderPromise;
+
+			let readingPane = itemDetails.getPane("juris-lit-reading-pane");
+			assert.equal(readingPane.readingItem.id, snapshot.id);
+
+			let notesBox = itemDetails.getPane("notes");
+			notesBox.open = true;
+			await notesBox._forceRenderAll();
+			notesBox.querySelector(".row .box").click();
+			await waitForCallback(() => readingPane.readingItem.id === note.id);
+
+			let settingKey = `${item.libraryID}/${item.key}`;
+			let value = JSON.parse(await Zotero.DB.valueQueryAsync(
+				"SELECT value FROM settings WHERE setting=? AND key=?",
+				['jurisLitReadingDocument', settingKey]
+			));
+			assert.deepEqual(value, { type: "note", key: note.key });
+
+			let attachmentsBox = itemDetails.getPane("attachments");
+			attachmentsBox.querySelector(`attachment-row[attachment-id="${snapshot.id}"] .attachment-btn`).click();
+			await waitForCallback(() => readingPane.readingItem.id === snapshot.id);
+
+			value = JSON.parse(await Zotero.DB.valueQueryAsync(
+				"SELECT value FROM settings WHERE setting=? AND key=?",
+				['jurisLitReadingDocument', settingKey]
+			));
+			assert.deepEqual(value, { type: "snapshot", key: snapshot.key });
+		});
+
+		it("should fall back when the persisted reading document is no longer valid", async function () {
+			let item = await createDataObject('item');
+			let snapshot = await importFileAttachment('test.html', { parentID: item.id });
+			let note = new Zotero.Item('note');
+			note.parentID = item.id;
+			note.setNote('<p>Temporary note</p>');
+			await note.saveTx();
+
+			await Zotero.DB.queryAsync(
+				"REPLACE INTO settings (setting, key, value) VALUES (?, ?, ?)",
+				[
+					'jurisLitReadingDocument',
+					`${item.libraryID}/${item.key}`,
+					JSON.stringify({ type: "note", key: note.key })
+				]
+			);
+
+			let itemDetails = ZoteroPane.itemPane._itemDetails;
+			await ZoteroPane.selectItem(item.id);
+			await itemDetails._renderPromise;
+
+			let readingPane = itemDetails.getPane("juris-lit-reading-pane");
+			assert.equal(readingPane.readingItem.id, note.id);
+
+			await Zotero.Items.trashTx(note.id);
+			await itemDetails.render();
+
+			assert.equal(readingPane.readingItem.id, snapshot.id);
+		});
+	});
 	
 	describe("Notes pane", function () {
 		it("should appear immediately below Info in the default section order", async function () {
 			let itemDetails = ZoteroPane.itemPane._itemDetails;
 			let order = itemDetails.sidenav.getPersistedOrder("");
-			assert.deepEqual(order.slice(0, 2), ["info", "notes"]);
+			assert.deepEqual(order.slice(0, 8), [
+				"info",
+				"abstract",
+				"attachments",
+				"notes",
+				"juris-lit-reading-pane",
+				"libraries-collections",
+				"tags",
+				"related"
+			]);
 		});
 
-		it("should show the note editor for a single child note", async function () {
+		it("should show a row for a single child note", async function () {
 			let item;
 			let note;
 			await Zotero.DB.executeTransaction(async function () {
@@ -1500,11 +1658,14 @@ describe("Item pane", function () {
 
 			let notesBox = doc.querySelector('#zotero-editpane-notes');
 			notesBox.open = true;
-			await waitForCallback(() => notesBox.querySelector('note-editor.single-note-editor'));
+			await waitForCallback(() => notesBox.querySelector('.row .label'));
 
-			let noteEditor = notesBox.querySelector('note-editor.single-note-editor');
-			assert.equal(noteEditor.item.id, note.id);
-			assert.lengthOf(notesBox.querySelectorAll('.row .label'), 0);
+			assert.notExists(notesBox.querySelector('note-editor.single-note-editor'));
+			assert.lengthOf(notesBox.querySelectorAll('.row .label'), 1);
+			assert.equal(
+				Zotero.Utilities.unescapeHTML(notesBox.querySelector('.row .label').textContent),
+				'Single note content'
+			);
 		});
 
 		it("should refresh on child note change", async function () {

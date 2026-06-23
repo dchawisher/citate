@@ -140,7 +140,8 @@ attachment-preview {
 		}
 	}
 
-	&[data-preview-type=snapshot] {
+	&[data-preview-type=snapshot],
+	&[data-preview-type=note] {
 		#preview {
 			pointer-events: all;
 		}

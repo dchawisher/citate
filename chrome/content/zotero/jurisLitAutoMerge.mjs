@@ -63,6 +63,8 @@ export async function replaceMatchingWestlawSnapshots(parentItemID, newAttachmen
 		return false;
 	}
 
+	await setJurisLitReadingDocument(parentItem, newAttachment);
+
 	let attachments = (await Zotero.Items.getAsync(parentItem.getAttachments(true)))
 		.filter(attachment => {
 			return attachment
@@ -89,6 +91,20 @@ export async function replaceMatchingWestlawSnapshots(parentItemID, newAttachmen
 		}
 	});
 	return true;
+}
+
+async function setJurisLitReadingDocument(parentItem, readingItem) {
+	if (!parentItem?.key || !readingItem?.key || !readingItem.isSnapshotAttachment?.()) {
+		return;
+	}
+	await Zotero.DB.queryAsync(
+		"REPLACE INTO settings (setting, key, value) VALUES (?, ?, ?)",
+		[
+			'jurisLitReadingDocument',
+			`${parentItem.libraryID}/${parentItem.key}`,
+			JSON.stringify({ type: 'snapshot', key: readingItem.key })
+		]
+	);
 }
 
 export async function autoMergeTranslatedItems(items) {

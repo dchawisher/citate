@@ -18,12 +18,16 @@ URLs inserted in citations should have zero-width spaces at least after every sl
 
 Snapshot page numbers. (paragraph numbers?) this one is not ready to work on; if we run out of other stuff, ask me about it.
 
+Debug default behavior should be restored -- currently it goes to a file in /tmp
+
 IN PROGRESS:
-Snapshot viewer, in preview or in full, is not very performant. It takes a while to load, about three times as long as the notes viewer. I had thought it would load more quickly than the note editor, since the snapshot is not editable, but this does not seem to be the case. Before changing anything on this one, talk me through possible causes and tradeoffs.
+
 
 When the user expands the snapshot viewer from condensed to full view, the content immediately above the dinkus they clicked on MUST stay exactly in place. In other words, the location of the dinkus they clicked on should be the location of the very start of the elided content that is inserted. This is essential because otherwise the user will lose their place and have to go searching for it. It must look to them like the content they're interested in hasn't moved at all. If content is added above the bit they're interested in, that's fine! it should just be added out of sight; it shouldn't push the content they're looking at down.
 
-In the collapsed form of the snapshot viewer, anything above the first displayed snippet is displayed without a dinkus. That's fine if the elided content is just header materials (as is often the case with court cases), but if there is substantive material omitted, we need to indicate that with a dinkus.
 
 
 DONE:
+Item pane now has a dedicated reading pane for the selected snapshot or child note. Metadata sections stay in normal order, attachments/notes list only rows, and row clicks persist the parent-specific reading document in local settings.
+
+Snapshot viewer, in preview or in full, is not very performant. It takes a while to load, about three times as long as the notes viewer. I had thought it would load more quickly than the note editor, since the snapshot is not editable, but this does not seem to be the case. Before changing anything on this one, talk me through possible causes and tradeoffs.

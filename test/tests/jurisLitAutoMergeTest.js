@@ -92,6 +92,14 @@ describe("Juris-Lit auto merge", function () {
 			parentItemID: existingItem.id,
 			note: `Note linked to data-attachment-key="${existingSnapshot.key}"`
 		});
+		await Zotero.DB.queryAsync(
+			"REPLACE INTO settings (setting, key, value) VALUES (?, ?, ?)",
+			[
+				'jurisLitReadingDocument',
+				`${existingItem.libraryID}/${existingItem.key}`,
+				JSON.stringify({ type: "note", key: note.key })
+			]
+		);
 
 		let importedItem = await createDataObject('item', { itemType: 'case', setTitle: true });
 		importedItem.setField(
@@ -127,6 +135,11 @@ describe("Juris-Lit auto merge", function () {
 		assert.equal(note.parentItemID, existingItem.id);
 		assert.include(note.getNote(), existingSnapshot.key);
 		assert.notInclude(note.getNote(), importedSnapshot.key);
+		let readingDocument = JSON.parse(await Zotero.DB.valueQueryAsync(
+			"SELECT value FROM settings WHERE setting=? AND key=?",
+			['jurisLitReadingDocument', `${existingItem.libraryID}/${existingItem.key}`]
+		));
+		assert.deepEqual(readingDocument, { type: "snapshot", key: importedSnapshot.key });
 		let archivalNoteID = existingItem.getNotes(true)
 			.find(id => Zotero.Items.get(id).getNote().includes('Removed annotations'));
 		let archivalNote = Zotero.Items.get(archivalNoteID);

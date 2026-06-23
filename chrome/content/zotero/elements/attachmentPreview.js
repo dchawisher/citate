@@ -151,7 +151,7 @@
 		}
 
 		set item(val) {
-			this._item = (val instanceof Zotero.Item && val.isFileAttachment()) ? val : null;
+			this._item = (val instanceof Zotero.Item && (val.isFileAttachment() || val.isNote())) ? val : null;
 		}
 
 		disconnectedCallback() {
@@ -160,6 +160,9 @@
 		}
 
 		get previewType() {
+			if (this._item?.isNote?.()) {
+				return "note";
+			}
 			if (this._item?.attachmentReaderType) {
 				return this._item.attachmentReaderType;
 			}
@@ -180,7 +183,7 @@
 		}
 
 		get isReaderType() {
-			return ["pdf", "epub", "snapshot"].includes(this.previewType);
+			return ["pdf", "epub", "snapshot", "note"].includes(this.previewType);
 		}
 
 		get isMediaType() {
@@ -263,6 +266,12 @@
 		notify(event, type, ids, extraData) {
 			if (!this.item) return;
 			if (this.isReaderType && this._reader && this._reader._internalReader) {
+				if (this.item.isNote()) {
+					if (["refresh", "modify"].includes(event) && ids.includes(this.item.id)) {
+						this.render();
+					}
+					return;
+				}
 				// Following chrome/content/zotero/xpcom/reader.js
 				if (event === "delete") {
 					let disappearedIDs = this._reader.annotationItemIDs.filter(x => ids.includes(x));
@@ -312,8 +321,9 @@
 			};
 			this._debug(`Queue render task, itemID: ${itemID}, previewType: ${previewType}`);
 			await this._processTask();
-			if (previewType === "snapshot") {
-				let message = `Juris-Lit attachment preview render request: `
+			if (["snapshot", "note"].includes(previewType)) {
+				let message = `Juris-Lit reading preview render request: `
+					+ `previewType=${previewType}, `
 					+ `total=${Date.now() - started}ms, `
 					+ `status=${this.getAttribute("data-preview-status")}`;
 				Zotero.debug(message, 5);
@@ -465,8 +475,9 @@
 			this._isDiscarding = false;
 
 			this._debug(`Task ${task.type} (${uid}) processed`);
-			if (task.type === "render" && task.data?.previewType === "snapshot") {
-				let message = `Juris-Lit attachment preview process task: `
+			if (task.type === "render" && ["snapshot", "note"].includes(task.data?.previewType)) {
+				let message = `Juris-Lit reading preview process task: `
+					+ `previewType=${task.data.previewType}, `
 					+ `initWait=${initWait}ms, `
 					+ `queueWait=${queueWait}ms, `
 					+ `taskRun=${Date.now() - taskRunStarted}ms, `
@@ -505,10 +516,10 @@
 			let previousReaderType = this._reader?.type || "none";
 
 			try {
-				if (previewType === "snapshot") {
+				if (["snapshot", "note"].includes(previewType)) {
 					this._writeSnapshotLifecycleLog("render start", `targetItemID=${itemID}`);
 				}
-				let canSwapSnapshot = previewType === "snapshot"
+				let canSwapSnapshot = ["snapshot", "note"].includes(previewType)
 					&& this._isReaderInitialized
 					&& this._reader?.type === "snapshot";
 				swapEligible = canSwapSnapshot;
@@ -523,7 +534,7 @@
 				this._tryAbortRender(itemID);
 	
 				let item = Zotero.Items.get(itemID);
-				if (previewType !== "file" && await item.fileExists()) {
+				if (previewType !== "file" && await this._itemHasPreviewData(item, previewType)) {
 					if (this.isReaderType) {
 						let result = await this._renderReader(itemID, { swap: canSwapSnapshot });
 						success = result.success;
@@ -560,8 +571,9 @@
 				this._isRendering = false;
 
 				this._debug(`Render processed, item ${itemID} ${success ? "succeeded" : "failed"}`);
-				if (previewType === "snapshot") {
-					let message = `Juris-Lit attachment preview snapshot render: `
+				if (["snapshot", "note"].includes(previewType)) {
+					let message = `Juris-Lit reading preview render: `
+						+ `previewType=${previewType}, `
 						+ `mode=${renderMode}, `
 						+ `swapEligible=${swapEligible}, `
 						+ `previousReaderInitialized=${previousReaderInitialized}, `
@@ -658,6 +670,10 @@
 
 		async openAttachment(event) {
 			if (!this.isValidType) {
+				return;
+			}
+			if (this.previewType === "note") {
+				ZoteroPane.openNote(this._item.id);
 				return;
 			}
 			let options = {
@@ -782,6 +798,13 @@
 			prev && (prev.disabled = true);
 			next && (next.disabled = false);
 			return { success, mode };
+		}
+
+		async _itemHasPreviewData(item, previewType) {
+			if (previewType === "note") {
+				return item.isNote();
+			}
+			return item.fileExists();
 		}
 
 		_writeSnapshotLifecycleLog(event, extra = "") {

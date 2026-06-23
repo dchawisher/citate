@@ -66,7 +66,7 @@ class ReaderInstance {
 		this._pendingWriteStateTimeout = null;
 		this._pendingWriteStateFunction = null;
 
-		this._type = this._item.attachmentReaderType;
+		this._type = this._item.isNote?.() ? 'snapshot' : this._item.attachmentReaderType;
 		if (!this._type) {
 			throw new Error('Unsupported attachment type');
 		}
@@ -167,14 +167,14 @@ class ReaderInstance {
 		if (snapshotOpenTiming) {
 			snapshotOpenTiming.data = Date.now();
 		}
-		let annotationItems = this._item.getAnnotations();
+		let annotationItems = this._item.isNote?.() ? [] : this._item.getAnnotations();
 		let annotations = (await Promise.all(annotationItems.map(x => this._getAnnotation(x)))).filter(x => x);
 
 		// TODO: Remove after some time
 		// Migrate Mendeley colors to Zotero PDF reader colors
 		let migrated = await this.migrateMendeleyColors(this._item.libraryID, annotations);
 		if (migrated) {
-			annotationItems = this._item.getAnnotations();
+			annotationItems = this._item.isNote?.() ? [] : this._item.getAnnotations();
 			annotations = (await Promise.all(annotationItems.map(x => this._getAnnotation(x)))).filter(x => x);
 		}
 		if (snapshotOpenTiming) {
@@ -654,7 +654,7 @@ class ReaderInstance {
 		}
 
 		this._resolveInitPromise();
-		if (this._type === 'snapshot') {
+		if (this._type === 'snapshot' && !this._item.isNote?.()) {
 			this._applySemanticSnapshotCSS();
 		}
 		// Set title once again, because `ReaderWindow` isn't loaded the first time
@@ -684,6 +684,21 @@ class ReaderInstance {
 
 	async _getData() {
 		let item = Zotero.Items.get(this._item.id);
+		if (item.isNote()) {
+			let title = Zotero.Utilities.htmlSpecialChars(item.getDisplayTitle() || Zotero.getString("item-title-empty-note"));
+			return {
+				srcDoc: `<!DOCTYPE html>
+<html>
+<head>
+	<meta charset="utf-8">
+	<title>${title}</title>
+</head>
+<body class="juris-lit-note-preview">
+	<div class="document">${item.getNote()}</div>
+</body>
+</html>`,
+			};
+		}
 		let path = await item.getFilePathAsync();
 		// Check file size, otherwise we get uncatchable error:
 		// JavaScript error: resource://gre/modules/osfile/osfile_native.jsm, line 60: RangeError: invalid array length
@@ -705,7 +720,7 @@ class ReaderInstance {
 			this._prefObserverIDs.forEach(id => Zotero.Prefs.unregisterObserver(id));
 		}
 		this._flushState();
-		if (this._item?.id && !this._isTransient()) {
+		if (this._item?.id && this._item.isFileAttachment?.() && !this._isTransient()) {
 			Zotero.Notifier.trigger('close', 'file', this._item.id);
 		}
 		if (this._blockingObserver && this._iframe) {
@@ -2401,6 +2416,26 @@ class ReaderPreview extends ReaderInstance {
 			line-height: 1.2;
 			pointer-events: auto !important;
 			text-align: center;
+		}`,
+		note: `
+		html {
+			min-width: 0 !important;
+			overflow-x: hidden;
+		}
+
+		body.juris-lit-note-preview {
+			box-sizing: border-box;
+			margin: 0;
+			padding: 12px;
+			font-size: var(--juris-lit-note-font-size, 14px);
+			line-height: 1.45;
+			user-select: text !important;
+		}
+
+		body.juris-lit-note-preview > .document {
+			box-sizing: border-box;
+			max-width: none;
+			margin: 0;
 		}`
 	};
 
@@ -2427,7 +2462,7 @@ class ReaderPreview extends ReaderInstance {
 			}
 
 			let win = this._internalReader._primaryView._iframeWindow;
-			if (this._type === "snapshot") {
+			if (this._type === "snapshot" && !this._item.isNote()) {
 				this._resetSnapshotPreviewState();
 				this._attachSnapshotPreviewHandlers(win);
 			}
@@ -2449,9 +2484,9 @@ class ReaderPreview extends ReaderInstance {
 
 			this._injectCSS(
 				win.document,
-				ReaderPreview.CSS[this._type]
+				ReaderPreview.CSS[this._item.isNote() ? "note" : this._type]
 			);
-			if (this._type === "snapshot") {
+			if (this._type === "snapshot" && !this._item.isNote()) {
 				this._refreshSnapshotPreviewMode(win);
 			}
 
@@ -2545,7 +2580,7 @@ class ReaderPreview extends ReaderInstance {
 
 		try {
 			if (this._type !== "snapshot" || !this._internalReader) {
-				throw new Error("ReaderPreview.swapItem only supports initialized snapshot previews");
+				throw new Error("ReaderPreview.swapItem only supports initialized DOM previews");
 			}
 
 			await this._flushState();
@@ -2554,13 +2589,13 @@ class ReaderPreview extends ReaderInstance {
 			this._detachSnapshotPreviewHandlers();
 
 			let item = Zotero.Items.get(itemID);
-			if (!item || item.attachmentReaderType !== "snapshot") {
-				throw new Error(`Cannot swap snapshot preview to unsupported attachment ${itemID}`);
+			if (!item || !(item.isNote() || item.attachmentReaderType === "snapshot")) {
+				throw new Error(`Cannot swap DOM preview to unsupported item ${itemID}`);
 			}
 			targetItemKey = item.key;
 
 			this._item = item;
-			this._type = item.attachmentReaderType;
+			this._type = item.isNote() ? "snapshot" : item.attachmentReaderType;
 
 			let data = await this._getData();
 			dataURL = data.url || "none";
@@ -2569,7 +2604,7 @@ class ReaderPreview extends ReaderInstance {
 			let primaryViewState = state || (await this._getState());
 			mark('state');
 
-			let annotationItems = this._item.getAnnotations();
+			let annotationItems = this._item.isNote() ? [] : this._item.getAnnotations();
 			let annotations = (await Promise.all(annotationItems.map(x => this._getAnnotation(x)))).filter(x => x);
 			this.annotationItemIDs = annotationItems.map(x => x.id);
 			mark('annotations');
@@ -2596,7 +2631,9 @@ class ReaderPreview extends ReaderInstance {
 			}
 
 			let semanticStarted = Date.now();
-			await this._applySemanticSnapshotCSS();
+			if (!this._item.isNote()) {
+				await this._applySemanticSnapshotCSS();
+			}
 			let win = this._getSnapshotPreviewWindow();
 			if (!win?.document) {
 				throw new Error(`Swapped snapshot preview ${itemID} did not create a view document`);
@@ -2606,10 +2643,12 @@ class ReaderPreview extends ReaderInstance {
 			docSignature = this._getSnapshotDocumentSignature(win);
 			this._injectCSS(
 				win.document,
-				ReaderPreview.CSS[this._type]
+				ReaderPreview.CSS[this._item.isNote() ? "note" : this._type]
 			);
-			this._attachSnapshotPreviewHandlers(win);
-			this._refreshSnapshotPreviewMode(win);
+			if (!this._item.isNote()) {
+				this._attachSnapshotPreviewHandlers(win);
+				this._refreshSnapshotPreviewMode(win);
+			}
 			timings.semantic = Date.now() - semanticStarted;
 			success = true;
 			return true;
@@ -2848,14 +2887,14 @@ class ReaderPreview extends ReaderInstance {
 
 	async setAnnotations(items) {
 		await super.setAnnotations(items);
-		if (this._type === "snapshot") {
+		if (this._type === "snapshot" && !this._item.isNote?.()) {
 			this._refreshSnapshotPreviewMode();
 		}
 	}
 
 	unsetAnnotations(keys) {
 		super.unsetAnnotations(keys);
-		if (this._type === "snapshot") {
+		if (this._type === "snapshot" && !this._item.isNote?.()) {
 			this._refreshSnapshotPreviewMode();
 		}
 	}
@@ -2865,7 +2904,7 @@ class ReaderPreview extends ReaderInstance {
 	};
 
 	_handleNoteFontSizeChange = async () => {
-		if (this._type !== "snapshot") {
+		if (this._type !== "snapshot" || this._item.isNote?.()) {
 			return;
 		}
 		await this._applySemanticSnapshotCSS();
@@ -3511,6 +3550,11 @@ class Reader {
 				if (item) {
 					if (event === 'trash' && (ids.includes(item.id) || ids.includes(item.parentItemID))) {
 						reader.close();
+					}
+					else if (item.isNote?.()) {
+						if (['refresh', 'modify'].includes(event) && ids.includes(item.id)) {
+							reader.reload();
+						}
 					}
 					else if (event === 'delete') {
 						let disappearedIDs = reader.annotationItemIDs.filter(x => ids.includes(x));
