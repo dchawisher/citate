@@ -2398,7 +2398,15 @@ class ReaderPreview extends ReaderInstance {
 		}
 
 		body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot).juris-lit-condensed-snapshot > .document {
-			padding-block-start: .5rem !important;
+			padding-block-start: 0 !important;
+		}
+
+		body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot).juris-lit-condensed-snapshot > .document > .opinion:first-of-type {
+			margin-block-start: 0 !important;
+		}
+
+		body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot).juris-lit-condensed-snapshot > .document > .opinion:first-of-type > [data-juris-lit-condensed-head]:first-of-type {
+			margin-block-start: 0 !important;
 		}
 
 		body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .juris-lit-snapshot-omission {
@@ -2416,6 +2424,25 @@ class ReaderPreview extends ReaderInstance {
 			line-height: 1.2;
 			pointer-events: auto !important;
 			text-align: center;
+		}
+
+		body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .juris-lit-snapshot-reveal {
+			animation: juris-lit-snapshot-reveal 180ms ease-out both;
+			transform-origin: top center;
+			will-change: filter, opacity, transform;
+		}
+
+		@keyframes juris-lit-snapshot-reveal {
+			from {
+				filter: blur(2px);
+				opacity: .28;
+				transform: translateY(-.2rem) scaleY(.985);
+			}
+			to {
+				filter: blur(0);
+				opacity: 1;
+				transform: none;
+			}
 		}`,
 		note: `
 		html {
@@ -3030,7 +3057,7 @@ class ReaderPreview extends ReaderInstance {
 		body.classList.add('juris-lit-condensed-snapshot');
 	}
 
-	_clearSnapshotPreviewMode(doc) {
+	_clearSnapshotPreviewMode(doc, { preserveExpansionAnchor = false } = {}) {
 		let body = doc?.body;
 		if (!body) {
 			return;
@@ -3042,19 +3069,27 @@ class ReaderPreview extends ReaderInstance {
 		for (let elem of doc.querySelectorAll('.juris-lit-snapshot-omission')) {
 			elem.remove();
 		}
+		for (let elem of doc.querySelectorAll('.juris-lit-snapshot-reveal')) {
+			elem.classList.remove('juris-lit-snapshot-reveal');
+		}
+		if (!preserveExpansionAnchor) {
+			for (let elem of doc.querySelectorAll('.juris-lit-snapshot-expansion-anchor')) {
+				elem.remove();
+			}
+		}
 	}
 
 	_setSnapshotPreviewFullView(win, scrollAnchor) {
-		this._clearSnapshotPreviewMode(win?.document);
+		this._clearSnapshotPreviewMode(win?.document, { preserveExpansionAnchor: true });
 		this._snapshotPreviewExpanded = true;
+		this._animateSnapshotExpansionContent(win, scrollAnchor);
 		this.updateSnapshotAttr();
-		this._internalReader?._primaryView?._handleViewUpdate(false);
 		if (scrollAnchor) {
-			win.requestAnimationFrame(() => {
-				this._scrollSnapshotPreviewToAnchor(win, scrollAnchor);
-				win.requestAnimationFrame(() => this._scrollSnapshotPreviewToAnchor(win, scrollAnchor));
-			});
+			this._scrollSnapshotPreviewToAnchor(win, scrollAnchor);
+			this._internalReader?._primaryView?._handleViewUpdate(true);
+			return;
 		}
+		this._internalReader?._primaryView?._handleViewUpdate(true);
 	}
 
 	_getSnapshotAnnotatedBlocks(doc) {
@@ -3109,37 +3144,101 @@ class ReaderPreview extends ReaderInstance {
 
 	_insertSnapshotOmissionMarkers(doc, blocks, keptBlocks) {
 		let omitted = false;
-		let firstOmittedBlock = null;
-		let lastOmittedBlock = null;
+		let firstOmittedRunBlock = null;
+		let omittedRunNeedsMarker = false;
 		let sawKeptBlock = false;
+		let insertOmissionMarker = () => {
+			if (!omitted || !omittedRunNeedsMarker || !firstOmittedRunBlock) {
+				return;
+			}
+			firstOmittedRunBlock.parentElement?.insertBefore(
+				this._createSnapshotOmissionMarker(doc),
+				firstOmittedRunBlock
+			);
+		};
 
 		for (let block of blocks) {
 			if (keptBlocks.has(block)) {
-				if (omitted) {
-					block.parentElement?.insertBefore(
-						this._createSnapshotOmissionMarker(doc, firstOmittedBlock),
-						block
-					);
-				}
+				insertOmissionMarker();
 				omitted = false;
-				firstOmittedBlock = null;
-				lastOmittedBlock = null;
+				firstOmittedRunBlock = null;
+				omittedRunNeedsMarker = false;
 				sawKeptBlock = true;
 				continue;
 			}
+			if (!omitted) {
+				firstOmittedRunBlock = block;
+			}
+			omitted = true;
 			if (this._snapshotBlockNeedsOmissionMarker(block)) {
-				if (!omitted) {
-					firstOmittedBlock = block;
-				}
-				omitted = true;
-				lastOmittedBlock = block;
+				omittedRunNeedsMarker = true;
 			}
 		}
 
-		if (omitted && sawKeptBlock) {
-			lastOmittedBlock?.parentElement?.appendChild(
-				this._createSnapshotOmissionMarker(doc, firstOmittedBlock)
-			);
+		if (omitted && sawKeptBlock && omittedRunNeedsMarker) {
+			insertOmissionMarker();
+		}
+	}
+
+	_scrollSnapshotPreviewToAnchor(win, scrollAnchor) {
+		if (!win || !scrollAnchor?.sentinel) {
+			return;
+		}
+		let align = () => {
+			let target = scrollAnchor.previousBlock?.isConnected
+				? scrollAnchor.previousBlock
+				: scrollAnchor.sentinel;
+			if (!target.isConnected) {
+				return;
+			}
+			let rect = target.getBoundingClientRect();
+			let targetViewportY = scrollAnchor.previousBlock?.isConnected
+				? rect.bottom
+				: rect.top;
+			let delta = targetViewportY - scrollAnchor.viewportY;
+			if (Math.abs(delta) >= 1) {
+				this._scrollSnapshotPreviewByDelta(win, delta);
+			}
+		};
+		align();
+		win.requestAnimationFrame(() => {
+			align();
+			win.requestAnimationFrame(() => {
+				align();
+				this._internalReader?._primaryView?._handleViewUpdate(true);
+				scrollAnchor.sentinel.remove();
+			});
+		});
+	}
+
+	_scrollSnapshotPreviewByDelta(win, delta) {
+		let scroller = win.document.scrollingElement || win.document.documentElement;
+		let top = Math.max(0, (scroller?.scrollTop ?? win.scrollY) + delta);
+		if (scroller) {
+			scroller.scrollTop = top;
+		}
+		win.scrollTo({
+			top,
+			behavior: 'instant'
+		});
+	}
+
+	_getSnapshotOmittedBlockForMarker(marker) {
+		return this._getSnapshotOmittedBlocksForMarker(marker, 1)[0] || null;
+	}
+
+	_animateSnapshotExpansionContent(win, scrollAnchor) {
+		if (!win || !scrollAnchor?.revealedBlocks?.length) {
+			return;
+		}
+		for (let block of scrollAnchor.revealedBlocks) {
+			if (!block.isConnected) {
+				continue;
+			}
+			block.classList.add('juris-lit-snapshot-reveal');
+			let clear = () => block.classList.remove('juris-lit-snapshot-reveal');
+			block.addEventListener('animationend', clear, { once: true });
+			win.setTimeout(clear, 320);
 		}
 	}
 
@@ -3164,54 +3263,73 @@ class ReaderPreview extends ReaderInstance {
 		}
 	}
 
-	_createSnapshotOmissionMarker(doc, omittedBlock = null) {
+	_createSnapshotOmissionMarker(doc) {
 		let marker = doc.createElement('button');
 		marker.type = 'button';
 		marker.className = 'juris-lit-snapshot-omission';
 		marker.textContent = '* * *';
 		marker.setAttribute('aria-label', 'Show full snapshot');
-		if (omittedBlock) {
-			marker._jurisLitOmittedBlock = omittedBlock;
-		}
 		marker.addEventListener('click', (event) => {
 			event.preventDefault();
 			event.stopPropagation();
-			this._setSnapshotPreviewFullView(doc.defaultView, this._getSnapshotExpansionAnchor(marker));
+			this._setSnapshotPreviewFullView(doc.defaultView, this._createSnapshotExpansionAnchor(marker));
 		});
 		return marker;
 	}
 
-	_getSnapshotExpansionAnchor(marker) {
-		let win = marker.ownerDocument.defaultView;
+	_createSnapshotExpansionAnchor(marker) {
 		let markerRect = marker.getBoundingClientRect();
+		let previousBlock = this._getSnapshotExpansionPreviousBlock(marker);
+		let previousRect = previousBlock?.getBoundingClientRect();
+		let sentinel = marker.ownerDocument.createElement('span');
+		sentinel.className = 'juris-lit-snapshot-expansion-anchor';
+		sentinel.setAttribute('aria-hidden', 'true');
+		sentinel.style.cssText = 'display:block;height:0;margin:0;padding:0;border:0;overflow:hidden;pointer-events:none;';
+		marker.parentElement?.insertBefore(sentinel, marker);
 		return {
-			target: this._getSnapshotOmittedBlockForMarker(marker),
-			documentY: win.scrollY + markerRect.top,
-			viewportY: markerRect.top
+			sentinel,
+			previousBlock,
+			revealedBlocks: this._getSnapshotOmittedBlocksForMarker(marker, 8),
+			viewportY: previousRect ? previousRect.bottom : markerRect.top
 		};
 	}
 
-	_getSnapshotOmittedBlockForMarker(marker) {
-		if (marker._jurisLitOmittedBlock?.isConnected) {
-			return marker._jurisLitOmittedBlock;
+	_getSnapshotOmittedBlocksForMarker(marker, limit = Infinity) {
+		let blocks = [];
+		let node = marker.nextElementSibling;
+		while (node?.classList.contains('juris-lit-condensed-hidden')
+				&& blocks.length < limit) {
+			blocks.push(node);
+			node = node.nextElementSibling;
 		}
-		let node = marker.previousElementSibling;
-		let firstOmitted = null;
-		while (node?.classList.contains('juris-lit-condensed-hidden')) {
-			firstOmitted = node;
-			node = node.previousElementSibling;
-		}
-		return firstOmitted;
+		return blocks;
 	}
 
-	_scrollSnapshotPreviewToAnchor(win, { target, documentY, viewportY }) {
-		if (target?.isConnected) {
-			documentY = win.scrollY + target.getBoundingClientRect().top;
+	_getSnapshotExpansionPreviousBlock(marker) {
+		let node = marker.previousElementSibling;
+		while (node) {
+			if (!node.classList.contains('juris-lit-condensed-hidden')
+					&& !node.classList.contains('juris-lit-snapshot-omission')
+					&& !node.classList.contains('juris-lit-snapshot-expansion-anchor')
+					&& node.getBoundingClientRect().height > 0) {
+				return node;
+			}
+			node = node.previousElementSibling;
 		}
-		win.scrollTo({
-			top: Math.max(0, documentY - viewportY),
-			behavior: 'instant'
-		});
+
+		let blocks = this._getSnapshotCondensedBlocks(marker.ownerDocument);
+		for (let i = blocks.length - 1; i >= 0; i--) {
+			let block = blocks[i];
+			if (!(block.compareDocumentPosition(marker) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+				continue;
+			}
+			if (block.classList.contains('juris-lit-condensed-hidden')
+					|| block.getBoundingClientRect().height <= 0) {
+				continue;
+			}
+			return block;
+		}
+		return null;
 	}
 
 	_getSnapshotSelectorForElement(elem) {
