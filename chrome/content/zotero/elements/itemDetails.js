@@ -457,7 +457,6 @@
 		}
 
 		_applyJurisLitPaneOrder(item) {
-			this._restoreJurisLitStackedPrimaryPane();
 			if (!item?.isRegularItem() || item.isFeedItem) {
 				this._jurisLitStackedPrimaryPaneID = null;
 				this._setJurisLitStackedPrimaryPane(null);
@@ -469,19 +468,33 @@
 			let order = useNoteAsPrimary
 				? ['info', 'notes', 'abstract', 'attachments']
 				: ['info', 'attachments', 'abstract', 'notes'];
+			let currentPrimaryPane = this._getJurisLitStackedPrimaryPane();
+			if (currentPrimaryPane) {
+				order = order.filter(paneID => paneID !== currentPrimaryPane.dataset.pane);
+			}
 			this.initPaneOrder(order);
 			this._jurisLitStackedPrimaryPaneID = useNoteAsPrimary ? 'notes' : (hasSnapshot ? 'attachments' : null);
 			this._setJurisLitStackedPrimaryPane(this._jurisLitStackedPrimaryPaneID);
 		}
 
 		_setJurisLitStackedPrimaryPane(paneID) {
-			this._restoreJurisLitStackedPrimaryPane();
 			let useSplit = !!paneID && this._itemPane?.classList.contains('stacked');
 			this._container.toggleAttribute('data-juris-lit-stacked-split', useSplit);
 			this._paneParent.toggleAttribute('data-juris-lit-stacked-split', useSplit);
 			this._itemPane?.toggleAttribute('data-juris-lit-stacked-split', useSplit);
 			this._stackedSplitter.hidden = !useSplit;
 			this._stackedPrimaryHost.hidden = !useSplit;
+
+			let currentPrimaryPane = this._getJurisLitStackedPrimaryPane();
+			let currentPrimaryPaneID = currentPrimaryPane?.dataset.pane || null;
+			if (useSplit && currentPrimaryPaneID === paneID) {
+				return;
+			}
+			if (!useSplit && !currentPrimaryPane) {
+				return;
+			}
+
+			this._restoreJurisLitStackedPrimaryPane();
 			if (!useSplit) {
 				return;
 			}
@@ -493,8 +506,12 @@
 			}
 		}
 
+		_getJurisLitStackedPrimaryPane() {
+			return this._stackedPrimaryHost?.querySelector(':scope > [data-juris-lit-stacked-primary]');
+		}
+
 		_restoreJurisLitStackedPrimaryPane() {
-			let primaryPane = this._stackedPrimaryHost?.querySelector(':scope > [data-juris-lit-stacked-primary]');
+			let primaryPane = this._getJurisLitStackedPrimaryPane();
 			if (!primaryPane) {
 				return;
 			}

@@ -66,6 +66,7 @@ class EditorInstance {
 	}
 
 	async init(options) {
+		this._jurisLitInitStarted = Date.now();
 		Zotero.Notes.registerEditorInstance(this);
 		this.onNavigate = options.onNavigate;
 		// TODO: Consider to use only itemID instead of loaded item
@@ -561,6 +562,11 @@ class EditorInstance {
 		try {
 			switch (message.action) {
 				case 'initialized': {
+					let label = this._tabID ? 'tab' : 'pane';
+					let timing = Date.now() - this._jurisLitInitStarted;
+					let message = `Juris-Lit note editor ${label} startup: total=${timing}ms`;
+					Zotero.debug(message, 5);
+					Zotero.JurisLitPerfLog?.write(message);
 					this._resolveInitPromise();
 					return;
 				}

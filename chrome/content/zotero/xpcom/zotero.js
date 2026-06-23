@@ -73,6 +73,54 @@ const { CommandLineOptions } = ChromeUtils.importESModule("chrome://zotero/conte
 	this.isWin;
 	this.initialURL; // used by Schema to show the changelog on upgrades
 	this.Promise = BluebirdShimPromise;
+
+	this.JurisLitPerfLog = {
+		_path: '/home/hawisherd/juris-lit/tmp/juris-lit-snapshot-perf.log',
+		_loadBannerWritten: false,
+
+		write(message) {
+			try {
+				let file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+				file.initWithPath(this._path);
+
+				let parent = file.parent;
+				if (!parent.exists()) {
+					parent.create(Ci.nsIFile.DIRECTORY_TYPE, 0o755);
+				}
+				else if (!parent.isDirectory()) {
+					throw new Error(`Perf log parent path is not a directory: ${parent.path}`);
+				}
+
+				let fos = Cc["@mozilla.org/network/file-output-stream;1"]
+					.createInstance(Ci.nsIFileOutputStream);
+				fos.init(file, 0x02 | 0x08 | 0x10, 0o664, 0);
+
+				let os = Cc["@mozilla.org/intl/converter-output-stream;1"]
+					.createInstance(Ci.nsIConverterOutputStream);
+				os.init(fos, "UTF-8", 4096, "?".charCodeAt(0));
+				os.writeString(`${new Date().toISOString()}\t${message}\n`);
+				os.close();
+			}
+			catch (e) {
+				try {
+					Zotero.debug(`Failed to write Juris-Lit perf log: ${e}`);
+				}
+				catch (_) {
+					dump(`Failed to write Juris-Lit perf log: ${e}\n`);
+				}
+			}
+		},
+
+		writeLoadBanner() {
+			if (this._loadBannerWritten) {
+				return;
+			}
+			this._loadBannerWritten = true;
+			this.write('=======JURIS-LIT LOAD=======');
+		}
+	};
+
+	this.JurisLitPerfLog.writeLoadBanner();
 	
 	this.getMainWindow = function () {
 		return Services.wm.getMostRecentWindow("navigator:browser");

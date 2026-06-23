@@ -204,6 +204,9 @@
 
 		set usePreview(val) {
 			this.toggleAttribute('data-use-preview', val);
+			if (val && this._body && !this._preview) {
+				this._initPreview();
+			}
 		}
 
 		get tabType() {
@@ -250,6 +253,9 @@
 			this.initCollapsibleSection();
 
 			this._body = this.querySelector('.body');
+			if (this.usePreview) {
+				this._initPreview();
+			}
 
 			this._id('url').addEventListener('contextmenu', this._handleURLContextMenu);
 
@@ -748,6 +754,9 @@
 		}
 
 		_initPreview() {
+			if (this._preview) {
+				return;
+			}
 			this._preview = document.createXULElement('attachment-preview');
 			this._preview.setAttribute('tabindex', '0');
 			this._preview.setAttribute('data-l10n-id', 'attachment-preview');

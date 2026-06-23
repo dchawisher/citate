@@ -31,6 +31,8 @@
 	}
 
 	class AttachmentPreview extends ItemPaneSectionElementBase {
+		static _persistentSnapshotPreview = null;
+
 		static fileTypeMap = {
 			// TODO: support video and audio
 			// 'video/mp4': 'video',
@@ -45,6 +47,7 @@
 
 			this._item = null;
 			this._reader = null;
+			this._instanceID = Zotero.Utilities.randomString();
 			this._initializePromise = Zotero.Promise.defer();
 			this._previewInitializePromise = Zotero.Promise.defer();
 			this._nextPreviewInitializePromise = Zotero.Promise.defer();
@@ -120,13 +123,6 @@
 				transparent="transparent"
 				src="resource://zotero/reader/reader.html"
 				flex="1"/>
-			<browser id="next-preview"
-				tooltip="iframeTooltip"
-				type="content"
-				primary="true"
-				transparent="transparent"
-				src="resource://zotero/reader/reader.html"
-				flex="1"/>
 			<html:img id="image-preview" class="media-preview"></html:img>
 			<html:span class="icon"></html:span>
 			<html:div class="btn-container">
@@ -156,6 +152,11 @@
 
 		set item(val) {
 			this._item = (val instanceof Zotero.Item && val.isFileAttachment()) ? val : null;
+		}
+
+		disconnectedCallback() {
+			this._writeSnapshotLifecycleLog("disconnected");
+			super.disconnectedCallback?.();
 		}
 
 		get previewType() {
@@ -232,11 +233,9 @@
 			if (this.innerHTML === "") {
 				let content = document.importNode(this.lazyContent, true);
 				this.append(content);
-				// Block any tasks until readers are initialized
-				Promise.all([
-					this._previewInitializePromise.promise,
-					this._nextPreviewInitializePromise.promise
-				]).then(() => {
+				// Block tasks only on the active preview browser. A spare browser
+				// can preload after the first render without delaying startup.
+				this._previewInitializePromise.promise.then(() => {
 					this._initializePromise.resolve();
 				});
 			}
@@ -300,22 +299,33 @@
 		 * @returns {Promise<void>}
 		 */
 		async render() {
+			let started = Date.now();
+			let itemID = this._item?.id;
+			let previewType = this.previewType;
 			this._lastTask = {
 				type: "render",
 				uid: `${Date.now()}-${Math.random()}`,
 				data: {
-					itemID: this._item?.id,
-					previewType: this.previewType
+					itemID,
+					previewType
 				}
 			};
-			this._debug(`Queue render task, itemID: ${this._item?.id}, previewType: ${this.previewType}`);
+			this._debug(`Queue render task, itemID: ${itemID}, previewType: ${previewType}`);
 			await this._processTask();
+			if (previewType === "snapshot") {
+				let message = `Juris-Lit attachment preview render request: `
+					+ `total=${Date.now() - started}ms, `
+					+ `status=${this.getAttribute("data-preview-status")}`;
+				Zotero.debug(message, 5);
+				Zotero.JurisLitPerfLog?.write(message);
+			}
 		}
 
 		/**
 		 * Queue a discard task
 		 */
 		async discard() {
+			this._writeSnapshotLifecycleLog("discard queued");
 			this._lastTask = {
 				type: "discard",
 				uid: `${Date.now()}-${Math.random()}`,
@@ -325,11 +335,22 @@
 		}
 
 		async deferredDiscard(timeout = 3000) {
+			if (this._reader?.type === "snapshot") {
+				this._debug("Deferred discard skipped for persistent snapshot preview");
+				Zotero.JurisLitPerfLog?.write("Juris-Lit attachment preview snapshot deferred discard: skipped=true, timing=immediate");
+				return false;
+			}
 			return new Promise((resolve) => {
 				let currentTaskUID = this._lastTaskUID;
 				this._debug(`Deferred discard called, current task: ${this._lastTaskUID}, timeout: ${timeout}ms`);
 				setTimeout(async () => {
 					if (!this.initialized) {
+						resolve(false);
+						return;
+					}
+					if (this._reader?.type === "snapshot") {
+						this._debug("Deferred discard aborted for persistent snapshot preview");
+						Zotero.JurisLitPerfLog?.write("Juris-Lit attachment preview snapshot deferred discard: skipped=true, timing=timeout");
 						resolve(false);
 						return;
 					}
@@ -384,16 +405,21 @@
 				return;
 			}
 
+			let started = Date.now();
+			let initStarted = Date.now();
 			await this._initializePromise.promise;
+			let initWait = Date.now() - initStarted;
 
 			this._isWaitingForTask = true;
 
 			// Wait for the current render/discard to finish
+			let queueStarted = Date.now();
 			let i = 0;
 			while (i < 300 && (this._isRendering || this._isDiscarding || this._isProcessingTask)) {
 				await Zotero.Promise.delay(10);
 				i++;
 			}
+			let queueWait = Date.now() - queueStarted;
 
 			this._debug("Current task finished, processing new task");
 
@@ -418,6 +444,7 @@
 
 			this._debug(`Processing task ${task.type} (${uid})`);
 
+			let taskRunStarted = Date.now();
 			try {
 				switch (task.type) {
 					case "render":
@@ -438,6 +465,15 @@
 			this._isDiscarding = false;
 
 			this._debug(`Task ${task.type} (${uid}) processed`);
+			if (task.type === "render" && task.data?.previewType === "snapshot") {
+				let message = `Juris-Lit attachment preview process task: `
+					+ `initWait=${initWait}ms, `
+					+ `queueWait=${queueWait}ms, `
+					+ `taskRun=${Date.now() - taskRunStarted}ms, `
+					+ `total=${Date.now() - started}ms`;
+				Zotero.debug(message, 5);
+				Zotero.JurisLitPerfLog?.write(message);
+			}
 		}
 
 		/**
@@ -452,6 +488,7 @@
 				return;
 			}
 
+			let started = Date.now();
 			this._debug(`Rendering item ${itemID}, previewType: ${previewType}`);
 
 			// Capture the current task UID to detect zombie renders.
@@ -462,19 +499,35 @@
 
 			this._isRendering = true;
 			let success = false;
+			let renderMode = "cold";
+			let swapEligible = false;
+			let previousReaderInitialized = this._isReaderInitialized;
+			let previousReaderType = this._reader?.type || "none";
 
 			try {
-				// Discard the current preview.
-				await this._processDiscard();
+				if (previewType === "snapshot") {
+					this._writeSnapshotLifecycleLog("render start", `targetItemID=${itemID}`);
+				}
+				let canSwapSnapshot = previewType === "snapshot"
+					&& this._isReaderInitialized
+					&& this._reader?.type === "snapshot";
+				swapEligible = canSwapSnapshot;
+				renderMode = canSwapSnapshot ? "swap" : "cold";
+				if (!canSwapSnapshot) {
+					// Discard the current preview.
+					await this._processDiscard();
+				}
 
-				this._debug(`Discard finished, rendering item ${itemID}`);
+				this._debug(`${canSwapSnapshot ? "Swap path ready" : "Discard finished"}, rendering item ${itemID}`);
 	
 				this._tryAbortRender(itemID);
 	
 				let item = Zotero.Items.get(itemID);
 				if (previewType !== "file" && await item.fileExists()) {
 					if (this.isReaderType) {
-						success = await this._renderReader(itemID);
+						let result = await this._renderReader(itemID, { swap: canSwapSnapshot });
+						success = result.success;
+						renderMode = result.mode;
 					}
 					else if (this.isMediaType) {
 						success = await this._renderMedia(itemID);
@@ -487,6 +540,7 @@
 				this.setAttribute("data-preview-type", this.previewType);
 	
 				this._lastRenderID = itemID;
+				this._preloadNextPreview();
 
 				this._debug(`Render not aborted, item ${itemID}`);
 			}
@@ -506,6 +560,18 @@
 				this._isRendering = false;
 
 				this._debug(`Render processed, item ${itemID} ${success ? "succeeded" : "failed"}`);
+				if (previewType === "snapshot") {
+					let message = `Juris-Lit attachment preview snapshot render: `
+						+ `mode=${renderMode}, `
+						+ `swapEligible=${swapEligible}, `
+						+ `previousReaderInitialized=${previousReaderInitialized}, `
+						+ `previousReaderType=${previousReaderType}, `
+						+ `total=${Date.now() - started}ms, `
+						+ `success=${success}, `
+						+ `current=${this._lastTaskUID === taskUID}`;
+					Zotero.debug(message, 5);
+					Zotero.JurisLitPerfLog?.write(message);
+				}
 			}
 		}
 
@@ -530,9 +596,13 @@
 			}
 
 			this._debug("Discard preview");
+			this._writeSnapshotLifecycleLog("process discard start");
 
 			this._isDiscarding = true;
 			if (this._reader) {
+				if (AttachmentPreview._persistentSnapshotPreview === this) {
+					AttachmentPreview._persistentSnapshotPreview = null;
+				}
 				let _reader = this._reader;
 				this._reader = null;
 				try {
@@ -555,16 +625,20 @@
 				if (readyState === "interactive" || readyState === "complete") {
 					this._nextPreviewInitializePromise.resolve();
 				}
+				await this._nextPreviewInitializePromise.promise;
+			}
+			else {
+				this._previewInitializePromise = Zotero.Promise.defer();
+				let content = document.importNode(this.nextPreview, true);
+				let preview = content.querySelector("#next-preview");
+				preview.id = "preview";
+				this.prepend(content);
+				await this._previewInitializePromise.promise;
 			}
 			this._debug("Preview discarded");
 
-			// Preload a new next-preview
-			await this._nextPreviewInitializePromise.promise;
 			this._nextPreviewInitializePromise = Zotero.Promise.defer();
-
-			this._debug("Next preview initialized");
-
-			this._id("preview")?.after(this.nextPreview);
+			this._preloadNextPreview();
 			this.setPreviewStatus("loading");
 
 			// Clean up after discarding
@@ -573,6 +647,13 @@
 			this._isReaderInitialized = false;
 
 			this._debug("Discard processed");
+		}
+
+		_preloadNextPreview() {
+			if (this._id("next-preview")) {
+				return;
+			}
+			this._id("preview")?.after(this.nextPreview);
 		}
 
 		async openAttachment(event) {
@@ -650,12 +731,14 @@
 		 * Render the reader for the given item
 		 * @throws {PreviewRenderAbortError}
 		 * @param {number} itemID
+		 * @param {Object} [options]
+		 * @param {boolean} [options.swap=false]
 		 */
-		async _renderReader(itemID) {
+		async _renderReader(itemID, { swap = false } = {}) {
 			this.setPreviewStatus("loading");
-			// This only need to be awaited during first load.
-			// _initializePromise (awaited in _processTask) already ensures both
-			// preview and next-preview are ready on first load.
+			// This only needs to be awaited during first load.
+			// _initializePromise (awaited in _processTask) ensures the active
+			// preview browser is ready on first load.
 			await this._previewInitializePromise.promise;
 
 			this._tryAbortRender(itemID);
@@ -669,18 +752,64 @@
 
 			this._debug(`Loading preview render for item id ${itemID}, iframe is ${preview}`);
 
-			// The reader will be initialized if the operation is not aborted before this point
-			// and we'll need to discard the reader even if the operation is not finished
-			this._isReaderInitialized = true;
-			this._reader = await Zotero.Reader.openPreview(itemID, preview);
+			let mode = swap ? "swap" : "cold";
+			if (swap) {
+				success = await this._reader.swapItem(itemID, {});
+				if (!success) {
+					mode = "cold";
+					await this._processDiscard();
+					await this._previewInitializePromise.promise;
+					this._tryAbortRender(itemID);
+					preview = this._id("preview");
+				}
+			}
 
-			this._tryAbortRender(itemID);
+			if (!success) {
+				// The reader will be initialized if the operation is not aborted before this point
+				// and we'll need to discard the reader even if the operation is not finished
+				this._isReaderInitialized = true;
+				this._reader = await Zotero.Reader.openPreview(itemID, preview);
 
-			success = await this._reader._open({});
+				this._tryAbortRender(itemID);
+
+				success = await this._reader._open({});
+			}
+			if (success && this._reader?.type === "snapshot") {
+				AttachmentPreview._persistentSnapshotPreview = this;
+				this._writeSnapshotLifecycleLog("registered persistent snapshot reader", `mode=${mode}`);
+			}
 			
 			prev && (prev.disabled = true);
 			next && (next.disabled = false);
-			return success;
+			return { success, mode };
+		}
+
+		_writeSnapshotLifecycleLog(event, extra = "") {
+			try {
+				let source = AttachmentPreview._persistentSnapshotPreview;
+				let pane = this.closest("[data-pane]")?.dataset?.pane || "none";
+				let message = `Juris-Lit attachment preview lifecycle: `
+					+ `event=${event}, `
+					+ `instance=${this._instanceID}, `
+					+ `pane=${pane}, `
+					+ `connected=${this.isConnected}, `
+					+ `itemID=${this._item?.id || "none"}, `
+					+ `previewType=${this.previewType}, `
+					+ `readerType=${this._reader?.type || "none"}, `
+					+ `readerInitialized=${this._isReaderInitialized}, `
+					+ `lastRenderID=${this._lastRenderID || "none"}, `
+					+ `status=${this.getAttribute("data-preview-status") || "none"}, `
+					+ `persistentInstance=${source?._instanceID || "none"}, `
+					+ `persistentConnected=${source?.isConnected ?? "n/a"}, `
+					+ `persistentReaderType=${source?._reader?.type || "none"}, `
+					+ `persistentInitialized=${source?._isReaderInitialized ?? "n/a"}`
+					+ (extra ? `, ${extra}` : "");
+				Zotero.debug(message, 5);
+				Zotero.JurisLitPerfLog?.write(message);
+			}
+			catch (e) {
+				Zotero.debug(`Unable to write Juris-Lit attachment preview lifecycle log: ${e}`, 5);
+			}
 		}
 
 		async _renderMedia() {
@@ -698,7 +827,7 @@
 				}
 				media.id = mediaID;
 				media.classList.add("media-preview");
-				this._id("next-preview").after(media);
+				(this._id("next-preview") || this._id("preview")).after(media);
 			}
 			media.onload = () => {
 				mediaLoadPromise.resolve();
@@ -715,7 +844,7 @@
 				// a next-preview promoted by _processDiscard before its
 				// DOMContentLoaded fired. Resolve that promise too so
 				// _processDiscard doesn't hang awaiting it.
-				if (!this._id("next-preview")) {
+				if (this._isDiscarding && !this._id("next-preview")) {
 					this._nextPreviewInitializePromise.resolve();
 				}
 			}

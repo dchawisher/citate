@@ -643,15 +643,14 @@ class ReaderInstance {
 		}, this._iframeWindow, { cloneFunctions: true }));
 		if (snapshotOpenTiming) {
 			let now = Date.now();
-			Zotero.debug(
-				`Zotero snapshot reader ${preview ? 'preview' : 'tab'} startup: `
+			let message = `Zotero snapshot reader ${preview ? 'preview' : 'tab'} startup: `
 				+ `data=${snapshotOpenTiming.data - snapshotOpenTiming.start}ms, `
 				+ `annotations=${snapshotOpenTiming.annotations - snapshotOpenTiming.data}ms, `
 				+ `setup=${snapshotOpenTiming.setup - snapshotOpenTiming.annotations}ms, `
 				+ `create=${now - snapshotOpenTiming.setup}ms, `
-				+ `total=${now - snapshotOpenTiming.start}ms`,
-				5
-			);
+				+ `total=${now - snapshotOpenTiming.start}ms`;
+			Zotero.debug(message, 5);
+			Zotero.JurisLitPerfLog?.write(message);
 		}
 
 		this._resolveInitPromise();
@@ -813,7 +812,7 @@ class ReaderInstance {
 
 	async reload() {
 		let data = await this._getData();
-		this._internalReader.reload(Components.utils.cloneInto(data, this._iframeWindow));
+		await this._internalReader.reload(Components.utils.cloneInto(data, this._iframeWindow));
 	}
 
 	async transferFromPDF() {
@@ -2410,11 +2409,8 @@ class ReaderPreview extends ReaderInstance {
 		this._iframe = options.iframe;
 		this._iframeWindow = this._iframe.contentWindow;
 		this._iframeWindow.addEventListener('error', event => Zotero.logError(event.error));
-		this._snapshotPreviewContentBounds = null;
-		this._snapshotPreviewDefaultWidth = null;
-		this._snapshotPreviewCondensedBlocks = null;
-		this._snapshotPreviewCondensedBlocksDocument = null;
-		this._snapshotPreviewExpanded = false;
+		this._snapshotPreviewWindow = null;
+		this._resetSnapshotPreviewState();
 		this._wrapConsole();
 	}
 
@@ -2432,20 +2428,8 @@ class ReaderPreview extends ReaderInstance {
 
 			let win = this._internalReader._primaryView._iframeWindow;
 			if (this._type === "snapshot") {
-				this._snapshotPreviewExpanded = false;
-				this._snapshotPreviewContentBounds = null;
-				this._snapshotPreviewDefaultWidth = null;
-				this._snapshotPreviewCondensedBlocks = null;
-				this._snapshotPreviewCondensedBlocksDocument = null;
-				win.addEventListener(
-					"resize", this.updateSnapshotAttr, true);
-				win.addEventListener("blur", this._handleSnapshotPreviewBlur, true);
-				win.addEventListener("copy", this._handleSnapshotPreviewCopy, true);
-				win.addEventListener("keydown", this._handleSnapshotPreviewKeyDown, true);
-				win.addEventListener("mousedown", this._handleSnapshotPreviewPointerEvent, true);
-				win.addEventListener("mouseup", this._handleSnapshotPreviewPointerEvent, true);
-				win.addEventListener("click", this._handleSnapshotPreviewPointerEvent, true);
-				win.addEventListener("dblclick", this._handleSnapshotPreviewDoubleClick, true);
+				this._resetSnapshotPreviewState();
+				this._attachSnapshotPreviewHandlers(win);
 			}
 			else if (this._type === "pdf") {
 				let viewer = win?.PDFViewerApplication?.pdfViewer;
@@ -2480,24 +2464,187 @@ class ReaderPreview extends ReaderInstance {
 		}
 	}
 
+	_resetSnapshotPreviewState() {
+		this._snapshotPreviewContentBounds = null;
+		this._snapshotPreviewDefaultWidth = null;
+		this._snapshotPreviewCondensedBlocks = null;
+		this._snapshotPreviewCondensedBlocksDocument = null;
+		this._snapshotPreviewExpanded = false;
+	}
+
+	_getSnapshotPreviewWindow() {
+		return this._internalReader?._primaryView?._iframeWindow;
+	}
+
+	_getSnapshotDocumentSignature(win = this._getSnapshotPreviewWindow()) {
+		let text = win?.document?.body?.textContent || "";
+		let hash = 0;
+		for (let i = 0; i < text.length; i++) {
+			hash = ((hash * 31) + text.charCodeAt(i)) >>> 0;
+		}
+		return `${text.length}:${hash.toString(16)}`;
+	}
+
+	_attachSnapshotPreviewHandlers(win = this._getSnapshotPreviewWindow()) {
+		if (!win || this._snapshotPreviewWindow === win) {
+			return;
+		}
+		this._detachSnapshotPreviewHandlers();
+		win.addEventListener("resize", this.updateSnapshotAttr, true);
+		win.addEventListener("blur", this._handleSnapshotPreviewBlur, true);
+		win.addEventListener("copy", this._handleSnapshotPreviewCopy, true);
+		win.addEventListener("keydown", this._handleSnapshotPreviewKeyDown, true);
+		win.addEventListener("mousedown", this._handleSnapshotPreviewPointerEvent, true);
+		win.addEventListener("mouseup", this._handleSnapshotPreviewPointerEvent, true);
+		win.addEventListener("click", this._handleSnapshotPreviewPointerEvent, true);
+		win.addEventListener("dblclick", this._handleSnapshotPreviewDoubleClick, true);
+		this._snapshotPreviewWindow = win;
+	}
+
+	_detachSnapshotPreviewHandlers(win = this._snapshotPreviewWindow) {
+		if (!win) {
+			return;
+		}
+		try {
+			win.removeEventListener("resize", this.updateSnapshotAttr, true);
+			win.removeEventListener("blur", this._handleSnapshotPreviewBlur, true);
+			win.removeEventListener("copy", this._handleSnapshotPreviewCopy, true);
+			win.removeEventListener("keydown", this._handleSnapshotPreviewKeyDown, true);
+			win.removeEventListener("mousedown", this._handleSnapshotPreviewPointerEvent, true);
+			win.removeEventListener("mouseup", this._handleSnapshotPreviewPointerEvent, true);
+			win.removeEventListener("click", this._handleSnapshotPreviewPointerEvent, true);
+			win.removeEventListener("dblclick", this._handleSnapshotPreviewDoubleClick, true);
+		}
+		catch (e) {
+			if (!e.message?.includes("can't access dead object")) {
+				Zotero.logError(e);
+			}
+		}
+		if (win === this._snapshotPreviewWindow) {
+			this._snapshotPreviewWindow = null;
+		}
+	}
+
+	async swapItem(itemID, { state, location = {}, secondViewState } = {}) {
+		let started = Date.now();
+		let bucketStarted = started;
+		let timings = {};
+		let success = false;
+		let previousItemID = this._item?.id || "none";
+		let previousItemKey = this._item?.key || "none";
+		let targetItemKey = "none";
+		let dataURL = "none";
+		let loadedBase = "none";
+		let loadedURL = "none";
+		let docSignature = "none";
+		let mark = (name) => {
+			timings[name] = Date.now() - bucketStarted;
+			bucketStarted = Date.now();
+		};
+		let time = name => timings[name] === undefined ? 'n/a' : `${timings[name]}ms`;
+
+		try {
+			if (this._type !== "snapshot" || !this._internalReader) {
+				throw new Error("ReaderPreview.swapItem only supports initialized snapshot previews");
+			}
+
+			await this._flushState();
+			mark('flush');
+
+			this._detachSnapshotPreviewHandlers();
+
+			let item = Zotero.Items.get(itemID);
+			if (!item || item.attachmentReaderType !== "snapshot") {
+				throw new Error(`Cannot swap snapshot preview to unsupported attachment ${itemID}`);
+			}
+			targetItemKey = item.key;
+
+			this._item = item;
+			this._type = item.attachmentReaderType;
+
+			let data = await this._getData();
+			dataURL = data.url || "none";
+			mark('data');
+
+			let primaryViewState = state || (await this._getState());
+			mark('state');
+
+			let annotationItems = this._item.getAnnotations();
+			let annotations = (await Promise.all(annotationItems.map(x => this._getAnnotation(x)))).filter(x => x);
+			this.annotationItemIDs = annotationItems.map(x => x.id);
+			mark('annotations');
+
+			this._resetSnapshotPreviewState();
+			let reloadOptions = {
+				primaryViewState,
+				location,
+				annotations
+			};
+			if (secondViewState !== undefined) {
+				reloadOptions.secondaryViewState = secondViewState;
+			}
+			await this._internalReader.reload(
+				Components.utils.cloneInto(data, this._iframeWindow),
+				Components.utils.cloneInto(reloadOptions, this._iframeWindow)
+			);
+			mark('reload');
+
+			let ready = await this._waitForInternalReader();
+			mark('ready');
+			if (!ready) {
+				throw new Error(`Timed out waiting for swapped snapshot preview ${itemID}`);
+			}
+
+			let semanticStarted = Date.now();
+			await this._applySemanticSnapshotCSS();
+			let win = this._getSnapshotPreviewWindow();
+			if (!win?.document) {
+				throw new Error(`Swapped snapshot preview ${itemID} did not create a view document`);
+			}
+			loadedBase = win.document.head.querySelector('base')?.href || "none";
+			loadedURL = win.document.location.href || "none";
+			docSignature = this._getSnapshotDocumentSignature(win);
+			this._injectCSS(
+				win.document,
+				ReaderPreview.CSS[this._type]
+			);
+			this._attachSnapshotPreviewHandlers(win);
+			this._refreshSnapshotPreviewMode(win);
+			timings.semantic = Date.now() - semanticStarted;
+			success = true;
+			return true;
+		}
+		catch (e) {
+			Zotero.warn(`Failed to swap preview for attachment ${itemID}: ${String(e)}`);
+			return false;
+		}
+		finally {
+			let message = `Juris-Lit snapshot preview swap: `
+				+ `fromItemID=${previousItemID}, `
+				+ `fromKey=${previousItemKey}, `
+				+ `toItemID=${itemID}, `
+				+ `toKey=${targetItemKey}, `
+				+ `dataURL=${dataURL}, `
+				+ `loadedBase=${loadedBase}, `
+				+ `loadedURL=${loadedURL}, `
+				+ `docSignature=${docSignature}, `
+				+ `flush=${time('flush')}, `
+				+ `data=${time('data')}, `
+				+ `state=${time('state')}, `
+				+ `annotations=${time('annotations')}, `
+				+ `reload=${time('reload')}, `
+				+ `ready=${time('ready')}, `
+				+ `semantic=${time('semantic')}, `
+				+ `total=${Date.now() - started}ms, `
+				+ `success=${success}`;
+			Zotero.debug(message, 5);
+			Zotero.JurisLitPerfLog?.write(message);
+		}
+	}
+
 	uninit() {
 		if (this._type === "snapshot") {
-			this._internalReader?._primaryView?._iframeWindow.removeEventListener(
-				"resize", this.updateSnapshotAttr, true);
-			this._internalReader?._primaryView?._iframeWindow.removeEventListener(
-				"blur", this._handleSnapshotPreviewBlur, true);
-			this._internalReader?._primaryView?._iframeWindow.removeEventListener(
-				"copy", this._handleSnapshotPreviewCopy, true);
-			this._internalReader?._primaryView?._iframeWindow.removeEventListener(
-				"keydown", this._handleSnapshotPreviewKeyDown, true);
-			this._internalReader?._primaryView?._iframeWindow.removeEventListener(
-				"mousedown", this._handleSnapshotPreviewPointerEvent, true);
-			this._internalReader?._primaryView?._iframeWindow.removeEventListener(
-				"mouseup", this._handleSnapshotPreviewPointerEvent, true);
-			this._internalReader?._primaryView?._iframeWindow.removeEventListener(
-				"click", this._handleSnapshotPreviewPointerEvent, true);
-			this._internalReader?._primaryView?._iframeWindow.removeEventListener(
-				"dblclick", this._handleSnapshotPreviewDoubleClick, true);
+			this._detachSnapshotPreviewHandlers();
 		}
 		else if (this._type === "pdf") {
 			this._internalReader?._primaryView?._iframeWindow.removeEventListener(
@@ -2791,10 +2938,9 @@ class ReaderPreview extends ReaderInstance {
 		this.updateSnapshotAttr();
 		this._internalReader?._primaryView?._handleViewUpdate(false);
 		if (started && this._isSemanticSnapshotDocument(win.document)) {
-			Zotero.debug(
-				`Juris-Lit semantic snapshot preview refresh took ${Date.now() - started}ms`,
-				5
-			);
+			let message = `Juris-Lit semantic snapshot preview refresh took ${Date.now() - started}ms`;
+			Zotero.debug(message, 5);
+			Zotero.JurisLitPerfLog?.write(message);
 		}
 	}
 

@@ -60,6 +60,15 @@ breakage is attributable to our diff and not the environment.
   pinned Zotero commit. After dependencies and locales are present, rebuilds should generally
   work from local files.
 
+### Reader submodule builds
+- `reader` is a submodule whose runtime files are staged into `build/resource/reader` by
+  `js-build/reader.js`. Do not hand-edit the generated runtime files.
+- Local dirty submodule changes must affect the reader build signature. Otherwise the builder
+  can reuse a prebuilt bundle for the clean submodule commit and make source changes appear
+  ineffective.
+- The reader webpack build may need network access the first time it runs: `npm ci` fetches
+  dependencies before `npm run build:zotero` produces `reader/build/zotero`.
+
 ### Translator submodule development
 - `translators` is intentionally pointed at `https://github.com/dchawisher/translators.git`,
   not upstream Zotero, because Juris-Lit carries legal-source translators that are not meant
