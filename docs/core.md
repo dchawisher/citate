@@ -1,0 +1,452 @@
+# Core Changes
+
+This file records Juris-Lit changes made directly in the Zotero core tree. See
+the sibling submodule docs for changes that live in `translators`, `reader`,
+`note-editor`, or `app/modules/zotero-word-for-windows-integration`.
+
+## Citation Processor Direction
+
+Date: 2026-06-17
+
+Juris-Lit adopted the Juris-M CSL-M citeproc path rather than stock CSL plus a
+pre-render normalization hook.
+
+Rationale:
+
+- The required US legal output depends on Juris-M behavior beyond ordinary CSL
+  conditionals: legal locator parsing, jurisdiction/court abbreviation lookup,
+  reporter-driven variable quashing, and CSL-M legal variables.
+- The project uses Juris-M's real legal data model. Fields and item types that
+  are real Juris-M schema entries should be real Juris-Lit fields and item
+  types, not `Extra` prototypes.
+- Modular styles are not an immediate product goal. The processor can retain
+  dormant CSL-M module hooks, but Juris-Lit does not port Juris-M's old
+  style-module UI.
+
+Implementation direction:
+
+- `chrome/content/zotero/xpcom/citeproc.js` is the vendored citeproc-js/CSL-M
+  processor surface for Juris-Lit legal citation behavior. Treat it as the
+  legal-citation processor surface and avoid replacing or refactoring it unless
+  a specific processor bug requires it.
+- `chrome/content/zotero/xpcom/cite.js` wires Zotero item data, abbreviation
+  loading, and style-module hooks into the processor.
+- Citation-output changes should have focused fixtures in `test/tests/citeTest.js`
+  or another narrow cite/style test file.
+- Juris-M schema additions are merged into the Zotero 9.0.5 schema baseline,
+  preserving Zotero 9 fields/types that are not present in Juris-M's older
+  schema.
+- Bundled US jurisdiction maps and abbreviation data should come from frozen
+  Juris-M data sources with provenance, not hardcoded citation code.
+
+## Abbreviations And Style Modules
+
+`chrome/content/zotero/xpcom/cite.js` wires Juris-M-compatible legal
+abbreviations into citeproc. It loads bundled Juris-M abbreviation JSON, local
+Juris-Lit abbreviation JSON, and imported Juris-M abbreviation data.
+
+The abbreviation importer understands Juris-M `abbrevs-filter.sqlite` by
+joining the `abbreviations`, `list`, `jurisdiction`, `category`, and `strings`
+tables. The important data is not just raw string pairs: the joined list,
+jurisdiction, and category determine how citeproc can use each pair.
+
+Citation rendering preloads relevant abbreviation entries before citeproc
+renders a cluster, following the Juris-M Abbrevs Filter architecture. This is
+what lets reporter abbreviations with markers such as `!authority>>>N.C.`
+suppress later court/authority output.
+
+`style-modules` is now a Zotero data-directory subdirectory, sibling to
+`styles`, and `cite.js` exposes a `retrieveStyleModule(jurisdiction, preference)`
+hook for CSL-M legal style modules.
+
+The Style Editor has an `Abbreviations...` entry point that opens a rebuilt
+Zotero-9-era abbreviation UI. Do not port Juris-M's old XUL UI directly; keep
+the UI native to this fork.
+
+## Legal Section Formatting
+
+Date: 2026-06-24
+
+Scope:
+
+- Stored `section` values on `legislation` and `regulation` CSL items.
+- Statute and regulation sources rendered by `styles/litigation-indigo.csl`.
+- No schema, database, or public API changes.
+- Citation-dialog locators and future citation-time combining of separate legal
+  items remain separate concerns.
+
+Implementation:
+
+- `CSL.Util.LegalSectionFormatter` in `citeproc.js` strips leading user-entered
+  section labels and formats stored legal section text before the generic number
+  parser sees it.
+- `CSL.Engine.prototype.processNumber()` short-circuits only for
+  `realVariable === "section"` on `legislation` and `regulation` items. It
+  stores one non-collapsible shadow-number value with the formatted section text
+  and a controlled plural flag.
+- `styles/litigation-indigo.csl` renders statute and regulation sections with
+  `<label variable="section" form="symbol"/>` plus `<number variable="section"/>`,
+  so citeproc decides whether the label is `§` or `§§`.
+
+Input rules:
+
+- ASCII hyphen is literal inside stored legal section numbers. It is not a range
+  marker for the stored `section` field.
+- Unicode en dash is the explicit range marker.
+- Comma is the explicit multiple-section marker.
+- Leading labels are stripped before formatting: `§`, `§§`, `sec.`, `secs.`,
+  `section`, and `sections`.
+- If the stored section has neither comma nor en dash after label stripping, it
+  is singular.
+
+Output examples:
+
+| Stored section | Rendered section |
+| --- | --- |
+| `90-21.11` | `§ 90-21.11` |
+| `160A-105` | `§ 160A-105` |
+| `90-21.11–90-21.12` | `§§ 90-21.11–21.12` |
+| `90-21.11, 90-21.12` | `§§ 90-21.11, -21.12` |
+| `160A-105–160A-106` | `§§ 160A-105–106` |
+| `160A-105, 160A-106` | `§§ 160A-105, -106` |
+| `21.11, 21.12` | `§§ 21.11, .12` |
+| `90-21.11, 131E-79` | `§§ 90-21.11, 131E-79` |
+
+Compaction rules:
+
+- For hyphenated code sections sharing the same prefix before the first hyphen,
+  range endpoints drop `prefix-`.
+- For comma-list entries with that same hyphen prefix, later entries drop only
+  `prefix`, preserving the leading hyphen.
+- If the hyphen-prefix rule does not apply, the formatter uses shared text
+  through the final shared punctuation mark as a secondary compaction strategy.
+- If no safe shared prefix exists, later sections render in full.
+
+Regression coverage:
+
+- `test/tests/citeTest.js` has focused Juris-Lit legal-section fixtures covering
+  singular hyphenated sections, comma lists, en dash ranges, typed labels,
+  secondary punctuation compaction, no-common-prefix fallback, and the regulation
+  path.
+- Sandbox-safe checks used for this change were JavaScript syntax checks,
+  `git diff --check`, and a direct Node VM smoke test of
+  `CSL.Util.LegalSectionFormatter`.
+- The full focused Zotero cite test is display-bound in the Codex sandbox; the
+  attempted command was
+  `CI=1 test/runtests.sh -b -g "Juris-Lit legal sections" citeTest.js`.
+
+## Litigation Indigo Style Audit
+
+This audit maps each CSL item type in Zotero's schema to the current
+`styles/litigation-indigo.csl` behavior. The checks use The Indigo Book 2.0 from
+`tmp/Indigo Book 2.0.html` as the mechanical baseline, then apply the project's
+concision rules from `litigation-csl.md`.
+
+Bibliography entries use the same full-citation content as first citations,
+except that case names and authors break onto their own line where the style has
+a separate author/name component. The comma that would follow the case name or
+author in an inline full citation is retained immediately before that line
+break. Bibliography entries do not render hereinafter definitions.
+
+The style does not currently define square-bracketed hereinafters in first
+citations. It may use an explicit `hereinafter` value as a short form after the
+source has been cited, but document-level logic should decide later whether a
+definition belongs in the first citation.
+
+Legal authorities:
+
+| CSL type | First citation | Subsequent or near-note citation | Bibliography |
+| --- | --- | --- | --- |
+| `legal_case` | Italic case name, reporter or vendor-neutral source, locator, court/date tail, history if present. Locator and tail are separated by a space. | Short case name, reporter; if no locator is supplied, keep the first page. If a locator is supplied, use `at` for pages and symbols for sections/paragraphs. | Same full content, with case name on its own line and no hereinafter bracket. |
+| `legislation` | Code number, code, section only. No year or source tail. | Same as first citation. | Same as first citation. |
+| `regulation` | Code number, code, section only. No year or source tail. | Same as first citation. | Same as first citation. |
+| `bill` | Title if present, bill/source details, locator, year/status tail. | Short title or source details, locator. | Same full content with no hereinafter bracket. |
+
+Important Things:
+
+| CSL type | First citation | Subsequent or near-note citation | Bibliography |
+| --- | --- | --- | --- |
+| `legal_commentary` | Small-caps title, first page, locator. No author and no tail. | Same concise form. | Same content with no hereinafter bracket. |
+| `book` | Author, small-caps title, locator, edition/editor/publisher/year tail. | Small-caps short title, locator. | Same full content with author on its own line and no hereinafter bracket. |
+| `classic` | Same as `book`. | Same as `book`. | Same as `book`. |
+| `standard` | Same as `book`; treated as a durable authority whose title is the Important Thing. | Same as `book`. | Same as `book`. |
+| `treaty` | Signatories as authors, small-caps title, date. No treaty-source tail. | Small-caps short title. | Same full content with signatories on their own line and no hereinafter bracket. |
+
+Normal Things In Important Things:
+
+| CSL type | First citation | Subsequent or near-note citation | Bibliography |
+| --- | --- | --- | --- |
+| `article` with container title | Author, italic article title, small-caps publication title, first page and locator, tail. | Italic short title, locator. | Same full content with author on its own line and no hereinafter bracket. |
+| `article-journal` | Same as `article`; follows Indigo journal mechanics using volume, abbreviated publication title, first page, locator, and year tail. | Italic short title, locator. | Same full content with author on its own line and no hereinafter bracket. |
+| `article-magazine` | Author, italic article title, small-caps magazine title, page and locator, full date, URL if present. | Italic short title, locator. | Same full content with author on its own line and no hereinafter bracket. |
+| `article-newspaper` | Same as `article-magazine`, using newspaper title and full date. | Italic short title, locator. | Same full content with author on its own line and no hereinafter bracket. |
+| `chapter` | Author, italic chapter title, small-caps book title, edition/year tail. | Italic short chapter title, locator. | Same full content with author on its own line and no hereinafter bracket. |
+| `entry-dictionary` | Author if present, italic entry title, small-caps reference title, page and locator, tail. | Italic short entry title, locator. | Same full content with author on its own line and no hereinafter bracket. |
+| `entry-encyclopedia` | Same as `entry-dictionary`. | Same as `entry-dictionary`. | Same as `entry-dictionary`. |
+| `gazette` with container title | Normal Thing in an Important Thing: italic title, small-caps gazette/source title, page and locator, tail. | Italic short title, locator. | Same full content with author/name line break and no hereinafter bracket. |
+| `paper-conference` with container title | Author, italic paper title, small-caps proceedings title, page and locator, tail. | Italic short paper title, locator. | Same full content with author on its own line and no hereinafter bracket. |
+
+Normal Things:
+
+| CSL type | First citation | Subsequent or near-note citation | Bibliography |
+| --- | --- | --- | --- |
+| `broadcast` | Author/producer if present, italic title, locator, tail, URL if present. | Italic short title, locator. | Same full content with author on its own line and no hereinafter bracket. |
+| `dataset` | Same Normal Thing form. | Same Normal Thing short form. | Same Normal Thing bibliography form. |
+| `document` | Same Normal Thing form. Litigation-document specifics should be entered in the title/locator fields until a dedicated litigation-document data model exists. | Same Normal Thing short form. | Same Normal Thing bibliography form. |
+| `graphic` | Same Normal Thing form. | Same Normal Thing short form. | Same Normal Thing bibliography form. |
+| `hearing` | Same Normal Thing form by design; hearings remain italicized, not small-capped. | Same Normal Thing short form. | Same Normal Thing bibliography form. |
+| `interview` | Same Normal Thing form. | Same Normal Thing short form. | Same Normal Thing bibliography form. |
+| `manuscript` | Same Normal Thing form. | Same Normal Thing short form. | Same Normal Thing bibliography form. |
+| `map` | Same Normal Thing form. | Same Normal Thing short form. | Same Normal Thing bibliography form. |
+| `motion_picture` | Same Normal Thing form. | Same Normal Thing short form. | Same Normal Thing bibliography form. |
+| `patent` | Same Normal Thing form, matching the project rule that patents are italicized Normal Things. | Same Normal Thing short form. | Same Normal Thing bibliography form. |
+| `personal_communication` | Same Normal Thing form. | Same Normal Thing short form. | Same Normal Thing bibliography form. |
+| `post` | Author, italic post title, site/forum title, locator, date or last-visited tail, URL. | Italic short title, locator. | Same full content with author on its own line and no hereinafter bracket. |
+| `post-weblog` | Same as `post`. | Same as `post`. | Same as `post`. |
+| `report` | Author, italic report title. No legislative-report tail. | Italic short report title. | Same full content with author on its own line and no hereinafter bracket. |
+| `software` | Same Normal Thing form. | Same Normal Thing short form. | Same Normal Thing bibliography form. |
+| `song` | Same Normal Thing form. | Same Normal Thing short form. | Same Normal Thing bibliography form. |
+| `speech` | Same Normal Thing form. | Same Normal Thing short form. | Same Normal Thing bibliography form. |
+| `thesis` | Same Normal Thing form. | Same Normal Thing short form. | Same Normal Thing bibliography form. |
+| `video` | Same Normal Thing form. | Same Normal Thing short form. | Same Normal Thing bibliography form. |
+| `webpage` | Author if present, italic page title, site title, locator, date or last-visited tail, URL. | Italic short title, locator. | Same full content with author on its own line and no hereinafter bracket. |
+
+Remaining style notes:
+
+- `Id.` remains processor-position driven. This style renders `Id.` before any
+  type-specific branch, following Indigo mechanics.
+- `supra` is not emitted automatically. The project's custom short-title and
+  hereinafter model is more predictable for litigation use.
+- Style modules are not used for this style. The legacy module files remain
+  reference material only.
+
+## Schema And Extra Fields
+
+Schema CSL date mappings may map one CSL variable to multiple Zotero date
+fields. The schema utilities and item conversion paths handle array mappings
+instead of treating them as invalid base-field names.
+
+### Extra-Backed Fields
+
+#### `Unpublished`
+
+- Storage: `Extra` line `Unpublished: true`.
+- Meaning: the legal source designates a case as unpublished.
+- UI: case items show this as an `Unpublished` checkbox in the primary metadata
+  layout. When unchecked, the `Unpublished` line is removed from `Extra`.
+- Import: the Westlaw translator sets `Unpublished: true` when its caveat block
+  contains "unpublished".
+- Reason: this avoids a database/global-schema migration and keeps the value
+  sync/export compatible as ordinary Zotero `Extra` text.
+- Caveat: code that needs this as a boolean must read the `Extra` line
+  explicitly; generic Zotero field search/sort/filter will not treat it as a
+  real schema field.
+
+#### `hasNegativeHistory`
+
+- Storage: `Extra` line `hasNegativeHistory: true`.
+- Meaning: Westlaw marks the case with red-flag citator treatment.
+- UI: case items show this as a `Red flag` checkbox alongside `Unpublished` in
+  the primary metadata layout. When unchecked, the `hasNegativeHistory` line is
+  removed from `Extra`.
+- Import: the Westlaw translator sets `hasNegativeHistory: true` when a
+  KeyCite/citator flag node reports a red flag or negative history/treatment.
+- Reason: this is a legal-source status flag like `Unpublished`, so it remains
+  Extra-backed until a real schema field is justified.
+
+### Real Schema Changes
+
+None yet.
+
+## Duplicate Handling
+
+Juris-Lit adds an assertive auto-merge pass for duplicates that can be
+identified with near-certainty. The first supported rule is Westlaw document
+identity:
+
+- The saved Westlaw item URL is normalized to the document URL ending in
+  `/View/FullText.html`; query strings and hash/configuration data are stripped
+  by `translators/Westlaw.js`.
+- After `Zotero.Translate.ItemSaver.saveItems()` finishes saving top-level items
+  and any inline attachments, `jurisLitAutoMerge.mjs` looks for existing items
+  in the same library whose `url` field points to the same Westlaw document ID
+  from `/Document/{id}/View/FullText.html`.
+- When a match is found, the existing item is the merge master. This keeps
+  citation-relevant metadata that may have been manually corrected after the
+  first import.
+- Zotero's existing `mergeItems.mjs` performs the merge, so collections, tags,
+  notes, relations, and child attachments are carried forward through the same
+  path as the Duplicate Items merge UI.
+- Connector snapshots arrive after the translated item save. If the item save
+  already merged into a master item with a Westlaw snapshot for the same
+  document ID, the later snapshot replaces the old snapshot. `[Juris-Lit Debug]`
+  raw HTML attachments are archival and are not replaced.
+
+Snapshot policy:
+
+The auto-merge keeps the existing item as master but prefers the newest Westlaw
+snapshot. Existing notes remain under the source item before the old snapshot is
+trashed.
+
+Old snapshot annotation items are not moved onto the replacement snapshot.
+Westlaw snapshot annotations use CSS selectors such as `#wl-annotation-N`; when
+a Westlaw annotation is deleted or reordered, those old selectors can point at
+the wrong new highlight. The replacement snapshot's own imported annotations
+are therefore authoritative.
+
+Before old annotation items are removed, Juris-Lit compares their normalized text
+to the replacement snapshot's annotations. Exact text matches are considered
+preserved regardless of color. A shorter annotation is also considered preserved
+when its text is contained in a longer replacement annotation, with a minimum
+length guard to avoid matching tiny fragments. Any old annotation that does not
+match is copied into a child note on the source item titled "Removed
+annotations." Juris-Lit loads the old snapshot HTML, finds the paragraph
+containing the removed annotation selector, and writes that full paragraph into
+the note with the removed text highlighted using stock note-editor markup:
+`<span style="background-color: #...">`.
+
+Existing child notes remain as note items, but links inside old notes are not
+rewritten to point at the new snapshot.
+
+Likely future policy knobs:
+
+- Choose whether to always prefer newest snapshot, keep annotated snapshots, or
+  ask before replacing.
+- Add configuration for additional deterministic match rules: statutes,
+  regulations, Federal Register documents, treatises, and other legal sources
+  with stable vendor or official IDs.
+- Add preferences for match-rule enablement and snapshot retention.
+- Use the Duplicate Items page to show auto-merges from the past 30 days, with
+  actions to undo a merge or mark items as permanently separate.
+
+## Item Reading Pane
+
+Juris-Lit item reading panes keep the embedded reader shell alive across
+snapshot and note item changes. The first reading-pane document still uses
+Zotero's cold open path, but subsequent supported selections in the same item
+pane call `ReaderPreview.swapItem()` and replace only the document data, view
+state, and annotations inside the existing reader instance.
+
+Core pieces:
+
+- `Zotero.JurisLitPerfLog` can write temporary diagnostics when
+  `extensions.zotero.jurisLit.perfLogPath` is set. By default, these timings use
+  normal `Zotero.debug()` output only and do not create a temp log file.
+- `item-reading-pane` owns one long-lived `attachment-preview` instance for the
+  current parent item. The attachments and notes sections only render rows.
+- `attachment-preview` uses the swap path for initialized snapshot previews and
+  child-note previews. PDF, EPUB, and media behavior still use the existing
+  discard/cold-open paths outside this pane.
+- Note items enter the same snapshot-reader shell as virtual `srcDoc` documents.
+  They render the note HTML read-only, with no annotation loading and no
+  semantic Westlaw/snapshot condensation.
+- Reading-document selection is stored per parent item in the local `settings`
+  table. A valid persisted child wins; otherwise the default is the best
+  semantic snapshot, then a generic snapshot, then the sole child note.
+  Juris-Lit raw debug HTML attachments are listed normally but are excluded from
+  automatic defaults.
+- When a newly imported Westlaw source is merged into an existing item, the new
+  snapshot becomes that parent item's persisted reading document so it replaces
+  any older note or snapshot selection.
+- The item-details stacked-pane ordering is idempotent, so reordering panes does
+  not disconnect and destroy the live reading preview during ordinary item
+  selection.
+
+Expected behavior:
+
+- First snapshot selection may still show the normal cold-load cost.
+- Snapshot-to-snapshot, snapshot-to-note, note-to-snapshot, and note-to-note
+  selections should avoid reader shell setup and should show `mode=swap` in the
+  performance log after the first supported document.
+- Selecting a PDF, EPUB, or media attachment from the attachments list does not
+  preview it in the item reading pane in V1.
+
+The corresponding reader-submodule behavior is documented in `docs/reader.md`.
+
+## Case Item Pane Layout
+
+Case-item info pane organization lives in
+`chrome/content/zotero/elements/itemBox.js`.
+
+Keep the generic schema-driven item layout intact. Add case-specific layout as a
+narrow branch so other item types and duplicate field-merge mode keep Zotero
+behavior.
+
+When grouping multiple item fields into one visible row, add the underlying
+field names to the case layout's ordered/claimed field set so they do not
+reappear under "Other fields." Current compound rows include court/division,
+reporter volume/reporter/first page, year-as-volume/archive/archive location,
+and document name/document number.
+
+Style compound item-pane rows with semantic per-field classes, not positional
+selectors. Positional selectors are too fragile if the row composition changes.
+The reporter/archive widths should key off classes such as
+`juris-lit-compound-field-reporterVolume`,
+`juris-lit-compound-field-yearAsVolume`,
+`juris-lit-compound-field-reporter`, and
+`juris-lit-compound-field-archive`.
+
+For case reporter/archive rows, keep volume and year-as-volume the same width,
+reporter and archive the same width, and let first page/archive location consume
+the remaining row space. The `yearAsVolume` placeholder should read `Year`, not
+the schema label.
+
+The case item pane's "Other fields" expander belongs in the left label column,
+with the rule line in the value column. It should default closed when switching
+items.
+
+Item-pane styling for this work lives in `scss/elements/_infoBox.scss`; run
+`npm run sass` after changing it.
+
+## Note CSS And Legacy Highlight Conversion
+
+Juris-Lit exposes custom note CSS through `extensions.zotero.note.css`, which is
+passed from `chrome/content/zotero/xpcom/editorInstance.js` into each stock
+note-editor iframe.
+
+Legacy imported notes may contain custom highlight spans such as:
+
+```html
+<span class="highlight yellow">...</span>
+```
+
+Do not preserve those classes by patching the `note-editor` submodule. Zotero
+9's stock note editor already supports the relevant highlight colors through its
+normal `backgroundColor` mark. Legacy spans are converted once from Zotero core
+via:
+
+```text
+Tools -> Developer -> Convert Legacy Note Highlights
+```
+
+The converter lives in `chrome/content/zotero/xpcom/data/notes.js`. It rewrites
+legacy class-based highlights to ordinary note-editor background-color spans,
+and leaves real annotation highlights as `span.highlight[data-annotation]`.
+
+Westlaw `co_hl` colors should be converted into the stock palette in
+`translators/Westlaw.js`; black maps to stock gray `#aaaaaa` because the stock
+palette has gray but not black.
+
+## Word Integration Core Side
+
+`chrome/content/zotero/xpcom/integration.js` is the Zotero-side integration
+layer for word processors. Juris-Lit changes here are coordinated with
+`app/modules/zotero-word-for-windows-integration`, documented in
+`docs/zotero-word-for-windows-integration.md`.
+
+Current design:
+
+- Small caps can be emitted as a named Word character style instead of direct
+  small-caps formatting.
+- The Zotero Cite settings pane provides the default style name.
+- Document Preferences store a per-document override.
+- A blank per-document value means "do not use a style; fall back to Word
+  small-caps formatting."
+- Table of Authorities generation is document-level and opt-in.
+- When enabled, cases are marked as Word category 1 and book sections as Word
+  category 5.
+- The TOA short citation is the generated subsequent citation with no locator.
+- The initial long text is the generated bibliography entry.
+
+Small-caps-as-character-style was the Phase 3 spike because it proved whether
+the integration layer could support the rest of the Word/TOA work.

@@ -1,0 +1,95 @@
+# Reader Submodule
+
+This file records Juris-Lit changes involving the `reader` submodule and its
+parent-repo build path.
+
+## Submodule Policy
+
+- `reader` points at `https://github.com/dchawisher/reader.git`.
+- The default branch for this fork is `master`, not `main`.
+- The parent repo pins the exact reader commit as a gitlink.
+- Do not run `git submodule update --remote`; work from the pinned commit unless
+  the user asks to move it.
+- Commit and push reader changes in the submodule before committing the parent
+  repo gitlink.
+
+## Build Pipeline
+
+`reader` is staged into `build/resource/reader` by `js-build/reader.js`.
+Do not hand-edit the generated runtime files.
+
+Local dirty submodule changes must affect the reader build signature. Otherwise
+the builder can reuse a prebuilt bundle for the clean submodule commit and make
+source changes appear ineffective.
+
+The reader webpack build may need network access the first time it runs:
+`npm ci` fetches dependencies before `npm run build:zotero` produces
+`reader/build/zotero`.
+
+## Persistent Snapshot Reloads
+
+Juris-Lit added persistent snapshot reload support so the parent item reading
+pane can reuse one embedded reader shell across snapshot and note changes.
+
+Important source surfaces:
+
+- Parent core glue: `chrome/content/zotero/xpcom/reader.js`,
+  `attachmentPreview.js`, and the item reading-pane code documented in
+  `docs/core.md`.
+- Reader submodule: `reader/src/common/reader.js`.
+- Generated runtime bundle: `build/resource/reader`.
+
+The reader-side `reload(data, options = {})` path replaces annotations and
+destroys the old DOM view before creating a new snapshot view. This prevents
+stale `srcDoc` data from being reused during swaps.
+
+The runtime verification signal that mattered for this work was `loadedBase`
+matching the requested `dataURL` and distinct `docSignature` values across
+snapshots. That proved the new reader view really reloaded the requested
+snapshot.
+
+Expected behavior:
+
+- First snapshot selection may still show the normal cold-load cost.
+- Snapshot-to-snapshot, snapshot-to-note, note-to-snapshot, and note-to-note
+  selections should avoid reader shell setup after the first supported document.
+- Performance logs should show `mode=swap` after the first supported document.
+- PDF, EPUB, and media attachments still use Zotero's existing cold/discard
+  preview paths outside the item reading pane.
+
+## Build Invalidation
+
+`js-build/reader.js` includes dirty `reader` submodule state in its build
+signature. It checks both `git status --porcelain` and
+`git diff --binary HEAD -- .` so local source edits invalidate stale generated
+bundles.
+
+When debugging reader behavior, verify the generated runtime bundle as well as
+source files. A green source diff can still fail at runtime if
+`build/resource/reader` was reused from a stale build key.
+
+## Publish Checklist
+
+For reader source changes:
+
+```sh
+git -C reader status --short --branch
+git -C reader add <paths>
+git -C reader commit -m "Describe reader change"
+git -C reader push origin master
+git -C reader ls-remote origin refs/heads/master
+```
+
+Then commit the parent repo gitlink and any core build/docs changes:
+
+```sh
+git status --short
+git add reader js-build/reader.js docs/reader.md docs/core.md
+git commit -m "Update reader integration"
+git push origin main
+git ls-remote origin refs/heads/main
+```
+
+Adjust staged paths to the actual change. The important invariant is that the
+submodule commit exists on its remote before the parent repo records that
+gitlink.

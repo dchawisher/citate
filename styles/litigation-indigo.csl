@@ -445,14 +445,28 @@
         <group delimiter=" ">
           <number variable="volume"/>
           <text variable="container-title" form="short"/>
-          <text variable="section"/>
+          <choose>
+            <if variable="section">
+              <group delimiter=" ">
+                <label variable="section" form="symbol"/>
+                <number variable="section"/>
+              </group>
+            </if>
+          </choose>
         </group>
       </if>
       <else-if type="regulation">
         <group delimiter=" ">
           <number variable="volume"/>
           <text variable="container-title" form="short"/>
-          <text variable="section"/>
+          <choose>
+            <if variable="section">
+              <group delimiter=" ">
+                <label variable="section" form="symbol"/>
+                <number variable="section"/>
+              </group>
+            </if>
+          </choose>
         </group>
       </else-if>
       <else-if type="bill">

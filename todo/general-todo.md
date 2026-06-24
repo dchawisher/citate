@@ -2,25 +2,19 @@ Pick a todo starting from the top, move it to in progress, fix it, and when I co
 
 NOT STARTED:
 
+Per-document hereinafter (ask me about this)
 
 Citation macros. (Ask me about this.)
 
 Collection-associated snapshots??
 
-
-refine treatment of minimal list of item types (ask me about this) -- what do we do when something is imported as e.g. a newspaper article?
-
-Per-document hereinafter (ask me about this)
-
-Discuss whether Constitution should become a real Juris-Lit item type.
-
-Discuss whether Exhibit should become a real Juris-Lit item type.
+Improve abbreviations filter (ask me about this)
 
 IN PROGRESS:
 
 
 Case metadata schema and display:
-    * We need a way of tracking yes/no if the item was designated unpublished. I don't want to alter the schema, but we may have to, unless we can use Publisher or Publish Date to accomplish this. (Decision: store `Unpublished: true` in Extra for now, expose it as an `Unpublished` checkbox, and leave Date Published in Other fields. Also store Westlaw red-flag treatment as `hasNegativeHistory: true` in Extra and expose it as a `Red flag` checkbox.)
+    * We need a way of tracking yes/no if the item was designated unpublished. I don't want to alter the schema, but we may have to, unless we can use Publisher or Publish Date to accomplish this. (Decision: store `Unpublished: true` in Extra for now, expose it as an `Unpublished` checkbox, and leave Date Published in Other fields.)
 
 DONE:
 

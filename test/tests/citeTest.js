@@ -128,6 +128,86 @@ describe("Zotero.Cite", function () {
 			assert.notInclude(item.getDisplayTitle(), "F. Supp. 3d");
 		});
 	});
+
+	describe("Juris-Lit legal sections", function () {
+		var styleXML = `<?xml version="1.0" encoding="utf-8"?>
+		<style xmlns="http://purl.org/net/xbiblio/csl" class="note" version="1.1mlz1">
+		  <info>
+			<title>Juris-Lit Legal Section Test</title>
+			<id>http://www.zotero.org/styles/juris-lit-legal-section-test</id>
+			<link href="http://www.zotero.org/styles/juris-lit-legal-section-test" rel="self"/>
+			<updated>2026-06-24T00:00:00+00:00</updated>
+		  </info>
+		  <locale>
+			<terms>
+			  <term name="section" form="symbol">
+				<single>&#167;</single>
+				<multiple>&#167;&#167;</multiple>
+			  </term>
+			</terms>
+		  </locale>
+		  <citation>
+			<layout>
+			  <choose>
+				<if variable="section">
+				  <group delimiter=" ">
+					<label variable="section" form="symbol"/>
+					<number variable="section"/>
+				  </group>
+				</if>
+			  </choose>
+			</layout>
+		  </citation>
+		</style>`;
+
+		async function renderSection(type, section) {
+			var item = new Zotero.Item;
+			Zotero.Utilities.Item.itemFromCSLJSON(item, {
+				id: "juris-lit-legal-section-test",
+				type: type,
+				title: "Test Source",
+				section: section
+			});
+			await item.saveTx();
+
+			var style = new Zotero.Style(styleXML);
+			var cslEngine = style.getCiteProc("en-US", "text");
+			var citation = {
+				citationItems: [{ id: item.id }],
+				properties: {
+					noteIndex: 1
+				}
+			};
+			var output = cslEngine.previewCitationCluster(citation, [], [], "text");
+			cslEngine.free();
+			return output;
+		}
+
+		it("should format stored statute sections without treating ASCII hyphens as ranges", async function () {
+			var fixtures = [
+				["90-21.11", "\u00a7 90-21.11"],
+				["160A-105", "\u00a7 160A-105"],
+				["90-21.11\u201390-21.12", "\u00a7\u00a7 90-21.11\u201321.12"],
+				["90-21.11, 90-21.12", "\u00a7\u00a7 90-21.11, -21.12"],
+				["160A-105, 160A-106", "\u00a7\u00a7 160A-105, -106"],
+				["\u00a7\u00a7 90-21.11, 90-21.12", "\u00a7\u00a7 90-21.11, -21.12"],
+				["secs. 160A-105", "\u00a7 160A-105"],
+				["21.11, 21.12", "\u00a7\u00a7 21.11, .12"],
+				["90-21.11, 131E-79", "\u00a7\u00a7 90-21.11, 131E-79"]
+			];
+
+			for (var fixture of fixtures) {
+				assert.equal(await renderSection("legislation", fixture[0]), fixture[1], fixture[0]);
+			}
+		});
+
+		it("should format stored regulation sections through the same section path", async function () {
+			assert.equal(
+				await renderSection("regulation", "160A-105, 160A-106"),
+				"\u00a7\u00a7 160A-105, -106"
+			);
+		});
+	});
 	
 	describe("#extraToCSL()", function () {
 		it("should convert Extra field values to the more restrictive citeproc-js cheater syntax", function () {

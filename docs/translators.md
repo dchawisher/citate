@@ -1,16 +1,17 @@
-# Translator Development
+# Translators Submodule
 
-Juris-Lit carries translator work in the `translators` submodule. These translators are part of
-the fork's legal-source workflow, so they are not assumed to be upstream Zotero PR material.
+Juris-Lit carries legal-source translator work in the `translators` submodule.
+These translators are part of this fork's workflow and are not assumed to be
+upstream Zotero PR material.
 
 ## Submodule Policy
 
 - `translators` points at `https://github.com/dchawisher/translators.git`.
 - The parent repo pins the exact translators commit as a gitlink.
-- Do not run `git submodule update --remote`; work from the pinned commit unless the user asks
-  to move it.
-- Do translator work on a branch inside the submodule, then commit and push that branch before
-  committing the parent repo gitlink.
+- Do not run `git submodule update --remote`; work from the pinned commit unless
+  the user asks to move it.
+- Do translator work on a branch inside the submodule, then commit and push that
+  branch before committing the parent repo gitlink.
 
 Current Westlaw branch:
 
@@ -20,10 +21,11 @@ git -C translators switch juris-lit-westlaw
 
 ## Current Westlaw State
 
-`translators/Westlaw.js` has been added in the translators fork and the parent repo gitlink has
-been advanced to that commit. The translator has an empty embedded `testCases` block on purpose.
-Westlaw pages are authenticated and large; we are using private rendered-HTML snapshots for
-development instead of committing fixtures from Westlaw pages.
+`translators/Westlaw.js` has been added in the translators fork and the parent
+repo gitlink has been advanced to that commit. The translator has an empty
+embedded `testCases` block on purpose. Westlaw pages are authenticated and
+large; use private rendered-HTML snapshots for development instead of committing
+fixtures from Westlaw pages.
 
 Current private examples live in:
 
@@ -31,8 +33,8 @@ Current private examples live in:
 tmp/westlaw-fixtures/
 ```
 
-That directory is intentionally under `tmp/`, which is ignored by the parent repo. The current
-fixture set includes:
+That directory is intentionally under `tmp/`, which is ignored by the parent
+repo. The current fixture set includes:
 
 - `Article.html`
 - `CaseFed.html`
@@ -46,31 +48,57 @@ fixture set includes:
 - `StatuteFed.html`
 - `Treatise.html`
 
-Use these examples to check parser changes locally, but do not commit raw Westlaw HTML.
+Use these examples to check parser changes locally, but do not commit raw
+Westlaw HTML.
 
-## Semantic Snapshot Preview
+## Westlaw Import Behavior
 
-Westlaw snapshots are generated as cleaned semantic HTML with imported Zotero annotations,
-quieter generated page prefixes, and preview-specific item-pane behavior. New snapshots mark the
-body with `juris-lit-semantic-snapshot`; older `westlaw-snapshot` bodies are still treated as
-semantic snapshots for compatibility.
+Important translator changes from stock Zotero:
 
-Semantic snapshots reflow in the item-pane preview while arbitrary saved web snapshots continue
-to use Zotero's fixed-layout preview fitting. The preview keeps `scale = 100%` while it can reflow
-the document down to 50% of its default width, then begins scaling below that threshold. This makes
-better use of the item-pane width without applying the behavior to generic SingleFile snapshots,
-where fixed layout is often part of the saved page's fidelity. Watch future legal-source semantic
-snapshot work for annotation range drift, changed line breaks around highlights, and page-image
-fidelity tradeoffs.
+- `translators/Westlaw.js` normalizes saved Westlaw item URLs to the document
+  URL ending in `/View/FullText.html`, stripping query strings and
+  hash/configuration data. Core duplicate handling uses that identity.
+- The translator sets `Unpublished: true` in `Extra` when its caveat block
+  contains "unpublished".
+- The translator sets `hasNegativeHistory: true` in `Extra` when a
+  KeyCite/citator flag node reports a red flag or negative history/treatment.
+- Westlaw `co_hl` colors are converted into stock note-editor highlight spans:
+  ordinary spans with `style="background-color: #..."`.
+- Do not emit legacy `span.highlight.yellow` or similar class-based highlights
+  from the translator.
+- The only `span.highlight` form that should remain in notes is Zotero's real
+  annotation form, `span.highlight[data-annotation]`.
+- Westlaw black highlights map to Zotero's stock gray highlight color.
 
-Westlaw highlights must be translated into the same format used by the stock note editor:
-ordinary spans with `style="background-color: #..."`. Do not emit legacy
-`span.highlight.yellow` or similar class-based highlights from the translator. The only
-`span.highlight` form that should remain in notes is Zotero's real annotation form,
-`span.highlight[data-annotation]`. Current saved fixtures include Westlaw yellow, green, and
-black highlight classes; black maps to Zotero's stock gray highlight color.
+The duplicate merge and removed-annotation preservation policy is documented in
+`docs/core.md`.
 
-Normal metadata/lint loop after editing:
+## Semantic Snapshots
+
+Westlaw snapshots are generated as cleaned semantic HTML with imported Zotero
+annotations, quieter generated page prefixes, and preview-specific item-pane
+behavior. New snapshots mark the body with `juris-lit-semantic-snapshot`; older
+`westlaw-snapshot` bodies are still treated as semantic snapshots for
+compatibility.
+
+Semantic snapshots reflow in the item-pane preview while arbitrary saved web
+snapshots continue to use Zotero's fixed-layout preview fitting. The preview
+keeps `scale = 100%` while it can reflow the document down to 50% of its default
+width, then begins scaling below that threshold. This makes better use of the
+item-pane width without applying the behavior to generic SingleFile snapshots,
+where fixed layout is often part of the saved page's fidelity.
+
+Watch future legal-source semantic snapshot work for annotation range drift,
+changed line breaks around highlights, and page-image fidelity tradeoffs.
+
+The generated Zotero Connector must preserve translator-provided
+`snapshotContent`. Without this, the connector routes every HTML snapshot
+through SingleFile and silently replaces the translator's slim Westlaw snapshot
+with a full-page browser capture.
+
+## Normal Metadata And Lint Loop
+
+After editing `Westlaw.js`:
 
 ```sh
 cd translators
@@ -85,25 +113,53 @@ cd translators
 npm ci
 ```
 
+If linting fails in the sandbox because the `zotero-translator/translator`
+processor is unavailable, rely on the translator syntax checker plus targeted
+checks instead of chasing the full lint stack:
+
+```sh
+cd translators
+node .bin/check-syntax.mjs "Westlaw.js"
+```
+
+Do not use plain `node --check translators/Westlaw.js`; translator files begin
+with a JSON metadata header, so the submodule syntax checker is the right tool.
+
 ## WSL To Windows Browser Loop
 
-The translator test/build tools run in WSL, but Westlaw testing needs a logged-in Windows
-browser. The repo has a helper that starts the local translator server and patches the generated
-dev Zotero Connector:
+The automated translator tools run in WSL, but Westlaw testing needs an
+authenticated normal Windows browser. Use WSL to serve the in-progress
+translator and build the dev connector. Use the Windows browser for the
+logged-in Westlaw session.
+
+First build the development connector and start the translator server:
 
 ```sh
 ./scripts/start-translator-dev-server.sh --build-connector
 ```
 
-Use `--build-connector` the first time or after rebuilding the unpacked connector. Later runs
-usually only need:
+Use `--build-connector` the first time or after rebuilding the unpacked
+connector. The first connector build may need network access because it
+clones/builds `zotero-connectors`. Later runs can usually skip the build:
 
 ```sh
 ./scripts/start-translator-dev-server.sh
 ```
 
-The helper prints a Windows `\\wsl.localhost\...manifestv3` path. Load that path as an unpacked
-extension from `chrome://extensions` or `edge://extensions`, with Developer mode enabled.
+The build step copies the patched unpacked connector to:
+
+```text
+C:\Users\hawisherd\Projects\juris-lit-connector
+```
+
+The script still prints the WSL build path, but the copied Windows path is the
+easiest one to load in the browser. In the Windows browser:
+
+1. Open `chrome://extensions` or `edge://extensions`.
+2. Enable Developer mode.
+3. Choose "Load unpacked".
+4. Select `C:\Users\hawisherd\Projects\juris-lit-connector`.
+5. Keep the WSL server running while testing.
 
 The dev connector fetches translator metadata and code from:
 
@@ -111,25 +167,52 @@ The dev connector fetches translator metadata and code from:
 http://localhost:8085/
 ```
 
-Keep the WSL server running while using the connector.
+Windows usually forwards `localhost` to WSL automatically. If the extension
+cannot fetch translators, restart the WSL server and reload the unpacked
+extension.
 
-## Rendered HTML Snapshots
+## Connector Patching And Debug HTML
 
-Because the connector is unpacked, `start-translator-dev-server.sh` patches the generated
-extension so it is clearly separate from the official Zotero Connector. The patcher:
+Because the connector is unpacked, `start-translator-dev-server.sh` patches the
+generated extension so it is clearly separate from the official Zotero
+Connector. The patcher:
 
 - renames the extension to `Juris-Lit Connector`
 - changes the browser action title to `Save to Juris-Lit`
-- removes the generated Chrome extension `key`, so the unpacked extension does not reuse the
-  official Zotero Connector extension ID
-When Zotero runs via `build_and_run -d`, the patched connector sends a raw rendered-DOM HTML
-sidecar through Zotero's normal `saveAttachment` path. It is titled `[Juris-Lit Debug] Raw Page
-HTML`, uses a `juris-lit-raw-page-html-` storage filename, and is not full-text indexed. Use the
-Developer menu cleanup command to remove these private debugging artifacts.
+- removes the generated Chrome extension `key`, so the unpacked extension does
+  not reuse the official Zotero Connector extension ID
+- preserves translator-provided `snapshotContent`
 
-This manual patched connector is for browser testing. Zotero's automated translator runner uses
-the upstream dev connector ID internally; if you need to run `.bin/run-tests.mjs` later, rebuild
-the connector from inside the translators submodule with its `--rebuild-connector` option.
+When Zotero runs via `build_and_run -d`, the patched connector sends a raw
+rendered-DOM HTML sidecar through Zotero's normal `saveAttachment` path. It is
+titled `[Juris-Lit Debug] Raw Page HTML`, uses a
+`juris-lit-raw-page-html-` storage filename, and is not full-text indexed. Use
+the Developer menu cleanup command to remove these private debugging artifacts.
+
+When debugging a Westlaw import issue, look first for the Zotero database item
+for the citation in question and its attached `[Juris-Lit Debug] Raw Page HTML`
+sidecar. If either cannot be found or does not exist, ask the user for the item
+and debug HTML attachment.
+
+This manual patched connector is for browser testing. Zotero's automated
+translator runner uses the upstream dev connector ID internally; if you need to
+run `.bin/run-tests.mjs` later, rebuild the connector from inside the
+translators submodule with its `--rebuild-connector` option.
+
+If WSL does not have system `jq`, the startup script prepends `scripts/dev-bin`
+to `PATH`; `scripts/dev-bin/jq` is a tiny shim that covers the manifest cleanup
+filters needed by the dev connector build. It is not a general jq replacement.
+
+The snapshot patcher is idempotent:
+
+```sh
+node scripts/patch-westlaw-snapshot-connector.mjs
+```
+
+It edits only the generated unpacked connector under `manifestv3` and can be
+rerun whenever the connector is rebuilt.
+
+## Retesting Saved HTML
 
 Local fixture storage:
 
@@ -144,31 +227,46 @@ To retest against a saved HTML file:
 3. Keep the WSL translator server running.
 4. Use the connector or browser console to exercise the current translator.
 
-This is not a perfect replay of Westlaw's live network behavior, but it is good for iterating on
-DOM parsing, embedded metadata handling, note extraction, and citation cleanup without browsing
-back to the live page every time.
+This is not a perfect replay of Westlaw's live network behavior, but it is good
+for iterating on DOM parsing, embedded metadata handling, note extraction, and
+citation cleanup without browsing back to the live page every time.
 
-## Local Connector Build Notes
+## Capturing Westlaw Tests
 
-The first dev connector build clones and installs `zotero-connectors` under:
-
-```text
-translators/.ci/pull-request-check/connectors/
-```
-
-That directory is ignored by the translators submodule. If WSL does not have system `jq`, the
-startup script prepends `scripts/dev-bin` to `PATH`; `scripts/dev-bin/jq` is a tiny shim that
-covers the manifest cleanup filters needed by the dev connector build. It is not a general jq
-replacement.
-
-The snapshot patcher is idempotent:
+For ordinary public sites, use:
 
 ```sh
-node scripts/patch-westlaw-snapshot-connector.mjs
+cd translators
+node .bin/create-test.mjs "Westlaw.js" --url "https://example.test/page"
 ```
 
-It edits only the generated unpacked connector under `manifestv3` and can be rerun whenever the
-connector is rebuilt.
+For Westlaw, use the Windows browser with the dev connector loaded, because that
+browser has the authenticated Westlaw session. Capture test output with the
+connector's translator testing tool from that browser and paste the generated
+JSON test case into the `/** BEGIN TEST CASES **/` block in
+`translators/Westlaw.js`.
+
+Do not hand-author expected item objects. The JSON should come from the
+translator tester or from `.bin/create-test.mjs`, so it reflects the
+translator's actual output.
+
+Keep at least:
+
+- one single case page test
+- one search-results or folder/list page test if the translator supports
+  multiple selection
+- one statute/regulation test if the translator grows beyond cases
+
+Westlaw pages can change and access is account-dependent, so prefer stable
+permanent links when available and avoid tests that depend on a transient search
+session URL.
+
+`run-tests.mjs` launches Chromium from WSL and runs embedded tests. It is useful
+for regression checks after test cases have been captured, but it is not a
+substitute for manual authenticated Westlaw testing in the Windows browser.
+
+For Westlaw specifically, embedded tests are intentionally skipped unless the
+user asks for them later.
 
 ## Commit And Push Order
 
@@ -178,21 +276,20 @@ For translator source changes:
 git -C translators status --short --branch
 git -C translators add Westlaw.js
 git -C translators commit -m "Update Westlaw translator"
-git -C translators push
+git -C translators push origin juris-lit-westlaw
+git -C translators ls-remote origin refs/heads/juris-lit-westlaw
 ```
 
-Then commit the parent repo gitlink and any workflow docs:
+Then commit the parent repo gitlink and any workflow docs/scripts:
 
 ```sh
 git status --short
-git add translators docs/translators.md docs/westlaw-translator-workflow.md scripts/start-translator-dev-server.sh scripts/patch-westlaw-snapshot-connector.mjs scripts/dev-bin/jq
-git commit -m "Document translator workflow"
+git add translators docs/translators.md scripts/start-translator-dev-server.sh scripts/patch-westlaw-snapshot-connector.mjs scripts/dev-bin/jq
+git commit -m "Update translator workflow"
 git push origin main
-```
-
-After pushing, verify both refs when the submodule pointer changed:
-
-```sh
-git -C translators ls-remote origin refs/heads/juris-lit-westlaw
 git ls-remote origin refs/heads/main
 ```
+
+Adjust staged paths to the actual change. The important invariant is that the
+submodule commit exists on its remote before the parent repo records that
+gitlink.

@@ -20143,6 +20143,91 @@ CSL.Util.Suffixator.prototype.format = function (N) {
     return key;
 };
 
+CSL.Util.LegalSectionFormatter = {
+    stripLabel: function (str) {
+        str = ("" + str).trim();
+        var oldstr;
+        do {
+            oldstr = str;
+            str = str.replace(/^\s*\u00a7{1,2}\s*/, "");
+            str = str.replace(/^\s*(?:secs?|sections?)\.?\s+/i, "");
+        } while (str !== oldstr);
+        return str.trim();
+    },
+
+    cleanEndpoint: function (str) {
+        return this.stripLabel(str).trim();
+    },
+
+    getHyphenPrefix: function (str) {
+        var pos = str.indexOf("-");
+        if (pos > 0) {
+            return str.slice(0, pos);
+        }
+        return "";
+    },
+
+    compactEndpoint: function (base, endpoint, mode) {
+        endpoint = this.cleanEndpoint(endpoint);
+        if (!endpoint || endpoint.match(/^[.,;:\-\u2013]/)) {
+            return endpoint;
+        }
+
+        var prefix = this.getHyphenPrefix(base);
+        if (prefix && endpoint.indexOf(prefix + "-") === 0) {
+            if (mode === "range") {
+                return endpoint.slice(prefix.length + 1);
+            }
+            return endpoint.slice(prefix.length);
+        }
+
+        var len = Math.min(base.length, endpoint.length);
+        var lastPunctuation = -1;
+        for (var i = 0; i < len; i++) {
+            if (base.slice(i, i + 1) !== endpoint.slice(i, i + 1)) {
+                break;
+            }
+            if (base.slice(i, i + 1).match(/[.\-:\/]/)) {
+                lastPunctuation = i;
+            }
+        }
+        if (lastPunctuation > -1 && lastPunctuation < endpoint.length - 1) {
+            return endpoint.slice(lastPunctuation);
+        }
+        return endpoint;
+    },
+
+    formatPart: function (part, listBase, isFirstPart) {
+        var endpoints = part.split(/\s*\u2013\s*/);
+        var rawBase = this.cleanEndpoint(endpoints[0]);
+        var base = isFirstPart ? rawBase : this.compactEndpoint(listBase, rawBase, "list");
+        var ret = [base];
+        for (var i = 1, ilen = endpoints.length; i < ilen; i++) {
+            ret.push(this.compactEndpoint(rawBase, endpoints[i], "range"));
+        }
+        return ret.join("\u2013");
+    },
+
+    format: function (str) {
+        str = this.stripLabel(str);
+        str = str.replace(/\s*,\s*/g, ", ");
+        str = str.replace(/\s*\u2013\s*/g, "\u2013");
+        str = str.replace(/\s+/g, " ").trim();
+
+        var plural = (str.indexOf(",") > -1 || str.indexOf("\u2013") > -1) ? 1 : 0;
+        var parts = str.split(/\s*,\s*/);
+        var listBase = this.cleanEndpoint(parts[0].split(/\s*\u2013\s*/)[0]);
+        var ret = [];
+        for (var i = 0, ilen = parts.length; i < ilen; i++) {
+            ret.push(this.formatPart(parts[i], listBase, i === 0));
+        }
+        return {
+            value: ret.join(", "),
+            plural: plural
+        };
+    }
+};
+
 
 CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
     //print("** processNumber() ItemObject[variable]="+ItemObject[variable]);
@@ -20785,6 +20870,35 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
 
     if (val && realVariable === "number" && ItemObject.type === "legal_case") {
         val = val.replace(/[\\]*-/g, "\\-");
+    }
+
+    if ("undefined" !== typeof val
+        && val !== null
+        && realVariable === "section"
+        && ["legislation", "regulation"].indexOf(ItemObject.type) > -1) {
+        val = "" + val;
+        var formattedSection = CSL.Util.LegalSectionFormatter.format(val);
+        var values = [{
+            label: "sec.",
+            origLabel: "",
+            labelSuffix: "",
+            particle: "",
+            value: formattedSection.value,
+            joiningSuffix: "",
+            plural: formattedSection.plural,
+            numeric: false,
+            collapsible: false,
+            labelVisibility: false
+        }];
+        this.tmp.shadow_numbers[realVariable].values = values;
+        this.tmp.shadow_numbers[realVariable].numeric = false;
+        this.tmp.shadow_numbers[realVariable].collapsible = false;
+        this.tmp.shadow_numbers[realVariable].plural = formattedSection.plural;
+        this.tmp.shadow_numbers[realVariable].label = "section";
+        if (node) {
+            this.tmp.shadow_numbers[realVariable].masterStyling = setStyling(values);
+        }
+        return;
     }
 
     // XXX HOLDING THIS
