@@ -157,7 +157,7 @@ Legal authorities:
 
 | CSL type | First citation | Subsequent or near-note citation | Bibliography |
 | --- | --- | --- | --- |
-| `legal_case` | Italic case name, reporter or vendor-neutral source, locator, court/date tail, history if present. Locator and tail are separated by a space. | Short case name, reporter; if no locator is supplied, keep the first page. If a locator is supplied, use `at` for pages and symbols for sections/paragraphs. | Same full content, with case name on its own line and no hereinafter bracket. |
+| `legal_case` | Italic case name, vendor-neutral source with no court/date tail, or reporter/archive/docket source with court/date tail. Litigation document name/number prefixes full citations, with locators attached to the document prefix. | Short case name and the matched source; reporter shorts keep the first page only when no locator is supplied. If a locator is supplied, use `at` for pages and symbols for sections/paragraphs. | Same full content, with case name on its own line and no hereinafter bracket. |
 | `legislation` | Code number, code, section only. No year or source tail. | Same as first citation. | Same as first citation. |
 | `regulation` | Code number, code, section only. No year or source tail. | Same as first citation. | Same as first citation. |
 | `bill` | Title if present, bill/source details, locator, year/status tail. | Short title or source details, locator. | Same full content with no hereinafter bracket. |

@@ -127,6 +127,87 @@ describe("Zotero.Cite", function () {
 			);
 			assert.notInclude(item.getDisplayTitle(), "F. Supp. 3d");
 		});
+
+		it("should prefix case display titles with litigation document data", async function () {
+			var item = new Zotero.Item("case");
+			item.setField("caseName", "State v. Example");
+			item.setField("jurisdiction", "us:nc");
+			item.setField("court", "court.appeals");
+			item.setField("documentName", "Complaint");
+			item.setField("documentNumber", "12");
+			await item.saveTx();
+
+			assert.equal(
+				item.getDisplayTitle(),
+				"Complaint (12)—State v. Example (N.C. Ct. App.)"
+			);
+		});
+	});
+
+	describe("Juris-Lit Litigation Indigo cases", function () {
+		async function previewLitigationCase(item, citationItem = {}) {
+			var style = Zotero.Styles.get("http://juris-m.github.io/styles/litigation-indigo");
+			assert.isOk(style);
+
+			var cslEngine = style.getCiteProc("en-US", "text");
+			var citation = {
+				citationItems: [Object.assign({ id: item.id }, citationItem)],
+				properties: {
+					noteIndex: 1
+				}
+			};
+			var output = cslEngine.previewCitationCluster(citation, [], [], "text");
+			cslEngine.free();
+			return output;
+		}
+
+		it("should render vendor-neutral cases without a court-date tail", async function () {
+			var item = new Zotero.Item("case");
+			item.setField("caseName", "State v. Example");
+			item.setField("callNumber", "2024 NC 10");
+			item.setField("jurisdiction", "us:nc");
+			item.setField("court", "supreme.court");
+			item.setField("dateDecided", "2024-01-05");
+			await item.saveTx();
+
+			var output = await previewLitigationCase(item);
+
+			assert.equal(output, "State v. Example, 2024 NC 10");
+		});
+
+		it("should attach locators to litigation document prefixes", async function () {
+			var item = new Zotero.Item("case");
+			item.setField("caseName", "Smith v. Jones");
+			item.setField("reporterVolume", "123");
+			item.setField("reporter", "F.3d");
+			item.setField("firstPage", "456");
+			item.setField("jurisdiction", "us:c4");
+			item.setField("court", "court.appeals");
+			item.setField("dateDecided", "2024");
+			item.setField("documentName", "Complaint");
+			item.setField("documentNumber", "12");
+			await item.saveTx();
+
+			var output = await previewLitigationCase(item, { locator: "5", label: "page" });
+
+			assert.equal(
+				output,
+				"Complaint (12) at 5, Smith v. Jones, 123 F.3d 456 (4th Cir. 2024)"
+			);
+		});
+
+		it("should render an inline error when no case citation branch matches", async function () {
+			var item = new Zotero.Item("case");
+			item.setField("caseName", "State v. Example");
+			item.setField("jurisdiction", "us:nc");
+			item.setField("court", "court.appeals");
+			item.setField("dateDecided", "2024");
+			await item.saveTx();
+
+			var output = await previewLitigationCase(item);
+
+			assert.equal(output, "[Juris-Lit: missing case citation data]");
+		});
 	});
 
 	describe("Juris-Lit legal sections", function () {

@@ -195,14 +195,38 @@
     </choose>
   </macro>
 
+  <macro name="case-document-locator">
+    <choose>
+      <if variable="locator">
+        <text macro="pinpoint-at"/>
+      </if>
+    </choose>
+  </macro>
+
   <macro name="case-document-prefix">
-    <group delimiter=" ">
-      <text variable="document-name"/>
-      <group delimiter=" ">
-        <text term="number" form="short"/>
-        <text variable="publication-number"/>
-      </group>
-    </group>
+    <choose>
+      <if variable="document-name publication-number" match="all">
+        <group delimiter=" ">
+          <group>
+            <text variable="document-name"/>
+            <text variable="publication-number" prefix=" (" suffix=")"/>
+          </group>
+          <text macro="case-document-locator"/>
+        </group>
+      </if>
+      <else-if variable="document-name">
+        <group delimiter=" ">
+          <text variable="document-name"/>
+          <text macro="case-document-locator"/>
+        </group>
+      </else-if>
+      <else-if variable="publication-number">
+        <group delimiter=" ">
+          <text variable="publication-number"/>
+          <text macro="case-document-locator"/>
+        </group>
+      </else-if>
+    </choose>
   </macro>
 
   <macro name="case-reporter-full">
@@ -233,7 +257,7 @@
 
   <macro name="case-vendor-specific">
     <group delimiter=" ">
-      <text macro="date-year"/>
+      <number variable="collection-number"/>
       <text variable="archive" form="short"/>
       <text variable="archive_location"/>
     </group>
@@ -248,11 +272,7 @@
 
   <macro name="case-main">
     <choose>
-      <if>
-        <conditions match="all">
-          <condition match="any" variable="call-number DOI"/>
-          <condition match="none" variable="volume container-title"/>
-        </conditions>
+      <if variable="call-number DOI" match="any">
         <text macro="case-vendor-neutral"/>
       </if>
       <else-if>
@@ -264,28 +284,26 @@
       </else-if>
       <else-if>
         <conditions match="all">
-          <condition match="all" variable="number archive archive_location"/>
+          <condition match="all" variable="collection-number archive archive_location"/>
         </conditions>
-        <group delimiter=", ">
-          <text macro="case-docket"/>
-          <text macro="case-vendor-specific"/>
-        </group>
-      </else-if>
-      <else-if variable="archive archive_location" match="all">
         <text macro="case-vendor-specific"/>
       </else-if>
       <else-if variable="number">
         <text macro="case-docket"/>
-      </else-if>
-      <else-if variable="URL">
-        <text variable="URL"/>
       </else-if>
     </choose>
   </macro>
 
   <macro name="case-main-short">
     <choose>
-      <if variable="volume container-title" match="all">
+      <if variable="call-number DOI" match="any">
+        <text macro="case-vendor-neutral"/>
+      </if>
+      <else-if>
+        <conditions match="all">
+          <condition match="all" variable="volume container-title"/>
+          <condition match="any" variable="page page-first"/>
+        </conditions>
         <choose>
           <if variable="locator">
             <text macro="case-reporter-short"/>
@@ -294,11 +312,8 @@
             <text macro="case-reporter-full"/>
           </else>
         </choose>
-      </if>
-      <else-if variable="call-number DOI" match="any">
-        <text macro="case-vendor-neutral"/>
       </else-if>
-      <else-if variable="archive archive_location" match="all">
+      <else-if variable="collection-number archive archive_location" match="all">
         <text macro="case-vendor-specific"/>
       </else-if>
       <else-if variable="number">
@@ -373,48 +388,219 @@
     </choose>
   </macro>
 
-  <macro name="case-full">
+  <macro name="case-missing-citation-error">
+    <text value="[Juris-Lit: missing case citation data]"/>
+  </macro>
+
+  <macro name="case-locator-unless-document">
+    <choose>
+      <if variable="document-name publication-number" match="none">
+        <text macro="case-locator-full"/>
+      </if>
+    </choose>
+  </macro>
+
+  <macro name="case-full-vendor-neutral">
+    <group delimiter=", ">
+      <text macro="case-document-prefix"/>
+      <text macro="case-title"/>
+      <text macro="case-vendor-neutral"/>
+      <text macro="case-locator-unless-document"/>
+    </group>
+  </macro>
+
+  <macro name="case-full-with-tail">
     <group delimiter=", ">
       <group delimiter=" ">
         <group delimiter=", ">
-          <group delimiter=" ">
-            <text macro="case-document-prefix"/>
-            <text macro="case-title"/>
-          </group>
+          <text macro="case-document-prefix"/>
+          <text macro="case-title"/>
           <text macro="case-main"/>
-          <text macro="case-locator-full"/>
+          <text macro="case-locator-unless-document"/>
         </group>
         <text macro="case-court-date"/>
       </group>
       <text macro="case-publication-history"/>
     </group>
+  </macro>
+
+  <macro name="case-full">
+    <choose>
+      <if>
+        <conditions match="all">
+          <condition variable="title"/>
+          <condition variable="call-number DOI" match="any"/>
+        </conditions>
+        <text macro="case-full-vendor-neutral"/>
+      </if>
+      <else-if>
+        <conditions match="all">
+          <condition variable="title"/>
+          <condition match="all" variable="volume container-title"/>
+          <condition match="any" variable="page page-first"/>
+        </conditions>
+        <text macro="case-full-with-tail"/>
+      </else-if>
+      <else-if>
+        <conditions match="all">
+          <condition variable="title"/>
+          <condition variable="collection-number archive archive_location" match="all"/>
+        </conditions>
+        <text macro="case-full-with-tail"/>
+      </else-if>
+      <else-if>
+        <conditions match="all">
+          <condition variable="title"/>
+          <condition variable="number"/>
+        </conditions>
+        <text macro="case-full-with-tail"/>
+      </else-if>
+      <else>
+        <text macro="case-missing-citation-error"/>
+      </else>
+    </choose>
   </macro>
 
   <macro name="case-bibliography">
-    <group delimiter=", ">
-      <group delimiter=" ">
+    <choose>
+      <if>
+        <conditions match="all">
+          <condition variable="title"/>
+          <condition variable="call-number DOI" match="any"/>
+        </conditions>
         <group delimiter=", ">
           <text macro="case-main"/>
           <text macro="case-locator-full"/>
         </group>
-        <text macro="case-court-date"/>
-      </group>
-      <text macro="case-publication-history"/>
-    </group>
+      </if>
+      <else-if>
+        <conditions match="all">
+          <condition variable="title"/>
+          <condition match="all" variable="volume container-title"/>
+          <condition match="any" variable="page page-first"/>
+        </conditions>
+        <group delimiter=", ">
+          <group delimiter=" ">
+            <group delimiter=", ">
+              <text macro="case-main"/>
+              <text macro="case-locator-full"/>
+            </group>
+            <text macro="case-court-date"/>
+          </group>
+          <text macro="case-publication-history"/>
+        </group>
+      </else-if>
+      <else-if>
+        <conditions match="all">
+          <condition variable="title"/>
+          <condition variable="collection-number archive archive_location" match="all"/>
+        </conditions>
+        <group delimiter=", ">
+          <group delimiter=" ">
+            <group delimiter=", ">
+              <text macro="case-main"/>
+              <text macro="case-locator-full"/>
+            </group>
+            <text macro="case-court-date"/>
+          </group>
+          <text macro="case-publication-history"/>
+        </group>
+      </else-if>
+      <else-if>
+        <conditions match="all">
+          <condition variable="title"/>
+          <condition variable="number"/>
+        </conditions>
+        <group delimiter=", ">
+          <group delimiter=" ">
+            <group delimiter=", ">
+              <text macro="case-main"/>
+              <text macro="case-locator-full"/>
+            </group>
+            <text macro="case-court-date"/>
+          </group>
+          <text macro="case-publication-history"/>
+        </group>
+      </else-if>
+      <else>
+        <text macro="case-missing-citation-error"/>
+      </else>
+    </choose>
   </macro>
 
   <macro name="case-short">
-    <group delimiter=", ">
-      <text macro="case-title-short"/>
-      <group delimiter=" ">
-        <text macro="case-main-short"/>
-        <choose>
-          <if variable="locator">
-            <text macro="case-locator-short"/>
-          </if>
-        </choose>
-      </group>
-    </group>
+    <choose>
+      <if>
+        <conditions match="all">
+          <condition variable="title"/>
+          <condition variable="call-number DOI" match="any"/>
+        </conditions>
+        <group delimiter=", ">
+          <text macro="case-title-short"/>
+          <text macro="case-vendor-neutral"/>
+          <choose>
+            <if variable="locator">
+              <text macro="case-locator-short"/>
+            </if>
+          </choose>
+        </group>
+      </if>
+      <else-if>
+        <conditions match="all">
+          <condition variable="title"/>
+          <condition match="all" variable="volume container-title"/>
+          <condition match="any" variable="page page-first"/>
+        </conditions>
+        <group delimiter=", ">
+          <text macro="case-title-short"/>
+          <group delimiter=" ">
+            <text macro="case-main-short"/>
+            <choose>
+              <if variable="locator">
+                <text macro="case-locator-short"/>
+              </if>
+            </choose>
+          </group>
+        </group>
+      </else-if>
+      <else-if>
+        <conditions match="all">
+          <condition variable="title"/>
+          <condition variable="collection-number archive archive_location" match="all"/>
+        </conditions>
+        <group delimiter=", ">
+          <text macro="case-title-short"/>
+          <group delimiter=" ">
+            <text macro="case-main-short"/>
+            <choose>
+              <if variable="locator">
+                <text macro="case-locator-short"/>
+              </if>
+            </choose>
+          </group>
+        </group>
+      </else-if>
+      <else-if>
+        <conditions match="all">
+          <condition variable="title"/>
+          <condition variable="number"/>
+        </conditions>
+        <group delimiter=", ">
+          <text macro="case-title-short"/>
+          <group delimiter=" ">
+            <text macro="case-main-short"/>
+            <choose>
+              <if variable="locator">
+                <text macro="case-locator-short"/>
+              </if>
+            </choose>
+          </group>
+        </group>
+      </else-if>
+      <else>
+        <text macro="case-missing-citation-error"/>
+      </else>
+    </choose>
   </macro>
 
   <macro name="legal-title">

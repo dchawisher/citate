@@ -925,6 +925,16 @@ function getCaseTitleParenthetical(item) {
 	return "";
 }
 
+function getCaseDocumentTitlePrefix(item) {
+	let documentName = item.getField('documentName');
+	let documentNumber = item.getField('documentNumber');
+
+	if (documentName && documentNumber) {
+		return documentName + ' (' + documentNumber + ')';
+	}
+	return documentName || documentNumber || "";
+}
+
 
 /**
  * Update the generated display title from the loaded data
@@ -1003,6 +1013,10 @@ Zotero.Item.prototype.updateDisplayTitle = function () {
 			let parenthetical = getCaseTitleParenthetical(this);
 			if (parenthetical) {
 				title = title + ' (' + parenthetical + ')';
+			}
+			let documentPrefix = getCaseDocumentTitlePrefix(this);
+			if (documentPrefix) {
+				title = documentPrefix + '—' + title;
 			}
 		}
 		else { // civil law cases have only shortTitle as case name
