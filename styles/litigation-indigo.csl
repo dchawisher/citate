@@ -445,7 +445,6 @@
         <group delimiter=" ">
           <number variable="volume"/>
           <text variable="container-title" form="short"/>
-          <text term="section" form="symbol"/>
           <text variable="section"/>
         </group>
       </if>
@@ -453,7 +452,6 @@
         <group delimiter=" ">
           <number variable="volume"/>
           <text variable="container-title" form="short"/>
-          <text term="section" form="symbol"/>
           <text variable="section"/>
         </group>
       </else-if>
@@ -889,6 +887,7 @@
           <text macro="pinpoint-at"/>
         </group>
       </else-if>
+      <!-- Case citations -->
       <else-if type="legal_case">
         <choose>
           <if position="near-note far-note" match="any">
@@ -899,6 +898,7 @@
           </else>
         </choose>
       </else-if>
+      <!-- Code-like citations -->
       <else-if type="legislation regulation bill" match="any">
         <choose>
           <if position="near-note far-note ibid ibid-with-locator" match="any">
@@ -909,18 +909,20 @@
           </else>
         </choose>
       </else-if>
-      <else-if type="legal_commentary">
-        <text macro="legal-commentary-full"/>
-      </else-if>
-      <else-if type="report">
+      <!-- Article-like citations -->
+      <else-if type="article article-journal article-magazine article-newspaper chapter entry-dictionary entry-encyclopedia gazette paper-conference" variable="container-title" match="all">
         <choose>
           <if position="near-note far-note ibid ibid-with-locator" match="any">
-            <text macro="report-short"/>
+            <text macro="normal-thing-in-important-thing-short"/>
           </if>
           <else>
-            <text macro="report-full"/>
+            <text macro="periodical-thing-full"/>
           </else>
         </choose>
+      </else-if>
+      <!-- Major-text-like citations -->
+      <else-if type="legal_commentary">
+        <text macro="legal-commentary-full"/>
       </else-if>
       <else-if type="treaty">
         <choose>
@@ -942,16 +944,18 @@
           </else>
         </choose>
       </else-if>
-      <else-if type="article article-journal article-magazine article-newspaper chapter entry-dictionary entry-encyclopedia gazette paper-conference" variable="container-title" match="all">
+      <!-- Document-like citations: reports have a concise special form. -->
+      <else-if type="report">
         <choose>
           <if position="near-note far-note ibid ibid-with-locator" match="any">
-            <text macro="normal-thing-in-important-thing-short"/>
+            <text macro="report-short"/>
           </if>
           <else>
-            <text macro="periodical-thing-full"/>
+            <text macro="report-full"/>
           </else>
         </choose>
       </else-if>
+      <!-- Document-like citations: web sources. -->
       <else-if type="post post-weblog webpage" match="any">
         <choose>
           <if position="near-note far-note ibid ibid-with-locator" match="any">
@@ -959,6 +963,28 @@
           </if>
           <else>
             <text macro="online-thing-full"/>
+          </else>
+        </choose>
+      </else-if>
+      <!-- Document-like citations: recording sources. -->
+      <else-if type="broadcast hearing interview motion_picture song video" match="any">
+        <choose>
+          <if position="near-note far-note ibid ibid-with-locator" match="any">
+            <text macro="normal-thing-short"/>
+          </if>
+          <else>
+            <text macro="normal-thing-full"/>
+          </else>
+        </choose>
+      </else-if>
+      <!-- Document-like citations: general fallback. -->
+      <else-if type="article dataset document gazette graphic manuscript map patent personal_communication software speech thesis" match="any">
+        <choose>
+          <if position="near-note far-note ibid ibid-with-locator" match="any">
+            <text macro="normal-thing-short"/>
+          </if>
+          <else>
+            <text macro="normal-thing-full"/>
           </else>
         </choose>
       </else-if>
@@ -977,17 +1003,21 @@
 
   <macro name="bibliography-entry">
     <choose>
+      <!-- Case citations -->
       <if type="legal_case">
         <text macro="case-bibliography"/>
       </if>
+      <!-- Code-like citations -->
       <else-if type="legislation regulation bill" match="any">
         <text macro="legal-citation-bibliography"/>
       </else-if>
+      <!-- Article-like citations -->
+      <else-if type="article article-journal article-magazine article-newspaper chapter entry-dictionary entry-encyclopedia gazette paper-conference" variable="container-title" match="all">
+        <text macro="periodical-thing-bibliography"/>
+      </else-if>
+      <!-- Major-text-like citations -->
       <else-if type="legal_commentary">
         <text macro="legal-commentary-bibliography"/>
-      </else-if>
-      <else-if type="report">
-        <text macro="report-bibliography"/>
       </else-if>
       <else-if type="treaty">
         <text macro="important-thing-date-bibliography"/>
@@ -995,11 +1025,21 @@
       <else-if type="book classic standard" match="any">
         <text macro="important-thing-bibliography"/>
       </else-if>
-      <else-if type="article article-journal article-magazine article-newspaper chapter entry-dictionary entry-encyclopedia gazette paper-conference" variable="container-title" match="all">
-        <text macro="periodical-thing-bibliography"/>
+      <!-- Document-like citations: reports have a concise special form. -->
+      <else-if type="report">
+        <text macro="report-bibliography"/>
       </else-if>
+      <!-- Document-like citations: web sources. -->
       <else-if type="post post-weblog webpage" match="any">
         <text macro="online-thing-bibliography"/>
+      </else-if>
+      <!-- Document-like citations: recording sources. -->
+      <else-if type="broadcast hearing interview motion_picture song video" match="any">
+        <text macro="normal-thing-bibliography"/>
+      </else-if>
+      <!-- Document-like citations: general fallback. -->
+      <else-if type="article dataset document gazette graphic manuscript map patent personal_communication software speech thesis" match="any">
+        <text macro="normal-thing-bibliography"/>
       </else-if>
       <else>
         <text macro="normal-thing-bibliography"/>
@@ -1009,18 +1049,23 @@
 
   <macro name="bibsort">
     <choose>
+      <!-- Case citations -->
       <if type="legal_case">
         <text value="1"/>
       </if>
+      <!-- Code-like citations -->
       <else-if type="legislation regulation bill" match="any">
         <text value="2"/>
       </else-if>
+      <!-- Major-text-like citations -->
       <else-if type="book legal_commentary classic standard treaty" match="any">
         <text value="3"/>
       </else-if>
+      <!-- Article-like citations -->
       <else-if type="article article-journal article-magazine article-newspaper chapter entry-dictionary entry-encyclopedia gazette paper-conference" match="any">
         <text value="4"/>
       </else-if>
+      <!-- Document-like citations -->
       <else>
         <text value="5"/>
       </else>

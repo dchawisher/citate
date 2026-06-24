@@ -102,6 +102,64 @@ info-box {
 			}
 		}
 
+		.juris-lit-type-selectors {
+			min-width: 0;
+
+			menulist {
+				min-width: 0;
+			}
+		}
+
+		.juris-lit-extra-checkboxes {
+			align-items: center;
+			gap: 12px;
+		}
+
+		checkbox[native] {
+			color: var(--fill-primary);
+			gap: 4px;
+			height: auto;
+			padding-inline: 0;
+
+			.checkbox-check {
+				background-color: transparent;
+				background-image: none !important;
+				border: 1px solid var(--fill-quarternary);
+				border-radius: 3px;
+				height: 14px;
+				margin-inline-end: 0;
+				position: relative;
+				width: 14px;
+
+				&[checked="true"] {
+					background-color: var(--fill-tertiary);
+					border-color: var(--fill-tertiary);
+
+					&::after {
+						border-block-end: 2px solid var(--accent-white, #fff);
+						border-inline-start: 2px solid var(--accent-white, #fff);
+						content: "";
+						height: 4px;
+						inset-block-start: 3px;
+						inset-inline-start: 3px;
+						position: absolute;
+						transform: rotate(-45deg);
+						width: 7px;
+					}
+				}
+			}
+
+			&:not([disabled]):hover .checkbox-check {
+				background-color: var(--fill-quinary);
+				border-color: var(--fill-tertiary);
+			}
+
+			&:not([disabled]):hover .checkbox-check[checked="true"] {
+				background-color: var(--fill-secondary);
+				border-color: var(--fill-secondary);
+			}
+		}
+
 		.juris-lit-separator-row {
 			margin-block: 6px 4px;
 		}
@@ -152,48 +210,49 @@ info-box {
 		opacity: 0;
 	}
 
-	#item-type-menu {
-		@include focus-ring(true);
-		margin: 0;
-		margin-inline-end: 5px !important;
-		flex: 1;
-		padding-inline-start: 5px;
+		:is(#item-type-family-menu, #item-type-menu) {
+			@include focus-ring(true);
+			margin: 0;
+			margin-inline-end: 5px !important;
+			flex: 1;
+			padding-inline-start: 5px;
 
-		// Same padding as editable-text
-		@include comfortable {
-			padding-top: 3px;
-			padding-bottom: 3px;
-		}	
+			// Same padding as editable-text
+			@include comfortable {
+				padding-top: 3px;
+				padding-bottom: 3px;
+			}
 
-		&::part(dropmarker) {
-			display: none;
-		}
+			&::part(dropmarker) {
+				display: none;
+			}
 		
-		&::part(label-box) {
-			font-weight: normal;
+			&::part(label-box) {
+				font-weight: normal;
+			}
+
+			&::part(label) {
+				margin-inline-start: 0;
+			}
+
+			&[disabled] {
+				background: none;
+			}
 		}
 
-		&::part(label) {
-			margin-inline-start: 0;
+		:is(#item-type-family-menu, #item-type-menu):not(:hover):not(:active) {
+			background: transparent !important;
 		}
 
-		&[disabled] {
-			background: none;
+		:is(#item-type-family-menu, #item-type-menu) > .menulist-label-box {
+			-moz-box-flex: 0 !important;
 		}
-	}
 
-	#item-type-menu:not(:hover):not(:active) {
-		background: transparent !important;
-	}
-
-	#item-type-menu > .menulist-label-box {
-		-moz-box-flex: 0 !important;
-	}
-
-	#item-type-menu > .menulist-label-box, #item-type-menu > .menulist-label-box > .menulist-label {
-		margin: 0 !important;
-		padding: 0 !important;
-	}
+		:is(#item-type-family-menu, #item-type-menu) > .menulist-label-box,
+		:is(#item-type-family-menu, #item-type-menu) > .menulist-label-box > .menulist-label {
+			margin: 0 !important;
+			padding: 0 !important;
+		}
 
 	// Do not display grippy if there is only one creator
 	.meta-label > .single-creator-grippy {

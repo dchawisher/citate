@@ -51,6 +51,9 @@ because that loses the distinction this style is trying to capture.
 The key distinction is whether the citation is treating a title as an Important
 Thing or as an ordinary Thing.
 
+In the item-pane UI, the user-facing family label for Important Things is
+Major Text.
+
 ### Important Thing
 
 An Important Thing is a source whose title is itself the durable authority being
@@ -70,6 +73,8 @@ Examples:
   `Author, SMALLCAPS CLASSIC NAME [SMALLCAPS SHORT NAME] 45 (tail)`
 - Constitution or similar foundational authority:
   `SMALLCAPS CONSTITUTION NAME [SMALLCAPS SHORT NAME] art. I, § 2`
+  This can probably live in the code-like family without a dedicated item type
+  if the stored locator component includes its own label or symbol.
 - Treaty:
   `Signatories, SMALLCAPS TREATY TITLE (date)`
 - User example:
@@ -155,7 +160,9 @@ Bibliography entries must not define or render hereinafter brackets.
 - Case short cites should include the first page when no locator is supplied.
 - Case locator and parenthetical tail should be separated by a space, not a
   comma.
-- Statutes and regulations render as code number, code, and section only.
+- For code-like items, Zotero's `section` field is Juris-Lit's formatted
+  locator component. The CSL prints it verbatim, so enter `§ 90-21.11`,
+  `sec. 90-21.11`, `art. I`, or `chap. 155` as needed.
 - Legal commentary is an Important Thing and renders as the small-caps title,
   pages, and locator, with no author or tail.
 - Reports are Normal Things and render as author, italic title only.

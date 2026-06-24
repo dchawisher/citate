@@ -35,6 +35,12 @@
 		"bidi.browser.ui",
 		false
 	);
+	if (!Zotero.JurisLitItemTypeFamilies) {
+		Services.scriptloader.loadSubScript(
+			"chrome://zotero/content/elements/itemTypeFamilies.js",
+			window
+		);
+	}
 
 	const JURIS_LIT_INFO_LAYOUTS = {
 		case: [
@@ -59,7 +65,14 @@
 			},
 			{ type: 'field', field: 'callNumber' },
 			{ type: 'field', field: 'docketNumber' },
-			{ type: 'field', field: 'publicationDate' },
+			{
+				type: 'extraCheckboxes',
+				labelText: 'Status',
+				checkboxes: [
+					{ extraField: 'Unpublished', labelText: 'Unpublished' },
+					{ extraField: 'hasNegativeHistory', labelText: 'Red flag' }
+				]
+			},
 			{ type: 'separator' },
 			{
 				type: 'compound',
@@ -70,39 +83,22 @@
 			{ type: 'field', field: 'filingDate' },
 			{ type: 'otherFields' }
 		],
-		statute: [
-			{ type: 'field', field: 'nameOfAct' },
+		code: [
+			{ type: 'field', field: 'title' },
 			{ type: 'field', field: 'shortTitle' },
 			{ type: 'field', field: 'jurisdiction' },
-			{ type: 'field', field: 'dateEnacted' },
+			{ type: 'field', field: 'date' },
 			{ type: 'separator' },
 			{
 				type: 'compound',
 				labelField: 'code',
-				fields: ['codeNumber', 'code', 'section'],
+				fields: [['codeNumber', 'volume'], 'code', 'section'],
 				classList: ['juris-lit-code-field']
 			},
-			{ type: 'field', field: 'gazetteFlag' },
-			{ type: 'field', field: 'publicLawNumber' },
+			{ type: 'field', field: 'number' },
 			{ type: 'otherFields' }
 		],
-		regulation: [
-			{ type: 'field', field: 'nameOfAct' },
-			{ type: 'field', field: 'shortTitle' },
-			{ type: 'field', field: 'jurisdiction' },
-			{ type: 'field', field: 'dateEnacted' },
-			{ type: 'separator' },
-			{
-				type: 'compound',
-				labelField: 'code',
-				fields: ['codeNumber', 'code', 'section'],
-				classList: ['juris-lit-code-field']
-			},
-			{ type: 'field', field: 'gazetteFlag' },
-			{ type: 'field', field: 'publicLawNumber' },
-			{ type: 'otherFields' }
-		],
-		journalArticle: [
+		article: [
 			{ type: 'field', field: 'title' },
 			{ type: 'field', field: 'shortTitle' },
 			{ type: 'creators' },
@@ -110,59 +106,25 @@
 			{ type: 'separator' },
 			{
 				type: 'compound',
-				labelField: 'publicationTitle',
-				fields: ['volume', 'publicationTitle', 'issue', 'pages'],
+				labelField: ['publicationTitle', 'code'],
+				fields: [['volume', 'codeNumber'], ['publicationTitle', 'code'], 'issue', 'pages'],
 				labelText: 'Publication',
 				classList: ['juris-lit-article-publication-field']
 			},
 			{ type: 'field', field: 'DOI' },
+			{ type: 'field', field: 'url' },
 			{ type: 'otherFields' }
 		],
-		book: [
+		majorText: [
 			{ type: 'field', field: 'title' },
 			{ type: 'field', field: 'shortTitle' },
 			{ type: 'creators' },
 			{ type: 'field', field: 'edition' },
 			{ type: 'field', field: 'date' },
 			{ type: 'field', field: 'volume' },
-			{ type: 'otherFields' }
-		],
-		classic: [
-			{ type: 'field', field: 'title' },
-			{ type: 'field', field: 'shortTitle' },
-			{ type: 'creators' },
-			{ type: 'field', field: 'edition' },
-			{ type: 'field', field: 'date' },
-			{ type: 'field', field: 'volume' },
-			{ type: 'otherFields' }
-		],
-		bookSection: [
-			{ type: 'field', field: 'title' },
-			{ type: 'field', field: 'shortTitle' },
-			{ type: 'creators' },
-			{ type: 'field', field: 'bookTitle' },
-			{ type: 'field', field: 'edition' },
-			{ type: 'field', field: 'date' },
-			{ type: 'field', field: 'volume' },
-			{ type: 'otherFields' }
-		],
-		legalCommentary: [
-			{ type: 'field', field: 'title' },
-			{ type: 'field', field: 'shortTitle' },
-			{ type: 'creators' },
-			{ type: 'field', field: 'bookTitle' },
-			{ type: 'field', field: 'edition' },
-			{ type: 'field', field: 'date' },
-			{ type: 'field', field: 'volume' },
-			{ type: 'otherFields' }
-		],
-		dictionaryEntry: [
-			{ type: 'field', field: 'title' },
-			{ type: 'field', field: 'shortTitle' },
-			{ type: 'field', field: 'dictionaryTitle' },
-			{ type: 'field', field: 'edition' },
-			{ type: 'field', field: 'date' },
-			{ type: 'field', field: 'volume' },
+			{ type: 'field', field: 'publicationTitle', labelText: 'Source' },
+			{ type: 'field', field: 'number' },
+			{ type: 'field', field: 'authority' },
 			{ type: 'field', field: 'url' },
 			{ type: 'otherFields' }
 		],
@@ -171,8 +133,24 @@
 			{ type: 'field', field: 'shortTitle' },
 			{ type: 'creators' },
 			{ type: 'field', field: 'date' },
-			{ type: 'field', field: 'edition' },
-			{ type: 'field', field: 'volume' },
+			{ type: 'field', field: 'type' },
+			{ type: 'field', field: 'publisher' },
+			{ type: 'field', field: 'place' },
+			{ type: 'field', field: 'versionNumber' },
+			{ type: 'field', field: 'url' },
+			{ type: 'otherFields' }
+		],
+		recording: [
+			{ type: 'field', field: 'title' },
+			{ type: 'field', field: 'shortTitle' },
+			{ type: 'creators' },
+			{ type: 'field', field: 'date' },
+			{ type: 'field', field: 'publicationTitle', labelText: 'Program/Series' },
+			{ type: 'field', field: 'number' },
+			{ type: 'field', field: 'medium' },
+			{ type: 'field', field: 'publisher' },
+			{ type: 'field', field: 'place' },
+			{ type: 'field', field: 'runningTime' },
 			{ type: 'field', field: 'url' },
 			{ type: 'otherFields' }
 		],
@@ -181,10 +159,24 @@
 			{ type: 'field', field: 'shortTitle' },
 			{ type: 'creators' },
 			{ type: 'field', field: 'date' },
-			{ type: 'field', field: 'websiteTitle' },
-			{ type: 'field', field: 'websiteType' },
-			{ type: 'field', field: 'edition' },
-			{ type: 'field', field: 'volume' },
+			{ type: 'field', field: 'publicationTitle', labelText: 'Website' },
+			{ type: 'field', field: 'type' },
+			{ type: 'field', field: 'url' },
+			{ type: 'field', field: 'accessDate' },
+			{ type: 'otherFields' }
+		],
+		other: [
+			{ type: 'field', field: 'title' },
+			{ type: 'field', field: 'shortTitle' },
+			{ type: 'creators' },
+			{ type: 'field', field: 'date' },
+			{ type: 'field', field: 'type' },
+			{ type: 'field', field: 'publicationTitle', labelText: 'Source' },
+			{ type: 'field', field: 'number' },
+			{ type: 'field', field: 'publisher' },
+			{ type: 'field', field: 'place' },
+			{ type: 'field', field: 'medium' },
+			{ type: 'field', field: 'versionNumber' },
 			{ type: 'field', field: 'url' },
 			{ type: 'otherFields' }
 		]
@@ -202,6 +194,7 @@
 			this.preventFocus = false;
 			
 			this.eventHandlers = [];
+			this.itemTypeFamilyMenu = null;
 			this.itemTypeMenu = null;
 			
 			this._mode = 'view';
@@ -1000,8 +993,8 @@
 			if (this.mode == 'fieldmerge') {
 				return null;
 			}
-			let itemTypeName = Zotero.ItemTypes.getName(this.item.itemTypeID);
-			return JURIS_LIT_INFO_LAYOUTS[itemTypeName] || null;
+			let layoutKey = Zotero.JurisLitItemTypeFamilies.getLayoutForType(this.item.itemTypeID);
+			return JURIS_LIT_INFO_LAYOUTS[layoutKey] || null;
 		}
 
 		addJurisLitInfoRows(layout) {
@@ -1020,19 +1013,30 @@
 			for (let row of layout) {
 				switch (row.type) {
 					case 'field':
-						orderedFields.add(row.field);
-						setCreatorAnchor(this.addFieldRow(row.field, {
+						let fieldName = this.resolveJurisLitFieldName(row.field);
+						if (!fieldName) {
+							break;
+						}
+						orderedFields.add(fieldName);
+						setCreatorAnchor(this.addFieldRow(fieldName, {
 							labelText: row.labelText,
 							classList: row.classList || []
 						}));
 						break;
 
 					case 'compound':
-						orderedFields.add(row.labelField);
-						for (let fieldName of row.fields) {
-							orderedFields.add(fieldName);
+						let labelField = this.resolveJurisLitFieldName(row.labelField);
+						let fieldNames = row.fields
+							.map(fieldName => this.resolveJurisLitFieldName(fieldName))
+							.filter(Boolean);
+						if (!fieldNames.length) {
+							break;
 						}
-						setCreatorAnchor(this.addCompoundFieldRow(row.labelField, row.fields, {
+						orderedFields.add(labelField || fieldNames[0]);
+						for (let resolvedFieldName of fieldNames) {
+							orderedFields.add(resolvedFieldName);
+						}
+						setCreatorAnchor(this.addCompoundFieldRow(labelField || fieldNames[0], fieldNames, {
 							labelText: row.labelText,
 							classList: row.classList || []
 						}));
@@ -1045,6 +1049,13 @@
 
 					case 'separator':
 						setCreatorAnchor(this.addSeparatorRow({
+							classList: row.classList || []
+						}));
+						break;
+
+					case 'extraCheckboxes':
+						setCreatorAnchor(this.addExtraCheckboxesRow(row.checkboxes, {
+							labelText: row.labelText,
 							classList: row.classList || []
 						}));
 						break;
@@ -1069,6 +1080,38 @@
 			}
 		}
 
+		resolveJurisLitFieldName(fieldNameOrNames) {
+			if (!fieldNameOrNames) {
+				return null;
+			}
+			if (Array.isArray(fieldNameOrNames)) {
+				for (let fieldName of fieldNameOrNames) {
+					let resolvedFieldName = this.resolveJurisLitFieldName(fieldName);
+					if (resolvedFieldName) {
+						return resolvedFieldName;
+					}
+				}
+				return null;
+			}
+			if (['dateAdded', 'dateModified', 'feed', 'itemType'].includes(fieldNameOrNames)) {
+				return fieldNameOrNames;
+			}
+
+			let fieldID = Zotero.ItemFields.getID(fieldNameOrNames);
+			if (!fieldID) {
+				return null;
+			}
+			if (Zotero.ItemFields.isValidForType(fieldID, this.item.itemTypeID)) {
+				return fieldNameOrNames;
+			}
+
+			let typeFieldID = Zotero.ItemFields.getFieldIDFromTypeAndBase(
+				this.item.itemTypeID,
+				fieldID
+			);
+			return typeFieldID ? Zotero.ItemFields.getName(typeFieldID) : null;
+		}
+
 		addOtherJurisLitFieldRows(orderedFields) {
 			let fields = Zotero.ItemFields.getItemTypeFields(this.item.itemTypeID)
 				.map(fieldID => Zotero.ItemFields.getName(fieldID));
@@ -1088,15 +1131,98 @@
 			return firstRow;
 		}
 
+		addExtraCheckboxesRow(checkboxes, { labelText, classList = [] } = {}) {
+			let rowLabel = document.createElement("div");
+			rowLabel.className = "meta-label";
+			rowLabel.setAttribute('fieldname', 'extra');
+
+			let label = this.createLabelElement({
+				text: labelText || 'Status',
+				id: `itembox-extra-status-label`,
+			});
+			rowLabel.appendChild(label);
+
+			let rowData = document.createElement('div');
+			rowData.className = "meta-data juris-lit-extra-checkboxes";
+
+			for (let checkboxConfig of checkboxes) {
+				let trueValue = checkboxConfig.trueValue || 'true';
+				let checkbox = document.createXULElement("checkbox");
+				checkbox.setAttribute('native', 'true');
+				checkbox.setAttribute('label', checkboxConfig.labelText || checkboxConfig.extraField);
+				checkbox.setAttribute('aria-describedby', label.id);
+				checkbox.checked = this.getJurisLitExtraValue(checkboxConfig.extraField) === trueValue;
+				checkbox.disabled = !this.editable;
+				checkbox.addEventListener('command', async () => {
+					this.setJurisLitExtraValue(checkboxConfig.extraField, checkbox.checked ? trueValue : false);
+					if (this.saveOnEdit) {
+						await this.item.saveTx();
+					}
+					this._forceRenderAll();
+				});
+				rowData.appendChild(checkbox);
+			}
+
+			let row = this.addDynamicRow(rowLabel, rowData);
+			row.classList.add(...classList);
+			return row;
+		}
+
+		getJurisLitExtraValue(extraField) {
+			let normalizedField = this.normalizeJurisLitExtraKey(extraField);
+			let lines = (this.item.getField('extra') || '').split(/\n/g);
+			for (let line of lines) {
+				let [field, value] = this.getJurisLitExtraLineParts(line);
+				if (field && this.normalizeJurisLitExtraKey(field) === normalizedField) {
+					return value;
+				}
+			}
+			return '';
+		}
+
+		setJurisLitExtraValue(extraField, value) {
+			let normalizedField = this.normalizeJurisLitExtraKey(extraField);
+			let extra = this.item.getField('extra') || '';
+			let lines = extra ? extra.split(/\n/g) : [];
+			lines = lines.filter((line) => {
+				let [field] = this.getJurisLitExtraLineParts(line);
+				if (field && this.normalizeJurisLitExtraKey(field) === normalizedField) {
+					return false;
+				}
+				return true;
+			});
+			if (value !== false) {
+				lines.unshift(`${extraField}: ${value}`);
+			}
+			this.item.setField('extra', lines.join('\n'));
+		}
+
+		getJurisLitExtraLineParts(line) {
+			let parts = line.match(/^([a-z][a-z -_]+):(.+)/i);
+			if (!parts) {
+				return [null, null];
+			}
+			return [parts[1].trim(), parts[2].trim()];
+		}
+
+		normalizeJurisLitExtraKey(key) {
+			return key
+				.trim()
+				.replace(/([a-z])([A-Z])/g, '$1-$2')
+				.toLowerCase()
+				.replace(/[\s-_]/g, '-');
+		}
+
 		addFieldRow(fieldName, { labelText, classList = [], hidden = false } = {}) {
+			fieldName = this.resolveJurisLitFieldName(fieldName);
+			if (!fieldName) {
+				return null;
+			}
 			let val = '';
 			let fieldID = null;
 
 			if (fieldName) {
 				fieldID = Zotero.ItemFields.getID(fieldName);
-				if (fieldID && !Zotero.ItemFields.isValidForType(fieldID, this.item.itemTypeID)) {
-					fieldName = null;
-				}
 			}
 
 			if (fieldName) {
@@ -1318,6 +1444,15 @@
 		}
 
 		addCompoundFieldRow(labelField, fieldNames, { labelText, classList = [] } = {}) {
+			labelField = this.resolveJurisLitFieldName(labelField);
+			fieldNames = fieldNames
+				.map(fieldName => this.resolveJurisLitFieldName(fieldName))
+				.filter(Boolean);
+			if (!fieldNames.length) {
+				return null;
+			}
+			labelField ||= fieldNames[0];
+
 			let rowLabel = document.createElement("div");
 			rowLabel.className = "meta-label";
 			rowLabel.setAttribute('fieldname', labelField);
@@ -1354,6 +1489,8 @@
 					return 'Volume';
 				case 'codeNumber':
 					return 'Number';
+				case 'section':
+					return 'Locator';
 				case 'yearAsVolume':
 					return 'Year';
 				default:
@@ -1398,39 +1535,72 @@
 			});
 			labelWrapper.appendChild(label);
 			var rowData = document.createElement('div');
-			rowData.className = "meta-data";
-			if (this.itemTypeMenu) {
+			rowData.className = "meta-data juris-lit-type-selectors";
+			if (this.itemTypeFamilyMenu) {
+				rowData.appendChild(this.itemTypeFamilyMenu);
 				rowData.appendChild(this.itemTypeMenu);
 			}
 			else {
-				var menulist = document.createXULElement("menulist", { is: "menulist-item-types" });
-				menulist.id = "item-type-menu";
-				menulist.className = "zotero-clicky keyboard-clickable";
-				// This is to make it easier to identify the itemType menu in _saveFieldFocus
-				menulist.setAttribute("tabindex", 0);
-				menulist.addEventListener('command', (event) => {
-					this.changeTypeTo(event.target.value, menulist);
-				});
-				menulist.addEventListener('focus', () => {
-					this.ensureElementIsVisible(menulist);
-				});
-				// This is instead of setting disabled=true so that the menu is not excluded
-				// from tab navigation. For <input>s, we just set readonly=true but it is not
-				// a valid property for menulist.
-				menulist.addEventListener("popupshowing", (e) => {
-					if (!this._editable) {
-						e.preventDefault();
-						e.stopPropagation();
+				var familyMenu = this.createItemTypeMenu({
+					id: "item-type-family-menu",
+					menuKind: "family",
+					labelID: label.id,
+					onCommand: async (event) => {
+						let familyID = event.target.value;
+						let currentFamilyID = Zotero.JurisLitItemTypeFamilies.getFamilyIDForType(
+							this.item.itemTypeID
+						);
+						if (familyID != currentFamilyID) {
+							let itemTypeName = Zotero.JurisLitItemTypeFamilies.getDefaultTypeForFamily(familyID);
+							await this.changeTypeTo(Zotero.ItemTypes.getID(itemTypeName), this.itemTypeMenu);
+						}
+						this.updateItemTypeMenuSelection();
 					}
 				});
-				menulist.setAttribute("aria-labelledby", "itembox-field-itemType-label");
-				this.itemTypeMenu = menulist;
-				rowData.appendChild(menulist);
+				var subtypeMenu = this.createItemTypeMenu({
+					id: "item-type-menu",
+					menuKind: "subtype",
+					labelID: label.id,
+					onCommand: async (event) => {
+						await this.changeTypeTo(event.target.value, subtypeMenu);
+						this.updateItemTypeMenuSelection();
+					}
+				});
+				this.itemTypeFamilyMenu = familyMenu;
+				this.itemTypeMenu = subtypeMenu;
+				rowData.appendChild(familyMenu);
+				rowData.appendChild(subtypeMenu);
 			}
+			this.itemTypeFamilyMenu.setAttribute("aria-disabled", !this._editable);
 			this.itemTypeMenu.setAttribute("aria-disabled", !this._editable);
+			this.updateItemTypeMenuSelection();
 			row.appendChild(labelWrapper);
 			row.appendChild(rowData);
 			this._infoTable.appendChild(row);
+		}
+
+		createItemTypeMenu({ id, menuKind, labelID, onCommand }) {
+			let menulist = document.createXULElement("menulist", { is: "menulist-item-types" });
+			menulist.id = id;
+			menulist.className = "zotero-clicky keyboard-clickable";
+			menulist.setAttribute("data-juris-lit-menu", menuKind);
+			// This is to make it easier to identify the itemType menu in _saveFieldFocus
+			menulist.setAttribute("tabindex", 0);
+			menulist.addEventListener('command', onCommand);
+			menulist.addEventListener('focus', () => {
+				this.ensureElementIsVisible(menulist);
+			});
+			// This is instead of setting disabled=true so that the menu is not excluded
+			// from tab navigation. For <input>s, we just set readonly=true but it is not
+			// a valid property for menulist.
+			menulist.addEventListener("popupshowing", (e) => {
+				if (!this._editable) {
+					e.preventDefault();
+					e.stopPropagation();
+				}
+			});
+			menulist.setAttribute("aria-labelledby", labelID);
+			return menulist;
 		}
 		
 		createContextMenuHandler(fieldName, getMenuPopup = null) {
@@ -1452,7 +1622,16 @@
 		}
 		
 		updateItemTypeMenuSelection() {
-			this.itemTypeMenu.value = this.item.itemTypeID;
+			let familyID = Zotero.JurisLitItemTypeFamilies.getFamilyIDForType(this.item.itemTypeID);
+			if (this.itemTypeFamilyMenu) {
+				this.itemTypeFamilyMenu.value = familyID;
+			}
+			if (this.itemTypeMenu) {
+				this.itemTypeMenu.familyID = familyID;
+				this.itemTypeMenu.value = this.item.itemTypeID;
+				this.itemTypeMenu.hidden = Zotero.JurisLitItemTypeFamilies
+					.getTypesForFamily(familyID).length <= 1;
+			}
 		}
 		
 		addDynamicRow(label, value, beforeElement) {
@@ -2034,7 +2213,7 @@
 					}
 					else {
 						let valueField = labelWrapper.nextSibling.firstChild;
-						if (valueField.id === "item-type-menu") {
+						if (["item-type-family-menu", "item-type-menu"].includes(valueField.id)) {
 							valueField.querySelector("menupopup").openPopup();
 							return;
 						}
