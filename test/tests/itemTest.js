@@ -797,6 +797,27 @@ describe("Zotero.Item", function () {
 	});
 	
 	
+	describe("#getTabTitle()", function () {
+		it("should use the parent title for child snapshots", async function () {
+			let pref = Zotero.Prefs.get('tabs.title.reader');
+			Zotero.Prefs.set('tabs.title.reader', 'title');
+			try {
+				let item = await createDataObject('item', { title: 'Estate of Savino' });
+				let snapshot = await Zotero.Attachments.importFromSnapshotContent({
+					parentItemID: item.id,
+					url: 'https://example.com/snapshot.html',
+					title: 'Westlaw Snapshot',
+					snapshotContent: '<!doctype html><html><body><p>Snapshot</p></body></html>'
+				});
+				assert.equal(await snapshot.getTabTitle(), 'Estate of Savino');
+			}
+			finally {
+				Zotero.Prefs.set('tabs.title.reader', pref);
+			}
+		});
+	});
+
+
 	describe("#getAttachments()", function () {
 		it("#should return child attachments", async function () {
 			var item = await createDataObject('item');
@@ -2848,8 +2869,8 @@ describe("Zotero.Item", function () {
 			
 			assert.lengthOf(item.getNotes(), 0);
 		});
-		
-		
+
+
 		it("should remove item from My Publications if 'inPublications' property not provided", async function () {
 			var item = await createDataObject('item', { inPublications: true });
 			

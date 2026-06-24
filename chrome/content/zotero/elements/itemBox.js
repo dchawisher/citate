@@ -1085,6 +1085,7 @@
 				'jurisdiction',
 				'court',
 				'division',
+				'history',
 				'reporterVolume',
 				'reporter',
 				'firstPage',
@@ -1104,9 +1105,8 @@
 			this.addFieldRow('dateDecided');
 			this.addFieldRow('jurisdiction');
 			this.addCompoundFieldRow('court', ['court', 'division']);
-			this._caseCreatorAnchor = this.addSeparatorRow({
-				classList: ['juris-lit-case-after-creators']
-			});
+			this.addFieldRow('history');
+			this.addSeparatorRow();
 			this.addCompoundFieldRow('reporter', ['reporterVolume', 'reporter', 'firstPage'], {
 				classList: ['juris-lit-citation-field']
 			});
@@ -1129,23 +1129,26 @@
 					this._forceRenderAll();
 				}
 			});
-			this.addOtherCaseFieldRows(orderedFields);
+			this._caseCreatorAnchor = this.addOtherCaseFieldRows(orderedFields);
 		}
 
 		addOtherCaseFieldRows(orderedFields) {
 			let fields = Zotero.ItemFields.getItemTypeFields(this.item.itemTypeID)
 				.map(fieldID => Zotero.ItemFields.getName(fieldID));
 			fields.push('dateAdded', 'dateModified');
+			let firstRow = null;
 
 			for (let fieldName of fields) {
 				if (orderedFields.has(fieldName) || this._ignoreFields.includes(fieldName)) {
 					continue;
 				}
-				this.addFieldRow(fieldName, {
+				let row = this.addFieldRow(fieldName, {
 					classList: ['juris-lit-other-field-row'],
 					hidden: this._caseOtherFieldsCollapsed
 				});
+				firstRow ||= row;
 			}
+			return firstRow;
 		}
 
 		addFieldRow(fieldName, { labelText, classList = [], hidden = false } = {}) {
@@ -1719,6 +1722,10 @@
 				});
 			}
 			let row = this.addDynamicRow(rowLabel, rowData, before);
+			if (this._useCaseFieldLayout()) {
+				row.classList.add('juris-lit-other-field-row');
+				row.hidden = this._caseOtherFieldsCollapsed;
+			}
 
 			this._ensureButtonsFocusable();
 			
@@ -1819,7 +1826,12 @@
 			});
 			rowData.textContent = Zotero.getString('general.numMore', num);
 			
-			this.addDynamicRow(rowLabel, rowData);
+			let row = this.addDynamicRow(rowLabel, rowData);
+			if (this._useCaseFieldLayout()) {
+				row.classList.add('juris-lit-other-field-row');
+				row.hidden = this._caseOtherFieldsCollapsed;
+			}
+			return row;
 		}
 		
 		addDateRow(field, value) {

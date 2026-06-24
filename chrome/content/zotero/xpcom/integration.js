@@ -65,6 +65,9 @@ const TABLE_OF_AUTHORITIES_PREF = "tableOfAuthoritiesEnabled";
 const SMALL_CAPS_STYLE_PREF = "smallCapsStyleName";
 const SMALL_CAPS_STYLE_INITIALIZED_PREF = "smallCapsStyleNameInitialized";
 const DEFAULT_SMALL_CAPS_STYLE_PREF = "integration.smallCapsStyleName";
+const URL_WRAPPING_PREF = "urlWrapping";
+const DEFAULT_URL_WRAPPING_PREF = "integration.urlWrapping";
+const URL_WRAPPING_MODES = new Set(["minimal", "aggressive"]);
 const TABLE_OF_AUTHORITIES_CATEGORIES = {
 	case: 1,
 	legal_case: 1,
@@ -73,6 +76,7 @@ const TABLE_OF_AUTHORITIES_CATEGORIES = {
 };
 
 const NOTE_CITATION_PLACEHOLDER_LINK = 'https://www.zotero.org/?';
+const ZERO_WIDTH_SPACE = "\u200B";
 
 const TEMPLATE_VERSIONS = {
 	MacWord16: 2,
@@ -238,6 +242,39 @@ Zotero.Integration = new function () {
 			let session = Zotero.Integration.sessions[sessionID];
 			await session.setData(session.data, true);
 		}
+	};
+
+	this.formatCitationURLs = function (text, mode) {
+		if (!text || !URL_WRAPPING_MODES.has(mode)) {
+			return text;
+		}
+
+		const urlPattern = /\b(?:https?:\/\/)?(?:www\.)?[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+(?:\/[^\s<>"{}\\]*)?/gi;
+		return text.replace(urlPattern, (match, offset, fullText) => {
+			let prefix = fullText.slice(Math.max(0, offset - 12), offset).toLowerCase();
+			if (/=\s*["']?$/.test(prefix)) {
+				return match;
+			}
+
+			let trailing = "";
+			let url = match;
+			while (/[.,;:!?)]$/.test(url)) {
+				trailing = url.slice(-1) + trailing;
+				url = url.slice(0, -1);
+			}
+			if (!url) {
+				return match;
+			}
+
+			url = url
+				.replace(/^https?:\/\//i, "")
+				.replace(/^www\./i, "");
+
+			if (mode === "aggressive") {
+				return Array.from(url).map(char => char + ZERO_WIDTH_SPACE).join("") + trailing;
+			}
+			return url.replace(/([/_])/g, `$1${ZERO_WIDTH_SPACE}`) + trailing;
+		});
 	};
 	
 	this.getApplication = function (agent, command, docId) {
@@ -2002,6 +2039,10 @@ Zotero.Integration.Session.prototype._normalizeJurisLitPrefs = function () {
 				&& !this.data.prefs[SMALL_CAPS_STYLE_INITIALIZED_PREF])) {
 		this.data.prefs[SMALL_CAPS_STYLE_PREF] = Zotero.Prefs.get(DEFAULT_SMALL_CAPS_STYLE_PREF);
 	}
+	if (!URL_WRAPPING_MODES.has(this.data.prefs[URL_WRAPPING_PREF])) {
+		let defaultMode = Zotero.Prefs.get(DEFAULT_URL_WRAPPING_PREF);
+		this.data.prefs[URL_WRAPPING_PREF] = URL_WRAPPING_MODES.has(defaultMode) ? defaultMode : "minimal";
+	}
 }
 
 /**
@@ -2068,6 +2109,7 @@ Zotero.Integration.Session.prototype.setDocPrefs = async function (showImportExp
 		io.dontAskDelayCitationUpdates = this.data.prefs.dontAskDelayCitationUpdates;
 		io.automaticJournalAbbreviations = this.data.prefs.automaticJournalAbbreviations;
 		io.smallCapsStyleName = this.data.prefs[SMALL_CAPS_STYLE_PREF] ?? Zotero.Prefs.get(DEFAULT_SMALL_CAPS_STYLE_PREF);
+		io.urlWrapping = this.data.prefs[URL_WRAPPING_PREF];
 		io.tableOfAuthoritiesEnabled = !!this.data.prefs[TABLE_OF_AUTHORITIES_PREF];
 		io.requireStoreReferences = !Zotero.Utilities.isEmpty(this.embeddedItems);
 		io.showImportExport = showImportExport && this.data.prefs.fieldType && this._app.supportsImportExport;
@@ -2077,6 +2119,10 @@ Zotero.Integration.Session.prototype.setDocPrefs = async function (showImportExp
 	}
 	if (io.tableOfAuthoritiesEnabled === undefined) {
 		io.tableOfAuthoritiesEnabled = false;
+	}
+	if (!URL_WRAPPING_MODES.has(io.urlWrapping)) {
+		let defaultMode = Zotero.Prefs.get(DEFAULT_URL_WRAPPING_PREF);
+		io.urlWrapping = URL_WRAPPING_MODES.has(defaultMode) ? defaultMode : "minimal";
 	}
 	
 	// Make sure styles are initialized for new docs
@@ -2105,6 +2151,7 @@ Zotero.Integration.Session.prototype.setDocPrefs = async function (showImportExp
 	data.prefs.automaticJournalAbbreviations = io.automaticJournalAbbreviations;
 	data.prefs[SMALL_CAPS_STYLE_PREF] = io.smallCapsStyleName;
 	data.prefs[SMALL_CAPS_STYLE_INITIALIZED_PREF] = true;
+	data.prefs[URL_WRAPPING_PREF] = URL_WRAPPING_MODES.has(io.urlWrapping) ? io.urlWrapping : "minimal";
 	data.prefs[TABLE_OF_AUTHORITIES_PREF] = !!io.tableOfAuthoritiesEnabled;
 	data.prefs.delayCitationUpdates = io.delayCitationUpdates
 	
@@ -2123,6 +2170,7 @@ Zotero.Integration.Session.prototype.setDocPrefs = async function (showImportExp
 		&& (
 			oldData.prefs[SMALL_CAPS_STYLE_PREF] != data.prefs[SMALL_CAPS_STYLE_PREF]
 			|| oldData.prefs[TABLE_OF_AUTHORITIES_PREF] != data.prefs[TABLE_OF_AUTHORITIES_PREF]
+			|| oldData.prefs[URL_WRAPPING_PREF] != data.prefs[URL_WRAPPING_PREF]
 		);
 	if (jurisLitPrefsChanged || !data.prefs[TABLE_OF_AUTHORITIES_PREF]) {
 		this._forceTOAMarkRefresh = true;
@@ -3153,6 +3201,8 @@ Zotero.Integration.Field = class {
 	async setText(text) {
 		this._text = null;
 		var isRich = false;
+		let urlWrapping = Zotero.Integration.currentSession.data?.prefs?.[URL_WRAPPING_PREF];
+		text = Zotero.Integration.formatCitationURLs(text, urlWrapping);
 		// If RTF wrap with RTF tags
 		if (Zotero.Integration.currentSession.outputFormat == "rtf" && text.includes("\\")) {
 			if (text.substr(0,5) != "{\\rtf") {

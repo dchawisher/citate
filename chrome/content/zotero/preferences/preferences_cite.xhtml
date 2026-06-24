@@ -72,6 +72,16 @@
 				<html:input id="small-caps-style-name" type="text" preference="extensions.zotero.integration.smallCapsStyleName"/>
 			</hbox>
 			<label id="small-caps-style-name-description" width="45em" data-l10n-id="preferences-cite-small-caps-style-name-description"/>
+			<hbox align="center">
+				<label data-l10n-id="preferences-cite-url-wrapping" control="url-wrapping"/>
+				<menulist id="url-wrapping" preference="extensions.zotero.integration.urlWrapping" native="true">
+					<menupopup>
+						<menuitem value="minimal" data-l10n-id="preferences-cite-url-wrapping-minimal"/>
+						<menuitem value="aggressive" data-l10n-id="preferences-cite-url-wrapping-aggressive"/>
+					</menupopup>
+				</menulist>
+			</hbox>
+			<label id="url-wrapping-description" width="45em" data-l10n-id="preferences-cite-url-wrapping-description"/>
 		</groupbox>
 		
 		<groupbox aria-label="&zotero.general.tools;">

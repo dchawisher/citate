@@ -3,29 +3,34 @@ Pick a todo starting from the top, move it to in progress, fix it, and when I co
 NOT STARTED:
 Statute and regulation metadata should be logically organized similar to how case metadata is. Talk to me before implementing this so I can tell you what goes where.
 
-Westlaw translator: The case name "Estate of Savino v. Charlotte-Mecklenburg Hospital Authority" yields the short title "Charlotte-Mecklenburg Hospital Authority," which is not correct. Because "Estate of Savino" comes first, it should be used as the short title unless the other side is shorter. But the other side is in fact longer. I think this is happening because "Estate" matches to "State," and generally we don't want "State v. Smith" to have a short name of "State." We need to tighten that up.
-
 Case metadata schema and display:
-    * Subsequent history should be above the line in the "history" field, where "author" is currently.
-    * author should be below the line in the "other fields"
     * We need a way of tracking yes/no if the item was designated unpublished. I don't want to alter the schema, but we may have to, unless we can use Publisher or Publish Date to accomplish this. (I'm thinking maybe we display publish date as a checkbox on the front end, checked means the publish date = filing date, unchecked means null, and then for rendering csl we will check whether it has a publication date? let's discuss)
-
-Remove "save westlaw HTML" button from juris-lit connector since we have incorporated similar functionality more elegantly.
-
-The full snapshot viewer tab currently displays "Westlaw Snapshot" as the tab name. I think that the snapshot viewer/attachment viewer should display the title of the parent, not the title of the snapshot.
-
-URLs inserted in citations should have zero-width spaces at least after every slash and underscore. There should be a document-level option to control how aggressive the insertion of zero-width spaces is; the options should be "minimal" (what I have described) and "aggressive" (after every character). There should also be a default setting for that document-level option, controllable in the cite section of the settings menu. They should also automatically strip out http/https and www. 
-
-Workspaces. Ask me about this one.
 
 Snapshot page numbers. (paragraph numbers?) this one is not ready to work on; if we run out of other stuff, ask me about it.
 
-Debug default behavior should be restored -- currently it goes to a file in /tmp
+Citation macros. (Ask me about this.)
 
 IN PROGRESS:
 
 
+
 DONE:
+Workspaces. We need a little "workspaces" pane above the jurisdiction pane, also toggleable, that displays, like, virtual collections. We should be able to drag and drop collections and subcollections from the collection tree to a workspace and they should be displayed as children of that workspace WITHOUT CHANGING THEIR POSITION in the collection tree. (A collection should bring all its subcollection children with it. It should be possible to drag/drop within the workspace, to organize it, but we shouldn't be able to separate a real collection from its real children. We should be able to make "virtual" collections/subcollections within the workspace and make things children of it.)
+
+Debug default behavior should be restored -- currently it goes to a file in /tmp
+
+URLs inserted in citations should have zero-width spaces at least after every slash and underscore. There should be a document-level option to control how aggressive the insertion of zero-width spaces is; the options should be "minimal" (what I have described) and "aggressive" (after every character). There should also be a default setting for that document-level option, controllable in the cite section of the settings menu. They should also automatically strip out http/https and www.
+
+The full snapshot viewer tab currently displays "Westlaw Snapshot" as the tab name. I think that the snapshot viewer/attachment viewer should display the title of the parent, not the title of the snapshot.
+
+Remove "save westlaw HTML" button from juris-lit connector since we have incorporated similar functionality more elegantly.
+
+Case metadata schema and display:
+    * Subsequent history should be above the line in the "history" field, where "author" is currently.
+    * author should be below the line in the "other fields"
+
+Westlaw translator: The case name "Estate of Savino v. Charlotte-Mecklenburg Hospital Authority" yields the short title "Charlotte-Mecklenburg Hospital Authority," which is not correct. Because "Estate of Savino" comes first, it should be used as the short title unless the other side is shorter. But the other side is in fact longer. I think this is happening because "Estate" matches to "State," and generally we don't want "State v. Smith" to have a short name of "State." We need to tighten that up.
+
 When the user expands the snapshot viewer from condensed to full view, the content immediately above the dinkus they clicked on MUST stay exactly in place. In other words, the location of the dinkus they clicked on should be the location of the very start of the elided content that is inserted. This is essential because otherwise the user will lose their place and have to go searching for it. It must look to them like the content they're interested in hasn't moved at all. If content is added above the bit they're interested in, that's fine! it should just be added out of sight; it shouldn't push the content they're looking at down.
 
 Item pane now has a dedicated reading pane for the selected snapshot or child note. Metadata sections stay in normal order, attachments/notes list only rows, and row clicks persist the parent-specific reading document in local settings.

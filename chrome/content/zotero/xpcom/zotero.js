@@ -75,13 +75,28 @@ const { CommandLineOptions } = ChromeUtils.importESModule("chrome://zotero/conte
 	this.Promise = BluebirdShimPromise;
 
 	this.JurisLitPerfLog = {
-		_path: '/home/hawisherd/juris-lit/tmp/juris-lit-snapshot-perf.log',
 		_loadBannerWritten: false,
+
+		get _path() {
+			try {
+				return Services.prefs
+					.getStringPref(`${ZOTERO_CONFIG.PREF_BRANCH}jurisLit.perfLogPath`, '')
+					.trim();
+			}
+			catch (_) {
+				return '';
+			}
+		},
 
 		write(message) {
 			try {
+				let path = this._path;
+				if (!path) {
+					return;
+				}
+
 				let file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
-				file.initWithPath(this._path);
+				file.initWithPath(path);
 
 				let parent = file.parent;
 				if (!parent.exists()) {
@@ -112,7 +127,7 @@ const { CommandLineOptions } = ChromeUtils.importESModule("chrome://zotero/conte
 		},
 
 		writeLoadBanner() {
-			if (this._loadBannerWritten) {
+			if (this._loadBannerWritten || !this._path) {
 				return;
 			}
 			this._loadBannerWritten = true;

@@ -18,6 +18,7 @@ pref("extensions.zotero.debug.store.limit",500000);
 pref("extensions.zotero.debug.store.submitSize",10000000);
 pref("extensions.zotero.debug.store.submitLineLength",10000);
 pref("extensions.zotero.debug.level",5);
+pref("extensions.zotero.jurisLit.perfLogPath", "");
 pref("extensions.zotero.automaticScraperUpdates",true);
 pref("extensions.zotero.triggerProxyAuthentication", true);
 // Proxy auth URLs should respond successfully to HEAD requests over HTTP and HTTPS (in case of forced HTTPS requests)
@@ -152,6 +153,7 @@ pref("extensions.zotero.integration.dontPromptMendeleyImport", false);
 pref("extensions.zotero.integration.citationDialogMode", "last-used");
 pref("extensions.zotero.integration.annotationDialogIncludeComments", true);
 pref("extensions.zotero.integration.smallCapsStyleName", "Caps");
+pref("extensions.zotero.integration.urlWrapping", "minimal");
 
 // Connector settings
 pref("extensions.zotero.httpServer.enabled", true);
@@ -201,6 +203,7 @@ pref("extensions.zotero.purge.tags", false);
 
 // Zotero pane persistent data
 pref("extensions.zotero.pane.persist", "");
+pref("extensions.zotero.jurisLit.workspaces", "[]");
 pref("extensions.zotero.showAttachmentPreview", true);
 
 pref("extensions.zotero.fileHandler.pdf", "");

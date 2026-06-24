@@ -34,6 +34,7 @@ var ZoteroPane = new function () {
 	this.collectionsView = false;
 	this.itemsView = false;
 	this.itemPane = false;
+	this.workspaces = false;
 	this.progressWindow = false;
 	this._listeners = {};
 	this.__defineGetter__('loaded', function () { return _loaded; });
@@ -670,13 +671,16 @@ var ZoteroPane = new function () {
 	
 	
 	this.initContainers = function () {
+		this.initWorkspaces();
 		this.initJurisdictionFilter();
 		this.initTagSelector();
 	};
 	
 	
 	this.uninitContainers = function () {
+		if (this.workspaces) this.workspaces.uninit();
 		if (this.tagSelector) this.tagSelector.uninit();
+		if (this.jurisdictionFilter) this.jurisdictionFilter.uninit();
 	};
 	
 	
@@ -1701,6 +1705,25 @@ var ZoteroPane = new function () {
 		}
 	};
 
+	this.initWorkspaces = async function () {
+		try {
+			var container = document.getElementById('zotero-workspaces-container');
+			if (!container.hasAttribute('collapsed') || container.getAttribute('collapsed') == 'false') {
+				this.workspaces = await Zotero.Workspaces.init(
+					document.getElementById('zotero-workspaces'),
+					{
+						onCollectionSelected: this.selectWorkspaceCollection.bind(this),
+						onSelection: this.selectWorkspaceRow.bind(this),
+					}
+				);
+			}
+		}
+		catch (e) {
+			Zotero.logError(e);
+			Zotero.debug(e, 1);
+		}
+	};
+
 	this.initTagSelector = async function () {
 		try {
 			var container = document.getElementById('zotero-tag-selector-container');
@@ -1768,6 +1791,15 @@ var ZoteroPane = new function () {
 			this.collectionsView.updateHeight();
 		}
 	}, 100);
+
+	this.handleWorkspacesResize = Zotero.Utilities.debounce(async function () {
+		if (this.workspacesShown() && !this.workspaces) {
+			await this.initWorkspaces();
+		}
+		if (this.collectionsView) {
+			this.collectionsView.updateHeight();
+		}
+	}, 100);
 	
 	
 	/*
@@ -1821,6 +1853,23 @@ var ZoteroPane = new function () {
 			ZoteroPane.jurisdictionFilter = null;
 		}
 	};
+
+	this.toggleWorkspaces = async function () {
+		var container = document.getElementById('zotero-workspaces-container');
+		var showing = container.getAttribute('collapsed') == 'true';
+		container.setAttribute('collapsed', !showing);
+
+		if (showing) {
+			await this.initWorkspaces();
+		}
+		else if (ZoteroPane.workspaces) {
+			ZoteroPane.workspaces.uninit();
+			ZoteroPane.workspaces = null;
+		}
+		if (this.collectionsView) {
+			this.collectionsView.updateHeight();
+		}
+	};
 	
 	
 	this.tagSelectorShown = function () {
@@ -1838,6 +1887,41 @@ var ZoteroPane = new function () {
 		return !jurisdictionFilter.hasAttribute('collapsed')
 			|| jurisdictionFilter.getAttribute('collapsed') == 'false';
 	};
+
+	this.workspacesShown = function () {
+		var workspaces = document.getElementById('zotero-workspaces-container');
+		return !workspaces.hasAttribute('collapsed')
+			|| workspaces.getAttribute('collapsed') == 'false';
+	};
+
+	this.selectWorkspaceCollection = async function (collectionID) {
+		this._workspaceCollectionTreeRow = null;
+		this._workspaceCollectionSelectionID = 'C' + collectionID;
+		await this.collectionsView.selectByID('C' + collectionID);
+	};
+
+	this.selectWorkspaceRow = Zotero.serial(async function (collectionTreeRow) {
+		this._workspaceCollectionTreeRow = collectionTreeRow;
+		if (!collectionTreeRow) {
+			return;
+		}
+
+		Zotero_Tabs.rename('zotero-pane', collectionTreeRow.getName());
+		document.getElementById('zotero-tb-search-textbox').value = "";
+		if (ZoteroPane.jurisdictionFilter) {
+			ZoteroPane.jurisdictionFilter.clearSelection();
+			collectionTreeRow.setJurisdictionFilter(ZoteroPane.jurisdictionFilter.getFilterSelection());
+		}
+		if (ZoteroPane.tagSelector) {
+			ZoteroPane.tagSelector.clearTagSelection();
+			collectionTreeRow.setTags(ZoteroPane.tagSelector.getTagSelection());
+		}
+		collectionTreeRow.setSearch('');
+		this._updateEnabledActionsForRow(collectionTreeRow);
+		await this.itemsView.changeCollectionTreeRow(collectionTreeRow);
+		await this.setTagScope();
+		await this.setJurisdictionFilterScope();
+	});
 	
 	
 	/*
@@ -1846,7 +1930,7 @@ var ZoteroPane = new function () {
 	 * Passed to the items tree to trigger on changes
 	 */
 	this.setTagScope = async function () {
-		var collectionTreeRow = self.getCollectionTreeRow();
+		var collectionTreeRow = self._workspaceCollectionTreeRow || self.getCollectionTreeRow();
 		if (self.tagSelectorShown()) {
 			if (!ZoteroPane.tagSelector) {
 				await this.initTagSelector();
@@ -1865,7 +1949,7 @@ var ZoteroPane = new function () {
 	};
 	
 	this.setJurisdictionFilterScope = async function () {
-		var collectionTreeRow = self.getCollectionTreeRow();
+		var collectionTreeRow = self._workspaceCollectionTreeRow || self.getCollectionTreeRow();
 		if (self.jurisdictionFilterShown()) {
 			if (!ZoteroPane.jurisdictionFilter) {
 				await this.initJurisdictionFilter();
@@ -1882,6 +1966,12 @@ var ZoteroPane = new function () {
 		if (!collectionTreeRow) {
 			Zotero.debug('ZoteroPane.onCollectionSelected: No selected collection found');
 			return;
+		}
+		let selectingWorkspaceCollection = this._workspaceCollectionSelectionID == collectionTreeRow.id;
+		this._workspaceCollectionSelectionID = null;
+		this._workspaceCollectionTreeRow = null;
+		if (this.workspaces && !selectingWorkspaceCollection) {
+			this.workspaces.clearSelection();
 		}
 		
 		if (this.itemsView && this.itemsView.collectionTreeRow && this.itemsView.collectionTreeRow.id == collectionTreeRow.id) {

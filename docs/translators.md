@@ -122,20 +122,10 @@ extension so it is clearly separate from the official Zotero Connector. The patc
 - changes the browser action title to `Save to Juris-Lit`
 - removes the generated Chrome extension `key`, so the unpacked extension does not reuse the
   official Zotero Connector extension ID
-- adds a Juris-Lit-only helper script:
-
-```text
-juris-lit-westlaw-snapshot.js
-```
-
-On Westlaw document pages, the patched connector adds a small `Save Westlaw HTML` button. Click
-it to download the rendered DOM for local debugging. These files are private working artifacts:
-do not commit raw Westlaw HTML.
-
-When Zotero runs via `build_and_run -d`, the patched connector also sends a raw rendered-DOM
-HTML sidecar through Zotero's normal `saveAttachment` path. It is titled `[Juris-Lit Debug] Raw
-Page HTML`, uses a `juris-lit-raw-page-html-` storage filename, and is not full-text indexed.
-Use the Developer menu cleanup command to remove them.
+When Zotero runs via `build_and_run -d`, the patched connector sends a raw rendered-DOM HTML
+sidecar through Zotero's normal `saveAttachment` path. It is titled `[Juris-Lit Debug] Raw Page
+HTML`, uses a `juris-lit-raw-page-html-` storage filename, and is not full-text indexed. Use the
+Developer menu cleanup command to remove these private debugging artifacts.
 
 This manual patched connector is for browser testing. Zotero's automated translator runner uses
 the upstream dev connector ID internally; if you need to run `.bin/run-tests.mjs` later, rebuild

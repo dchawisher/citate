@@ -477,6 +477,10 @@ const ZoteroStandalone = new function () {
 			document.getElementById('zotero-tag-selector-container').getAttribute('collapsed') != 'true'
 		);
 		this.updateMenuItemCheckmark(
+			'view-menuitem-workspaces',
+			document.getElementById('zotero-workspaces-container').getAttribute('collapsed') != 'true'
+		);
+		this.updateMenuItemCheckmark(
 			'view-menuitem-jurisdiction-filter',
 			document.getElementById('zotero-jurisdiction-filter-container').getAttribute('collapsed') != 'true'
 		);
@@ -629,6 +633,10 @@ const ZoteroStandalone = new function () {
 				ZoteroPane.toggleTagSelector();
 				break;
 			
+			case 'workspaces':
+				ZoteroPane.toggleWorkspaces();
+				break;
+
 			case 'jurisdiction-filter':
 				ZoteroPane.toggleJurisdictionFilter();
 				break;

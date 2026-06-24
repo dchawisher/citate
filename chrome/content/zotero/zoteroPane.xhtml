@@ -86,6 +86,7 @@
 		Services.scriptloader.loadSubScript("chrome://zotero/content/lookup.js", this);
 		Services.scriptloader.loadSubScript("chrome://zotero/content/locateMenu.js", this);
 		Services.scriptloader.loadSubScript("chrome://zotero/content/menuAccessKey.js", this);
+		Services.scriptloader.loadSubScript("chrome://zotero/content/containers/workspacesContainer.js", this);
 		Services.scriptloader.loadSubScript("chrome://zotero/content/containers/jurisdictionFilterContainer.js", this);
 		Services.scriptloader.loadSubScript("chrome://zotero/content/containers/tagSelectorContainer.js", this);
 	</script>
@@ -593,6 +594,11 @@
 									<menuitem
 										id="view-menuitem-item-pane"
 										label="&itemPane.label;"
+										type="checkbox"
+									/>
+									<menuitem
+										id="view-menuitem-workspaces"
+										label="Workspaces"
 										type="checkbox"
 									/>
 									<menuitem
@@ -1238,6 +1244,18 @@
 											the tag selector to max height -->
 									<vbox id="zotero-collections-tree-container" class="virtualized-table-container" flex="1" clickthrough="never">
 										<html:div id="zotero-collections-tree"></html:div>
+									</vbox>
+									<splitter
+										id="zotero-workspaces-splitter"
+										orient="vertical"
+										collapse="after"
+										zotero-persist="state"
+										onmousemove="if (this.getAttribute('state') == 'dragging') { ZoteroPane.handleWorkspacesResize(); }"
+									>
+										<grippy oncommand="ZoteroPane.toggleWorkspaces()"/>
+									</splitter>
+									<vbox id="zotero-workspaces-container" zotero-persist="height,collapsed" clickthrough="never">
+										<html:div id="zotero-workspaces" label="Workspaces"/>
 									</vbox>
 									<splitter
 										id="zotero-jurisdiction-filter-splitter"

@@ -8,8 +8,9 @@ state, and annotations inside the existing reader instance.
 
 Key pieces:
 
-- `Zotero.JurisLitPerfLog` writes temporary diagnostics to
-  `tmp/juris-lit-snapshot-perf.log`, with one startup marker per app process.
+- `Zotero.JurisLitPerfLog` can write temporary diagnostics when
+  `extensions.zotero.jurisLit.perfLogPath` is set. By default, these timings use
+  normal `Zotero.debug()` output only and do not create a temp log file.
 - `item-reading-pane` owns one long-lived `attachment-preview` instance for the
   current parent item. The attachments and notes sections only render rows.
 - `attachment-preview` uses the swap path for initialized snapshot previews and

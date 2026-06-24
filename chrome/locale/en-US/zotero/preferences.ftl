@@ -78,6 +78,13 @@ preferences-citation-dialog-mode-library =
 preferences-cite-small-caps-style-name =
     .value = Default small-caps style:
 preferences-cite-small-caps-style-name-description = Word citations use this character style for CSL small caps. Leave blank to use Word small-caps formatting.
+preferences-cite-url-wrapping =
+    .value = Default URL wrapping:
+preferences-cite-url-wrapping-minimal =
+    .label = Minimal
+preferences-cite-url-wrapping-aggressive =
+    .label = Aggressive
+preferences-cite-url-wrapping-description = Citation URLs omit http, https, and www. Minimal adds break points after slashes and underscores; aggressive adds break points between every character.
 
 preferences-advanced-enable-local-api =
     .label = Allow other applications on this computer to communicate with { -app-name }

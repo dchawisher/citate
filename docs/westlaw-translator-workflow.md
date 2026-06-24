@@ -62,11 +62,7 @@ extension cannot fetch translators, restart the WSL server and reload the unpack
 The startup script also patches the generated connector so it will not collide with the
 official Zotero Connector. The unpacked extension is renamed to `Juris-Lit Connector`, its
 browser action says `Save to Juris-Lit`, and the generated Chrome extension `key` is removed so
-Chrome assigns it a distinct unpacked-extension ID. The same patch adds a Juris-Lit-only
-Westlaw HTML snapshot helper. On Westlaw document pages, the unpacked connector adds a small
-"Save Westlaw HTML" button. Clicking it downloads the rendered DOM as an `.html` file through
-the browser's normal download system. Keep those files private and uncommitted; they are for
-local translator debugging only.
+Chrome assigns it a distinct unpacked-extension ID.
 
 The patch also preserves translator-provided `snapshotContent` for HTML snapshot attachments.
 Without this, the generated Zotero Connector routes every HTML snapshot through SingleFile and
@@ -80,8 +76,7 @@ Juris-Lit Raw HTML Attachments can remove only these debug attachments. Ordinary
 that are not launched with that debug flag do not enable this sidecar upload.
 
 If you want to retest against a saved HTML file, enable "Allow access to file URLs" for the
-unpacked connector and open the downloaded file in the browser. The helper is also injected on
-`file://` pages so you can save another snapshot after editing or inspecting a local fixture.
+unpacked connector and open the downloaded file in the browser.
 
 ## Capturing Westlaw Tests
 

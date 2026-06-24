@@ -1079,6 +1079,7 @@ Zotero.Item.prototype.getTabTitle = async function () {
 	else if (parentItem) {
 		let attachment = await parentItem.getBestAttachment();
 		let isPrimaryAttachment = attachment && attachment.id == this.id;
+		let useParentTitle = isPrimaryAttachment || this.attachmentReaderType === 'snapshot';
 		
 		let parts = [];
 		// Windows displays bidi control characters as placeholders in window titles, so strip them
@@ -1089,8 +1090,8 @@ Zotero.Item.prototype.getTabTitle = async function () {
 		if (year == '0000') {
 			year = '';
 		}
-		// Only include parent title if primary attachment
-		let title = isPrimaryAttachment ? parentItem.getDisplayTitle() : false;
+		// Use the parent title for primary attachments and child snapshots
+		let title = useParentTitle ? parentItem.getDisplayTitle() : false;
 		// If creator is missing fall back to titleCreatorYear
 		if (type === 'creatorYearTitle' && creator) {
 			parts = [creator, year, title];
@@ -1103,8 +1104,8 @@ Zotero.Item.prototype.getTabTitle = async function () {
 			parts = [title, creator, year];
 		}
 		
-		// If not primary attachment, show attachment title first
-		if (!isPrimaryAttachment) {
+		// If using a non-primary attachment title, show attachment title first
+		if (!useParentTitle) {
 			parts.unshift(this.getDisplayTitle());
 		}
 		
