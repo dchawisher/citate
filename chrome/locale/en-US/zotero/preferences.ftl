@@ -44,6 +44,11 @@ preferences-item-pane-header = Item Pane Header:
 preferences-item-pane-header-style = Header Citation Style:
 preferences-item-pane-header-locale = Header Language:
 preferences-item-pane-header-missing-style = Missing style: <{ $shortName }>
+preferences-item-type-menu-mode = Item Type Menu:
+preferences-item-type-menu-mode-limited =
+    .label = Limited
+preferences-item-type-menu-mode-full =
+    .label = Full
 preferences-jurisdictions-omit-us-label-components =
     .label = Show U.S. jurisdictions without "United States" and "US"
 

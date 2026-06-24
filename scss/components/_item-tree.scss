@@ -284,6 +284,7 @@ $-itemTypesIcons: (
 	book-section,
 	book,
 	case,
+	classic,
 	computer-program,
 	conference-paper,
 	dataset,
@@ -298,6 +299,7 @@ $-itemTypesIcons: (
 	instant-message,
 	interview,
 	journal-article,
+	legal-commentary,
 	letter,
 	magazine-article,
 	manuscript,
@@ -310,6 +312,7 @@ $-itemTypesIcons: (
 	presentation,
 	radio-broadcast,
 	report,
+	regulation,
 	standard,
 	statute,
 	thesis,
@@ -319,7 +322,8 @@ $-itemTypesIcons: (
 );
 
 $-itemTypesMap: (
-	"attachment-file": "document"
+	"attachment-file": "document",
+	"legal-commentary": "book-section"
 );
 
 $-attachmentIcons: (

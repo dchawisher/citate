@@ -1,20 +1,28 @@
 Pick a todo starting from the top, move it to in progress, fix it, and when I confirm it's fixed, move it to done.
 
 NOT STARTED:
-Statute and regulation metadata should be logically organized similar to how case metadata is. Talk to me before implementing this so I can tell you what goes where.
+
 
 Case metadata schema and display:
     * We need a way of tracking yes/no if the item was designated unpublished. I don't want to alter the schema, but we may have to, unless we can use Publisher or Publish Date to accomplish this. (I'm thinking maybe we display publish date as a checkbox on the front end, checked means the publish date = filing date, unchecked means null, and then for rendering csl we will check whether it has a publication date? let's discuss)
 
-Snapshot page numbers. (paragraph numbers?) this one is not ready to work on; if we run out of other stuff, ask me about it.
-
 Citation macros. (Ask me about this.)
+
+Collection-associated snapshots??
+
+
+refine treatment of minimal list of item types (ask me about this) -- what do we do when something is imported as e.g. a newspaper article?
+
+Per-document hereinafter (ask me about this)
 
 IN PROGRESS:
 
 
 
 DONE:
+
+legal commentary, regulation icons?
+Statute and regulation metadata should be logically organized similar to how case metadata is. Talk to me before implementing this so I can tell you what goes where.
 Workspaces. We need a little "workspaces" pane above the jurisdiction pane, also toggleable, that displays, like, virtual collections. We should be able to drag and drop collections and subcollections from the collection tree to a workspace and they should be displayed as children of that workspace WITHOUT CHANGING THEIR POSITION in the collection tree. (A collection should bring all its subcollection children with it. It should be possible to drag/drop within the workspace, to organize it, but we shouldn't be able to separate a real collection from its real children. We should be able to make "virtual" collections/subcollections within the workspace and make things children of it.)
 
 Debug default behavior should be restored -- currently it goes to a file in /tmp

@@ -26,6 +26,25 @@
 "use strict";
 
 {
+	const LIMITED_ITEM_TYPE_MENU_NAMES = new Set([
+		'book',
+		'bookSection',
+		'case',
+		'classic',
+		'dictionaryEntry',
+		'document',
+		'journalArticle',
+		'legalCommentary',
+		'patent',
+		'regulation',
+		'statute',
+		'webpage'
+	]);
+
+	const LIMITED_ITEM_TYPE_MENU_LABELS = {
+		journalArticle: 'Article'
+	};
+
 	// The menulist CE is defined lazily. Create one now to get menulist defined,
 	// allowing us to inherit from it.
 	if (!customElements.get("menulist")) {
@@ -43,31 +62,70 @@
 			if (this.menupopup) {
 				return;
 			}
-			
-			var t = Zotero.ItemTypes.getTypes();
-			
-			// Sort by localized name
-			var itemTypes = [];
-			for (let i = 0; i < t.length; i++) {
-				itemTypes.push({
-					id: t[i].id,
-					name: t[i].name,
-					localized: Zotero.ItemTypes.getLocalizedString(t[i].id)
-				});
-			}
-			var collation = Zotero.getLocaleCollation();
-			itemTypes.sort((a, b) => collation.compareString(1, a.localized, b.localized));
-			
-			for (let i = 0; i < itemTypes.length; i++) {
-				let name = itemTypes[i].name;
-				if (name != 'attachment' && name != 'note' && name != 'annotation') {
-					this.appendItem(itemTypes[i].localized, itemTypes[i].id);
-				}
-			}
+
+			this._itemTypeMenuModeObserverID = Zotero.Prefs.registerObserver('itemTypeMenuMode', () => {
+				this._rebuildMenu(this.value);
+			});
+			this._rebuildMenu(this._preconnectedValue);
 			
 			if (this._preconnectedValue) {
 				this.value = this._preconnectedValue;
 			}
+		}
+
+		disconnectedCallback() {
+			if (this._itemTypeMenuModeObserverID) {
+				Zotero.Prefs.unregisterObserver(this._itemTypeMenuModeObserverID);
+				this._itemTypeMenuModeObserverID = null;
+			}
+			super.disconnectedCallback?.();
+		}
+
+		_rebuildMenu(selectedValue) {
+			let currentValue = selectedValue || this.value;
+
+			this.textContent = '';
+
+			let itemTypes = this._getItemTypes(currentValue);
+			for (let itemType of itemTypes) {
+				this.appendItem(itemType.localized, itemType.id);
+			}
+
+			if (currentValue) {
+				super.value = currentValue;
+			}
+		}
+
+		_getItemTypes(selectedValue) {
+			let menuMode = Zotero.Prefs.get('itemTypeMenuMode');
+			let limited = menuMode != 'full';
+			let selectedTypeName = null;
+			if (selectedValue) {
+				selectedTypeName = Zotero.ItemTypes.getName(selectedValue);
+			}
+
+			let itemTypes = Zotero.ItemTypes.getTypes()
+				.filter(itemType => !['attachment', 'note', 'annotation'].includes(itemType.name))
+				.filter(itemType => !limited
+					|| LIMITED_ITEM_TYPE_MENU_NAMES.has(itemType.name)
+					|| itemType.name == selectedTypeName
+				)
+				.map(itemType => ({
+					id: itemType.id,
+					name: itemType.name,
+					localized: this._getItemTypeMenuLabel(itemType.name, itemType.id, limited)
+				}));
+
+			let collation = Zotero.getLocaleCollation();
+			itemTypes.sort((a, b) => collation.compareString(1, a.localized, b.localized));
+			return itemTypes;
+		}
+
+		_getItemTypeMenuLabel(itemTypeName, itemTypeID, limited) {
+			if (limited && LIMITED_ITEM_TYPE_MENU_LABELS[itemTypeName]) {
+				return LIMITED_ITEM_TYPE_MENU_LABELS[itemTypeName];
+			}
+			return Zotero.ItemTypes.getLocalizedString(itemTypeID);
 		}
 		
 		get value() {
@@ -79,6 +137,9 @@
 				this._preconnectedValue = value;
 			}
 			else {
+				if (value && !this.querySelector(`menuitem[value="${CSS.escape(value)}"]`)) {
+					this._rebuildMenu(value);
+				}
 				super.value = value;
 			}
 		}

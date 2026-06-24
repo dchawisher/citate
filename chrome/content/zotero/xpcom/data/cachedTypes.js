@@ -474,6 +474,7 @@ Zotero.ItemTypes = new function () {
 			case 'book':
 			case 'bookSection':
 			case 'case':
+			case 'classic':
 			case 'computerProgram':
 			case 'conferencePaper':
 			case 'dataset':
@@ -487,6 +488,9 @@ Zotero.ItemTypes = new function () {
 			case 'interview':
 			case 'journalArticle':
 			case 'letter':
+			case 'legalCommentary':
+				itemType = 'bookSection';
+				// falls through
 			case 'magazineArticle':
 			case 'manuscript':
 			case 'map':
@@ -498,6 +502,7 @@ Zotero.ItemTypes = new function () {
 			case 'presentation':
 			case 'radioBroadcast':
 			case 'report':
+			case 'regulation':
 			case 'standard':
 			case 'statute':
 			case 'thesis':

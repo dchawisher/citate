@@ -64,6 +64,44 @@ info-box {
 			}
 		}
 
+		.juris-lit-code-field {
+			editable-text {
+				min-width: 0;
+			}
+
+			.juris-lit-compound-field-codeNumber {
+				flex: 0 0 9ch;
+			}
+
+			.juris-lit-compound-field-code {
+				flex: 0 0 12ch;
+			}
+
+			.juris-lit-compound-field-section {
+				flex: 1 1 auto;
+				min-width: 8ch;
+			}
+		}
+
+		.juris-lit-article-publication-field {
+			editable-text {
+				min-width: 0;
+			}
+
+			.juris-lit-compound-field-volume,
+			.juris-lit-compound-field-issue {
+				flex: 0 0 6ch;
+			}
+
+			.juris-lit-compound-field-publicationTitle {
+				flex: 1.4 1 12ch;
+			}
+
+			.juris-lit-compound-field-pages {
+				flex: 1 1 8ch;
+			}
+		}
+
 		.juris-lit-separator-row {
 			margin-block: 6px 4px;
 		}

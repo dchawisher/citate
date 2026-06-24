@@ -1,0 +1,5 @@
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M8 0L14 2.5V6.5C14 10.5 11.8 13.7 8 16C4.2 13.7 2 10.5 2 6.5V2.5L8 0Z" fill="white"/>
+<path opacity="0.25" d="M8 1.25L12.75 3.25V6.55C12.75 9.75 11.05 12.25 8 14.5C4.95 12.25 3.25 9.75 3.25 6.55V3.25L8 1.25Z" fill="white"/>
+<path opacity="0.2" d="M8 2.35L11.75 3.9V6.55C11.75 9.05 10.55 11.1 8 13.25C5.45 11.1 4.25 9.05 4.25 6.55V3.9L8 2.35Z" fill="black"/>
+</svg>
