@@ -830,6 +830,43 @@ describe("Zotero.Integration", function () {
 				assert.equal(doc.fields[0].toaSmallCapsStyleName, "LegalCaps");
 			});
 
+			it('should use non-ibid subsequent case cites for Table of Authorities short forms', async function () {
+				var docID = this.test.fullTitle();
+				await initDoc(docID, {
+					style: {
+						styleID: "http://juris-m.github.io/styles/litigation-indigo",
+						locale: "en-US",
+						hasBibliography: true,
+						bibliographyStyleHasBeenSet: true
+					},
+					prefs: {
+						noteType: 0,
+						fieldType: "Field",
+						automaticJournalAbbreviations: true,
+						tableOfAuthoritiesEnabled: true
+					}
+				});
+				var doc = applications[docID].doc;
+				let caseItem = new Zotero.Item("case");
+				caseItem.setField("caseName", "State v. Lancaster");
+				caseItem.setField("reporterVolume", "385");
+				caseItem.setField("reporter", "N.C.");
+				caseItem.setField("firstPage", "459");
+				caseItem.setField("jurisdiction", "us:nc");
+				caseItem.setField("court", "supreme.court");
+				caseItem.setField("dateDecided", "2023");
+				await caseItem.saveTx();
+
+				setAddEditItems(caseItem);
+				await execCommand('addEditCitation', docID);
+				await execCommand('addEditCitation', docID);
+
+				assert.isFalse(doc.fields[1].toaMarks[0].isInitial);
+				assert.notInclude(doc.fields[1].toaMarks[0].shortCitation, "Id.");
+				assert.include(doc.fields[1].toaMarks[0].shortCitation, "State v. Lancaster");
+				assert.include(doc.fields[1].toaMarks[0].shortCitation, "385 N.C.");
+			});
+
 			it('should not add Table of Authorities marks by default', async function () {
 				var docID = this.test.fullTitle();
 				await initDoc(docID);

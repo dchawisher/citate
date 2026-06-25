@@ -1311,13 +1311,31 @@
       <key variable="issued"/>
       <key variable="title"/>
     </sort>
-    <layout suffix=".">
-      <group display="block" suffix=",">
-        <text macro="bibliography-first-line"/>
-      </group>
-      <group display="block">
-        <text macro="bibliography-entry"/>
-      </group>
+    <layout>
+      <choose>
+        <if type="legal_case">
+          <group display="block" suffix=",">
+            <text macro="bibliography-first-line"/>
+          </group>
+          <group display="block">
+            <text macro="bibliography-entry"/>
+          </group>
+        </if>
+        <else-if type="legislation regulation bill" match="any">
+          <text macro="bibliography-entry"/>
+        </else-if>
+        <else-if variable="author editor translator authority" match="any">
+          <group display="block" suffix=",">
+            <text macro="bibliography-first-line"/>
+          </group>
+          <group display="block">
+            <text macro="bibliography-entry"/>
+          </group>
+        </else-if>
+        <else>
+          <text macro="bibliography-entry"/>
+        </else>
+      </choose>
     </layout>
   </bibliography>
 </style>

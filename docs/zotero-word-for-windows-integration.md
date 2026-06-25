@@ -112,11 +112,22 @@ Core side:
 - Book sections are marked as Word category 5.
 - The TOA short citation is the generated subsequent citation with no locator.
 - The initial long text is the generated bibliography entry.
+- TOA short citations set the citeproc citation-item position to the style's
+  subsequent form directly, matching the Style Editor preview behavior, so
+  repeated adjacent case citations do not produce `Id.` as the Word `TA` short
+  form.
 
 Windows submodule side:
 
 - Emitting actual Word `TA` field markers happens in this submodule.
 - Any `.dotm` template support or Word-side field wiring belongs here.
+- TOA long-citation RTF is parsed into Word field-code arguments. RTF
+  `\line`/`\par` controls are allowed only as soft line breaks inside a single
+  TA entry; literal RTF newlines are delimiters and must not become Word
+  paragraphs.
+- Citation text reads ignore nested Word `TA` marker fields, including Word's
+  field-boundary control characters, so showing hidden text or field codes does
+  not make Zotero treat its own generated TOA markers as manual citation edits.
 - V1 is opt-in from Document Preferences so a future "Add Table of Authorities"
   command can toggle the same document-level preference.
 

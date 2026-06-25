@@ -555,6 +555,14 @@ Current design:
   category 5.
 - The TOA short citation is the generated subsequent citation with no locator.
 - The initial long text is the generated bibliography entry.
+- TOA short citations set the citeproc citation-item position to the style's
+  subsequent form directly, matching the Style Editor preview behavior. They do
+  not use live document position, so adjacent case citations do not become
+  `ibid`/`Id.` in Word `TA` short forms.
+- `styles/litigation-indigo.csl` keeps bibliography entries free of final
+  layout periods. Code-like authorities render as one line; cases and authored
+  publications keep the first bibliography line as the only intentional break
+  point for TOA long entries.
 
 Small-caps-as-character-style was the Phase 3 spike because it proved whether
 the integration layer could support the rest of the Word/TOA work.

@@ -2621,14 +2621,17 @@ Zotero.Integration.Session.prototype._getTOACategory = function (citationItem) {
 	return TABLE_OF_AUTHORITIES_CATEGORIES[type] || false;
 }
 
-Zotero.Integration.Session.prototype._getTOAShortCitation = function (citationItem, citationsPre) {
+Zotero.Integration.Session.prototype._getTOAShortCitation = function (citationItem) {
 	let citation = {
-		citationID: Zotero.Utilities.randomString(),
-		citationItems: [{ id: citationItem.id }],
+		citationItems: [{
+			id: citationItem.id,
+			// Match the style editor's "subsequent" preview form without invoking ibid.
+			position: 1
+		}],
 		properties: {}
 	};
 	Zotero.Cite.getAbbreviation.preloadAbbreviations(this.style, citation);
-	return "{\\rtf " + this.style.previewCitationCluster(citation, citationsPre, [], "rtf") + "}";
+	return "{\\rtf " + this.style.makeCitationCluster(citation.citationItems) + "}";
 }
 
 Zotero.Integration.Session.prototype._getTOALongCitation = function (citationItem) {
@@ -2677,7 +2680,6 @@ Zotero.Integration.Session.prototype._updateTOAMarks = async function () {
 		return;
 	}
 
-	let citationsPre = this.getCiteprocLists()[0];
 	let firstSeen = new Set();
 	let shortCitationCache = new Map();
 	let longCitationCache = new Map();
@@ -2693,7 +2695,7 @@ Zotero.Integration.Session.prototype._updateTOAMarks = async function () {
 
 			let itemKey = `${citationItem.id}`;
 			if (!shortCitationCache.has(itemKey)) {
-				shortCitationCache.set(itemKey, this._getTOAShortCitation(citationItem, citationsPre));
+				shortCitationCache.set(itemKey, this._getTOAShortCitation(citationItem));
 			}
 
 			let isInitial = !firstSeen.has(itemKey);
