@@ -105,7 +105,10 @@ Windows submodule side:
 
 The Windows Word ribbon exposes Citation Explorer. It calls the Zotero-side
 `citationExplorer` integration command, which opens the document citation list
-and hereinafter editing surface.
+and hereinafter editing surface. The command is Zotero-side after the ribbon
+callback: it loads the document fields, opens the explorer even for a document
+with no citations yet, and writes document data or refreshes citation fields
+only when the explorer changes hereinafter or abbreviation state.
 
 Document Preferences also exposes the Juris-Lit Abbreviations editor. This is a
 document-level entry point to the same local abbreviation data that is available

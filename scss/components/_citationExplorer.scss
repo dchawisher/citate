@@ -22,6 +22,11 @@
 		border: solid 1px ThreeDShadow;
 		padding: 5px;
 	}
+
+	.virtualized-table.multi-select:focus .row.focused.highlighted:not(.selected) {
+		outline: none;
+		z-index: initial;
+	}
 	
 	.search-box {
 		margin: 2px -1px;

@@ -2898,10 +2898,6 @@ Zotero.Integration.Session.prototype.promptForRetraction = function (citedItem, 
  * Opens the citation explorer
  */
 Zotero.Integration.Session.prototype.openCitationExplorer = async function () {
-	if (!Object.keys(this.citationsByIndex).length) {
-		throw new Error('Integration.Session.openCitationExplorer: called without loaded citations');
-	}
-	
 	let io = {
 		citations: this.citationsByIndex,
 		uncitedItems: this.bibliography ? Array.from(await this.getItems(Array.from(this.bibliography.uncitedItemIDs))) : [],
@@ -2928,6 +2924,12 @@ Zotero.Integration.Session.prototype.openCitationExplorer = async function () {
 	};
 	
 	await Zotero.Integration.displayDialog('chrome://zotero/content/integration/citationExplorer.xhtml', 'resizable', io);
+	if (io.abbreviationsChanged) {
+		this.rebuildCiteprocState = true;
+		for (let index in this.citationsByIndex) {
+			this.updateIndices[index] = true;
+		}
+	}
 	if (io.hereinaftersChanged) {
 		this.rebuildCiteprocState = true;
 		await this._doc.setDocumentData(this.data.serialize());

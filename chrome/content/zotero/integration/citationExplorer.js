@@ -32,7 +32,7 @@ const ItemTree = require('zotero/itemTree');
 const { getColumnDefinitionsByDataKey } = require('zotero/itemTreeColumns');
 const { makeRowRenderer } = VirtualizedTable;
 
-let io, citations, items, uncitedItems, citationList, itemList;
+let io, citations, citationByFieldIndex, items, uncitedItems, citationList, itemList;
 let citationRows = [];
 let itemRows = [];
 let uncitedItemRows = [];
@@ -65,30 +65,14 @@ const citationColumns = [
 	},
 ];
 
-let itemColumns = getColumnDefinitionsByDataKey(['title', 'firstCreator', 'date']);
+let itemColumns = getColumnDefinitionsByDataKey(['title']);
 itemColumns.push({
 	dataKey: 'documentHereinafter',
 	label: 'Hereinafter',
 	width: 140,
 	flex: 0
 });
-itemColumns.push({
-	dataKey: 'isLinked',
-	label: 'Is Linked',
-	iconLabel: <IconAttachSmall/>,
-	width: 26,
-	staticWidth: true,
-	fixedWidth: true,
-	renderer: (index, data, column) => {
-		let icon = getCSSIcon('IconCross');
-		if (data) {
-			icon = getCSSIcon('IconTick');
-		}
-		icon.className += ` cell ${column.className}`;
-		return icon;
-	}
-});
-itemColumns[1].sortDirection = 1;
+itemColumns[0].sortDirection = 1;
 
 window.ZoteroDocumentCitations = {
 	init: async function () {
@@ -121,7 +105,14 @@ window.ZoteroDocumentCitations = {
 		this.setAddToButton();
 		
 		io = window.arguments[0].wrappedJSObject;
-		citations = Object.values(io.citations);
+		citations = Object.keys(io.citations)
+			.sort((a, b) => a - b)
+			.map((index) => {
+				let citation = io.citations[index];
+				citation._documentFieldIndex = parseInt(index);
+				return citation;
+			});
+		citationByFieldIndex = new Map(citations.map(citation => [citation._documentFieldIndex, citation]));
 		items = io.items;
 		uncitedItems = io.uncitedItems;
 		await this._initMappings();
@@ -205,13 +196,14 @@ window.ZoteroDocumentCitations = {
 	
 	onItemFilter: async function () {
 		let searchString = this._normalizeSearch(document.querySelector('#item-search').value);
-		let itemStrings = itemRows.map((item) => {
+		let rows = selectedTab === 0 ? itemRows : uncitedItemRows;
+		let itemStrings = rows.map((item) => {
 			return [item.getField('title'), item.getField('firstCreator'), item.getField('date')].join(' ');
 		});
 		this._filteredItems = new Set();
 		itemStrings.forEach((str, index) => {
 			if (!this._normalizeSearch(str).includes(searchString)) {
-				this._filteredItems.add(itemRows[index].id);
+				this._filteredItems.add(rows[index].id);
 			}
 		});
 		await this.refreshItemList();
@@ -231,22 +223,31 @@ window.ZoteroDocumentCitations = {
 		await this.refreshItemList();
 	},
 
-	openAbbreviations: function () {
+	openAbbreviations: async function () {
+		let abbreviationIO = {
+			context: "document",
+			items,
+			styleTitle: document.title
+		};
 		window.openDialog(
 			'chrome://zotero/content/tools/abbreviations.xhtml',
 			'juris-lit-abbreviations',
 			'chrome,modal,centerscreen,resizable,width=1050,height=720',
-			{
-				context: "document",
-				items,
-				styleTitle: document.title
-			}
+			abbreviationIO
 		);
+		if (!abbreviationIO.saved) {
+			return;
+		}
+		io.abbreviationsChanged = true;
+		for (let row of citationRows) {
+			io.updateIndex(row.fieldIndex);
+		}
 	},
 
 	_initMappings: async function () {
 		itemRows = items.map((item) => {
 			let citedIn = [];
+			let citedFieldIndices = [];
 			return new Proxy(item, {
 				get(target, prop) {
 					if (prop == 'id' && !target.id) {
@@ -254,6 +255,9 @@ window.ZoteroDocumentCitations = {
 					}
 					if (prop == 'citedIn') {
 						return citedIn;
+					}
+					if (prop == 'citedFieldIndices') {
+						return citedFieldIndices;
 					}
 					return Reflect.get(...arguments);
 				}
@@ -271,6 +275,7 @@ window.ZoteroDocumentCitations = {
 		});
 		citationRows = await Promise.all(citations
 			.map(async (citation, citationIndex) => {
+				let fieldIndex = citation._documentFieldIndex ?? citationIndex;
 				let isLinked = true;
 				let citedItems = [];
 				// check if all citation items are linked
@@ -278,7 +283,8 @@ window.ZoteroDocumentCitations = {
 					itemRows.forEach((itemRow, itemIndex) => {
 						if ([itemRow.id, itemRow.cslItemID].includes(citationItem.id)) {
 							citedItems.push(itemIndex);
-							itemRow.citedIn.push(citationIndex);
+							itemRow.citedIn.push(citation.citationID);
+							itemRow.citedFieldIndices.push(fieldIndex);
 						}
 					});
 					if (typeof citationItem.id != 'number') {
@@ -299,6 +305,7 @@ window.ZoteroDocumentCitations = {
 					title: title,
 					isLinked: isLinked,
 					citedItems,
+					fieldIndex,
 					highlighted: this._highlightedCitations.has(citation.citationID),
 					ref: citation
 				};
@@ -312,7 +319,8 @@ window.ZoteroDocumentCitations = {
 	 */
 	onCitationActivate: async function () {
 		if (disableCitationActivate) return;
-		const citation = citations[citationList.selection.focused];
+		const citation = this._getFocusedCitation();
+		if (!citation) return;
 		try {
 			await io.selectCitation(citation);
 			const isCitationActivated = await io.cursorInCitation(citation);
@@ -343,7 +351,11 @@ window.ZoteroDocumentCitations = {
 	onCitationSelectionChange: async function () {
 		let highlightedItems = [];
 		for (let index of citationList.selection.selected) {
-			for (let item of citations[index].citationItems) {
+			let citation = this._renderedCitationRows[index]?.ref;
+			if (!citation) {
+				continue;
+			}
+			for (let item of citation.citationItems) {
 				if (item.cslItemID) {
 					highlightedItems.push(item.cslItemID);
 				}
@@ -356,7 +368,8 @@ window.ZoteroDocumentCitations = {
 	},
 	
 	onCitationEdit: async function () {
-		let citation = citations[citationList.selection.focused];
+		let citation = this._getFocusedCitation();
+		if (!citation) return;
 		io.openCitationDialog = citation._field;
 		window.close();
 	},
@@ -373,8 +386,12 @@ window.ZoteroDocumentCitations = {
 		}
 		this._highlightedCitations = new Set();
 		for (let selectedItemIndex of itemList.selection.selected) {
-			for (let citationIndex of itemRows[selectedItemIndex].citedIn) {
-				this._highlightedCitations.add(citations[citationIndex].citationID);
+			let selectedRow = itemList.getRow(selectedItemIndex);
+			if (!selectedRow) {
+				continue;
+			}
+			for (let citationID of selectedRow.ref.citedIn) {
+				this._highlightedCitations.add(citationID);
 			}
 		}
 		const selectedRow = itemList.getRow(itemList.selection.focused);
@@ -439,8 +456,8 @@ window.ZoteroDocumentCitations = {
 		let itemID = item.cslItemID || item.id;
 		let itemIndex = itemRows.findIndex(row => row.id === itemID || row.cslItemID === itemID);
 		if (itemIndex !== -1) {
-			for (let citationIndex of itemRows[itemIndex].citedIn) {
-				io.updateIndex(citationIndex);
+			for (let fieldIndex of itemRows[itemIndex].citedFieldIndices) {
+				io.updateIndex(fieldIndex);
 			}
 		}
 		if (itemList && itemList._rowCache) {
@@ -495,9 +512,15 @@ window.ZoteroDocumentCitations = {
 	_linkItem(item, oldItemID, itemIdx) {
 		let hereinafter = io.getHereinafter(itemRows[itemIdx]);
 		// For all citations where the item is cited
-		for (let citationIndex of itemRows[itemIdx].citedIn) {
-			let citation = citations[citationIndex];
+		for (let citationIndex of itemRows[itemIdx].citedFieldIndices) {
+			let citation = citationByFieldIndex.get(citationIndex);
+			if (!citation) {
+				continue;
+			}
 			let citationItemIdx = citation.citationItems.findIndex(i => i.id == oldItemID);
+			if (citationItemIdx === -1) {
+				continue;
+			}
 			let citationItem = citation.citationItems[citationItemIdx];
 			// Update the citation with the new item
 			citationItem.id = item.id;
@@ -588,6 +611,13 @@ window.ZoteroDocumentCitations = {
 		return Zotero.Utilities.removeDiacritics(
 			Zotero.Utilities.trimInternal(s).toLowerCase(),
 			true);
+	},
+
+	_getFocusedCitation() {
+		if (!citationList || citationList.selection.focused === undefined) {
+			return false;
+		}
+		return this._renderedCitationRows[citationList.selection.focused]?.ref || false;
 	},
 
 };

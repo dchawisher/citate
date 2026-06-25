@@ -80,7 +80,12 @@ abbreviation cache is only the processor's internal delivery mechanism for the
 CSL `hereinafter` variable; user-editable values belong to the document.
 The current editing surface is the word-processor Citation Explorer, which has
 access to the document's cited sources and can persist changes back into the
-document data.
+document data. Citation Explorer also inherits Zotero's stock document-citation
+management role: list every citation in the document, highlight the cited
+sources for the selected citation, jump to or edit a citation, show linked
+sources in Zotero, and relink or save embedded sources. Juris-Lit extends that
+surface so document-scoped abbreviation edits mark the affected citations for
+refresh and hereinafter edits are stored in the document data.
 
 ## Legal Section Formatting
 
