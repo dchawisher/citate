@@ -254,6 +254,57 @@ describe("Zotero.Cite", function () {
 		});
 	});
 
+	describe("Juris-Lit Litigation Indigo legal sources", function () {
+		async function previewLitigationSource(cslItem, citationItem = {}) {
+			var item = new Zotero.Item;
+			Zotero.Utilities.Item.itemFromCSLJSON(item, cslItem);
+			await item.saveTx();
+
+			var style = Zotero.Styles.get("http://juris-m.github.io/styles/litigation-indigo");
+			assert.isOk(style);
+
+			var cslEngine = style.getCiteProc("en-US", "text");
+			var citation = {
+				citationItems: [Object.assign({ id: item.id }, citationItem)],
+				properties: {
+					noteIndex: 1
+				}
+			};
+			var output = cslEngine.previewCitationCluster(citation, [], [], "text");
+			cslEngine.free();
+			return output;
+		}
+
+		it("should be an inline style", function () {
+			var style = Zotero.Styles.get("http://juris-m.github.io/styles/litigation-indigo");
+			assert.equal(style.class, "in-text");
+		});
+
+		it("should render stored code titles without abbreviation normalization", async function () {
+			assert.equal(
+				await previewLitigationSource({
+					id: "juris-lit-ncgs-source-test",
+					type: "legislation",
+					"container-title": "N.C.G.S.",
+					section: "90-21.11"
+				}),
+				"N.C.G.S. \u00a7 90-21.11"
+			);
+		});
+
+		it("should render stored rule subdivisions without a rule label", async function () {
+			assert.equal(
+				await previewLitigationSource({
+					id: "juris-lit-admin-code-source-test",
+					type: "regulation",
+					"container-title": "N.C. Admin. Code",
+					section: "r. 10A NCAC 13B .0101"
+				}),
+				"N.C. Admin. Code 10A NCAC 13B .0101"
+			);
+		});
+	});
+
 	describe("Juris-Lit legal sections", function () {
 		var styleXML = `<?xml version="1.0" encoding="utf-8"?>
 		<style xmlns="http://purl.org/net/xbiblio/csl" class="note" version="1.1mlz1">
@@ -268,6 +319,10 @@ describe("Zotero.Cite", function () {
 			  <term name="section" form="symbol">
 				<single>&#167;</single>
 				<multiple>&#167;&#167;</multiple>
+			  </term>
+			  <term name="rule" form="symbol">
+				<single></single>
+				<multiple></multiple>
 			  </term>
 			</terms>
 		  </locale>
@@ -318,7 +373,8 @@ describe("Zotero.Cite", function () {
 				["\u00a7\u00a7 90-21.11, 90-21.12", "\u00a7\u00a7 90-21.11, -21.12"],
 				["secs. 160A-105", "\u00a7 160A-105"],
 				["21.11, 21.12", "\u00a7\u00a7 21.11, .12"],
-				["90-21.11, 131E-79", "\u00a7\u00a7 90-21.11, 131E-79"]
+				["90-21.11, 131E-79", "\u00a7\u00a7 90-21.11, 131E-79"],
+				["sec. 90-21.11", "\u00a7 90-21.11"]
 			];
 
 			for (var fixture of fixtures) {
@@ -331,6 +387,11 @@ describe("Zotero.Cite", function () {
 				await renderSection("regulation", "160A-105, 160A-106"),
 				"\u00a7\u00a7 160A-105, -106"
 			);
+		});
+
+		it("should render stored rule subdivisions without a section symbol", async function () {
+			assert.equal(await renderSection("regulation", "r. 10"), "10");
+			assert.equal(await renderSection("regulation", "rule 10"), "10");
 		});
 	});
 	

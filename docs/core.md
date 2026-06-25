@@ -89,28 +89,38 @@ refresh and hereinafter edits are stored in the document data.
 
 ## Legal Section Formatting
 
-Date: 2026-06-24
+Date: 2026-06-25
 
 Scope:
 
-- Stored `section` values on `legislation` and `regulation` CSL items.
+- Stored source-subdivision values in the legacy CSL `section` field on
+  `legislation` and `regulation` items.
 - Statute and regulation sources rendered by `styles/litigation-indigo.csl`.
 - No schema, database, or public API changes.
-- Citation-dialog locators and future citation-time combining of separate legal
-  items remain separate concerns.
+- Citation-dialog locators remain separate cite-time pinpoints.
 
 Implementation:
 
-- `CSL.Util.LegalSectionFormatter` in `citeproc.js` strips leading user-entered
-  section labels and formats stored legal section text before the generic number
-  parser sees it.
+- `CSL.Util.LegalSectionFormatter` in `citeproc.js` parses a leading stored
+  legal-subdivision label, then formats the stored subdivision text before the
+  generic number parser sees it.
 - `CSL.Engine.prototype.processNumber()` short-circuits only for
   `realVariable === "section"` on `legislation` and `regulation` items. It
-  stores one non-collapsible shadow-number value with the formatted section text
-  and a controlled plural flag.
+  stores one non-collapsible shadow-number value with the formatted subdivision
+  text, parsed subdivision label, and controlled plural flag.
+- Bare stored subdivisions default to `section`. Explicit stored labels such as
+  `sec.`, `art.`, and `r.` override that default.
+- `CSL.evaluateLabel()` honors the parsed shadow-number label for
+  `<label variable="section"/>`, so a stored `r. 10` can render as a rule rather
+  than as a section.
 - `styles/litigation-indigo.csl` renders statute and regulation sections with
   `<label variable="section" form="symbol"/>` plus `<number variable="section"/>`,
-  so citeproc decides whether the label is `§` or `§§`.
+  so citeproc decides whether the label is `§`, `§§`, or a typed subdivision
+  label. The style defines the `rule` symbol as empty, so rule-based codes render
+  without a prefix.
+- `styles/litigation-indigo.csl` prints statute and regulation code titles as
+  stored, rather than requesting `form="short"`, so values such as `N.C.G.S.`
+  do not fall through abbreviation-key normalization.
 
 Input rules:
 
@@ -118,10 +128,12 @@ Input rules:
   marker for the stored `section` field.
 - Unicode en dash is the explicit range marker.
 - Comma is the explicit multiple-section marker.
-- Leading labels are stripped before formatting: `§`, `§§`, `sec.`, `secs.`,
-  `section`, and `sections`.
-- If the stored section has neither comma nor en dash after label stripping, it
-  is singular.
+- Leading section labels are stripped before formatting: `§`, `§§`, `sec.`,
+  `secs.`, `section`, and `sections`.
+- Leading rule labels are stripped and rendered label-free in
+  `litigation-indigo`: `r.`, `rule`, and `rules`.
+- If the stored subdivision has neither comma nor en dash after label stripping,
+  it is singular.
 
 Output examples:
 
@@ -135,6 +147,7 @@ Output examples:
 | `160A-105, 160A-106` | `§§ 160A-105, -106` |
 | `21.11, 21.12` | `§§ 21.11, .12` |
 | `90-21.11, 131E-79` | `§§ 90-21.11, 131E-79` |
+| `r. 10A NCAC 13B .0101` | `10A NCAC 13B .0101` |
 
 Compaction rules:
 
@@ -149,9 +162,9 @@ Compaction rules:
 Regression coverage:
 
 - `test/tests/citeTest.js` has focused Juris-Lit legal-section fixtures covering
-  singular hyphenated sections, comma lists, en dash ranges, typed labels,
-  secondary punctuation compaction, no-common-prefix fallback, and the regulation
-  path.
+  singular hyphenated sections, comma lists, en dash ranges, typed section and
+  rule labels, secondary punctuation compaction, no-common-prefix fallback, and
+  the regulation path.
 - Sandbox-safe checks used for this change were JavaScript syntax checks,
   `git diff --check`, and a direct Node VM smoke test of
   `CSL.Util.LegalSectionFormatter`.
@@ -224,8 +237,8 @@ Legal authorities:
 | CSL type | First citation | Subsequent or near-note citation | Bibliography |
 | --- | --- | --- | --- |
 | `legal_case` | Italic case name, vendor-neutral source with no court/date tail, or reporter/archive/docket source with court/date tail. Litigation document name/number prefixes full citations, with locators attached to the document prefix. | Short case name and the matched source; reporter shorts keep the first page only when no locator is supplied. If a locator is supplied, use `at` for pages and symbols for sections/paragraphs. | Same full content, with case name on its own line and no hereinafter bracket. |
-| `legislation` | Code number, code, section only. No year or source tail. | Same as first citation. | Same as first citation. |
-| `regulation` | Code number, code, section only. No year or source tail. | Same as first citation. | Same as first citation. |
+| `legislation` | Code number, code, stored subdivision, and cite-time locator if supplied. Bare stored subdivisions render as sections; stored rule subdivisions render without a prefix. No year or source tail. | Same as first citation. | Same as first citation. |
+| `regulation` | Code number, code, stored subdivision, and cite-time locator if supplied. Bare stored subdivisions render as sections; stored rule subdivisions render without a prefix. No year or source tail. | Same as first citation. | Same as first citation. |
 | `bill` | Title if present, bill/source details, locator, year/status tail. | Short title or source details, locator. | Same full content with no hereinafter bracket. |
 
 Important Things:

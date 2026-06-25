@@ -4489,75 +4489,17 @@ CSL.Engine.prototype.inheritOpt = function (token, attrname, parentname, default
 };
 
 CSL.Engine.prototype.remapSectionVariable = function (inputList) {
-    // We have items with a value in the section field (on Item) that must
-    // be mapped to the locator field (on item). We simply prepend it as
-    // a string here, and handle all parsing of the resulting string
-    // in processNumber(). Plurals and numeric are set in processNumber().
-    
-    // Because the target is in the citation item (lowercase), the
-    // remapping cannot take place when the Item data is received.
-    // Citation provides a list of Item/item pairs, hence the iteration
-    // used here.
+    // Juris-Lit keeps imported source subdivisions and cite-time locators
+    // separate for legal materials. Stored Item.section values stay on the
+    // item; caller-supplied citation-item locator/label values drive pinpoints.
     for (var i = 0, ilen = inputList.length; i < ilen; i += 1) {
         var Item = inputList[i][0];
         var item = inputList[i][1];
 
         if (["bill","gazette","legislation","regulation","treaty"].indexOf(Item.type) > -1) {
-             // If a locator value exists, then
-            //   (a) Leave be an overriding label at the start of the locator field, defaulting to label value
             if (item.locator) {
                 item.locator = item.locator.trim();
-                var m = item.locator.match(CSL.STATUTE_SUBDIV_PLAIN_REGEX_FRONT);
-                if (!m) {
-                    if (item.label) {
-                        item.locator = CSL.STATUTE_SUBDIV_STRINGS_REVERSE[item.label] + " " + item.locator;
-                    } else {
-                        item.locator = "p. " + item.locator;
-                    }
-                }
             }
-            // If a section value exists, then
-            //   (a) Apply an overriding label at the start of the section field, defaulting to sec.
-            var sectionMasterLabel = null;
-            if (Item.section) {
-                Item.section = Item.section.trim();
-                var m = Item.section.match(CSL.STATUTE_SUBDIV_PLAIN_REGEX_FRONT);
-                if (!m) {
-                    Item.section = "sec. " + Item.section;
-                    sectionMasterLabel = "sec.";
-                } else {
-                    sectionMasterLabel = m[0].trim();
-                }
-            }
-            // If section is nil, then
-            //   (a) Do nothing
-            if (Item.section) {
-            // If section exists and locator is nil
-            //   (a) Set section string in locator field
-                if (!item.locator) {
-                    item.locator = Item.section;
-                } else {
-            // If both section and locator exist, then
-            //   (a) If locator starts with p., remove p., merge with space or no-space, and set in locator field
-            //   (b) If locator starts with non-p., prepend section value to locator with space, and set in locator field
-                    var m = item.locator.match(/^([^ ]*)\s*(.*)/);
-                    var space = " ";
-                    if (m) {
-                        if (m[1] === "p." && sectionMasterLabel !== "p.") {
-                            item.locator = m[2];
-                        }
-                        if (["[", "(", ".", ",", ";", ":", "?"].indexOf(item.locator.slice(0, 1)) > -1) {
-                            space = "";
-                        }
-                    } else {
-                       space = ""; 
-                    }
-                    item.locator = Item.section + space + item.locator;
-                }
-                //Item.section = "";
-            }
-            item.label = "";
-            // And that's it. Pre-parse complete.
         }
     }
 };
@@ -14670,7 +14612,7 @@ CSL.evaluateLabel = function (node, state, Item, item) {
                 state.tmp.shadow_numbers[node.strings.term].labelDecorations = node.decorations.slice();
             }
             
-            if (["locator", "number", "page"].indexOf(node.strings.term) > -1 && state.tmp.shadow_numbers[node.strings.term].label) {
+            if (["locator", "number", "page", "section"].indexOf(node.strings.term) > -1 && state.tmp.shadow_numbers[node.strings.term].label) {
                 myterm = state.tmp.shadow_numbers[node.strings.term].label;
             }
             if (node.decorations && state.opt.development_extensions.csl_reverse_lookup_support) {
@@ -20144,15 +20086,51 @@ CSL.Util.Suffixator.prototype.format = function (N) {
 };
 
 CSL.Util.LegalSectionFormatter = {
-    stripLabel: function (str) {
+    getLabelInfo: function (str) {
         str = ("" + str).trim();
-        var oldstr;
-        do {
-            oldstr = str;
-            str = str.replace(/^\s*\u00a7{1,2}\s*/, "");
-            str = str.replace(/^\s*(?:secs?|sections?)\.?\s+/i, "");
-        } while (str !== oldstr);
-        return str.trim();
+        var match = str.match(/^\s*(\u00a7{1,2})\s*(.*)$/);
+        if (match) {
+            return {
+                label: "section",
+                value: match[2]
+            };
+        }
+
+        match = str.match(/^\s*((?:secs?|sections?)\.?)\s+(.*)$/i);
+        if (match) {
+            return {
+                label: "section",
+                value: match[2]
+            };
+        }
+
+        match = str.match(/^\s*((?:rules?)\.?)\s+(.*)$/i);
+        if (match) {
+            return {
+                label: "rule",
+                value: match[2]
+            };
+        }
+
+        match = str.match(CSL.STATUTE_SUBDIV_PLAIN_REGEX_FRONT);
+        if (match) {
+            var label = CSL.STATUTE_SUBDIV_STRINGS[match[0].replace(/^[\s.,;]*/, "").trim()];
+            if (label) {
+                return {
+                    label: label,
+                    value: str.slice(match[0].length)
+                };
+            }
+        }
+
+        return {
+            label: "section",
+            value: str
+        };
+    },
+
+    stripLabel: function (str) {
+        return this.getLabelInfo(str).value.trim();
     },
 
     cleanEndpoint: function (str) {
@@ -20209,7 +20187,8 @@ CSL.Util.LegalSectionFormatter = {
     },
 
     format: function (str) {
-        str = this.stripLabel(str);
+        var labelInfo = this.getLabelInfo(str);
+        str = labelInfo.value;
         str = str.replace(/\s*,\s*/g, ", ");
         str = str.replace(/\s*\u2013\s*/g, "\u2013");
         str = str.replace(/\s+/g, " ").trim();
@@ -20223,7 +20202,8 @@ CSL.Util.LegalSectionFormatter = {
         }
         return {
             value: ret.join(", "),
-            plural: plural
+            plural: plural,
+            label: labelInfo.label
         };
     }
 };
@@ -20878,8 +20858,9 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
         && ["legislation", "regulation"].indexOf(ItemObject.type) > -1) {
         val = "" + val;
         var formattedSection = CSL.Util.LegalSectionFormatter.format(val);
+        var label = CSL.STATUTE_SUBDIV_STRINGS_REVERSE[formattedSection.label] || "sec.";
         var values = [{
-            label: "sec.",
+            label: label,
             origLabel: "",
             labelSuffix: "",
             particle: "",
@@ -20894,7 +20875,7 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
         this.tmp.shadow_numbers[realVariable].numeric = false;
         this.tmp.shadow_numbers[realVariable].collapsible = false;
         this.tmp.shadow_numbers[realVariable].plural = formattedSection.plural;
-        this.tmp.shadow_numbers[realVariable].label = "section";
+        this.tmp.shadow_numbers[realVariable].label = formattedSection.label;
         if (node) {
             this.tmp.shadow_numbers[realVariable].masterStyling = setStyling(values);
         }
