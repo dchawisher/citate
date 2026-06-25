@@ -50,6 +50,7 @@ window.Zotero_File_Interface_Bibliography = new function () {
 	 * @type {"bibliography" | "docPrefs"}
 	 */
 	var windowType;
+	var isDocumentManager;
 	
 	/**
 	 * Initialize some variables and prepare event listeners for when chrome is done
@@ -84,10 +85,13 @@ window.Zotero_File_Interface_Bibliography = new function () {
 			_io = {};
 		}
 
+		let windowID = document.documentElement.id;
 		windowType = {
 			"integration-doc-prefs": "docPrefs",
+			"integration-document-manager": "docPrefs",
 			"bibliography-window": "bibliography"
-		}[document.querySelector("window").id];
+		}[windowID];
+		isDocumentManager = windowID === "integration-document-manager";
 		
 		
 		// if no style is requested, get the last style used
@@ -147,7 +151,9 @@ window.Zotero_File_Interface_Bibliography = new function () {
 
 		this.initDocPrefsWindow();
 
-		setTimeout(() => this.updateWindowSize(), 0);
+		if (!isDocumentManager) {
+			setTimeout(() => this.updateWindowSize(), 0);
+		}
 		
 		// set style to false, in case this is cancelled
 		_io.style = false;
@@ -383,6 +389,7 @@ window.Zotero_File_Interface_Bibliography = new function () {
 	};
 
 	this.updateWindowSize = function () {
+		if (isDocumentManager) return;
 		this.resizeWindow();
 		// Keep in sync with _styleConfigurator.scss
 		const defaultListMaxHeight = 260;

@@ -1,0 +1,183 @@
+<?xml version="1.0"?>
+<!--
+    ***** BEGIN LICENSE BLOCK *****
+    
+    Copyright © 2026 Corporation for Digital Scholarship
+                     Vienna, Virginia, USA
+					http://zotero.org
+    
+    This file is part of Zotero.
+    
+    Zotero is free software: you can redistribute it and/or modify
+    it under the terms of the GNU Affero General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+    
+    Zotero is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU Affero General Public License for more details.
+    
+    You should have received a copy of the GNU Affero General Public License
+    along with Zotero.  If not, see <http://www.gnu.org/licenses/>.
+    
+    ***** END LICENSE BLOCK *****
+-->
+<?xml-stylesheet href="chrome://global/skin/" type="text/css"?>
+<?xml-stylesheet href="chrome://zotero/skin/zotero.css" type="text/css"?>
+<?xml-stylesheet href="chrome://zotero/skin/overlay.css" type="text/css"?>
+<?xml-stylesheet href="chrome://zotero-platform/content/overlay.css" type="text/css"?>
+<?xml-stylesheet href="chrome://zotero-platform/content/zotero.css"?>
+<?xml-stylesheet href="chrome://zotero/skin/bibliography.css"?>
+<?xml-stylesheet href="chrome://zotero/skin/integration.css" type="text/css"?>
+<!DOCTYPE window SYSTEM "chrome://zotero/locale/zotero.dtd">
+
+<window
+	xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
+	xmlns:html="http://www.w3.org/1999/xhtml"
+	id="integration-document-manager"
+	class="bibliography-window"
+	orient="vertical"
+	persist="screenX screenY width height sizemode"
+	data-l10n-id="integration-documentManager-window"
+	onload="ZoteroDocumentManager.init();"
+	resizable="true">
+<dialog
+	id="document-manager-dialog"
+	class="zotero-dialog-window"
+	orient="vertical"
+	buttons="accept,cancel,help"
+	onclose="document.documentElement.cancelDialog(); event.preventDefault(); event.stopPropagation();">
+	<script>
+		Services.scriptloader.loadSubScript("chrome://zotero/content/include.js", this);
+		Services.scriptloader.loadSubScript("chrome://zotero/content/customElements.js", this);
+		Services.scriptloader.loadSubScript('chrome://zotero/content/elements/styleConfigurator.js', this);
+		Services.scriptloader.loadSubScript("chrome://zotero/content/bibliography.js", this);
+		Services.scriptloader.loadSubScript("chrome://zotero/content/integration/citationExplorer.js", this);
+		Services.scriptloader.loadSubScript("chrome://zotero/content/integration/documentManager.js", this);
+	</script>
+	<linkset>
+		<html:link rel="localization" href="branding/brand.ftl" />
+		<html:link rel="localization" href="zotero.ftl"/>
+		<html:link rel="localization" href="integration.ftl"/>
+	</linkset>
+
+	<tabbox id="document-manager-tabs" flex="1">
+		<tabs>
+			<tab id="document-manager-tab-citations" label="Citations"/>
+			<tab id="document-manager-tab-authorities" label="Authorities"/>
+			<tab id="document-manager-tab-preferences" label="Preferences"/>
+		</tabs>
+		<tabpanels id="document-manager-tabpanels" flex="1">
+			<tabpanel id="document-manager-citations-panel" orient="vertical">
+				<vbox id="document-manager-citations-root" class="xul-border-div document-manager-citations" flex="1">
+					<hbox flex="1">
+						<vbox flex="1">
+							<html:div id="citations-label">Citations</html:div>
+							<vbox class="panel" style="border-right: none" flex="1">
+								<search-textbox id="citation-search" class="search-box" timeout="250" oncommand="ZoteroDocumentCitations.onCitationFilter()" dir="reverse"/>
+								<hbox id="citation-list-container" class="virtualized-table-container" flex="1">
+									<html:div id="citation-list"></html:div>
+								</hbox>
+								<hbox class="button-container">
+									<html:input type="button" id="button-show-in-document" value="Show in Document"/>
+									<html:input type="button" id="button-edit-citation" value="Edit Citation"/>
+								</hbox>
+							</vbox>
+						</vbox>
+						<splitter/>
+						<vbox flex="1">
+							<tabbox id="document-manager-item-tabs" onselect="ZoteroDocumentCitations.onSelectTab(this.selectedIndex)">
+								<tabs>
+									<tab id="tab-cited-items" label="Cited Items"/>
+									<tab id="tab-uncited-items" label="Uncited Items"/>
+								</tabs>
+								<tabpanels hidden="true"><tabpanel/><tabpanel/></tabpanels>
+							</tabbox>
+							<vbox id="items-panel" class="panel" flex="1">
+								<hbox id="item-list-container" class="virtualized-table-container" flex="1">
+									<html:div id="item-list"></html:div>
+								</hbox>
+								<hbox id="item-hereinafter-row" align="center">
+									<html:label id="item-hereinafter-label" for="item-hereinafter-editor">Hereinafter</html:label>
+									<html:iframe id="item-hereinafter-editor" src="hereinafterEditor.html"
+										flex="1" type="content" remote="false" maychangeremoteness="false"/>
+								</hbox>
+								<hbox class="button-container">
+									<html:input type="button" id="button-show-in-zotero" value="Show in Zotero"/>
+									<html:input type="button" id="button-abbreviations" value="Abbreviations..."/>
+									<html:input type="button" id="button-relink-item" value="Relink Item" hidden="true"/>
+									<html:button is="split-menu-button" id="button-addTo-library"
+												 onclick="ZoteroDocumentCitations.addToLibraryAndLink()"
+												 popup="item-addTo-menu" style="display: none"/>
+									<popupset>
+										<menupopup id="item-addTo-menu" onpopupshowing="ZoteroDocumentCitations.buildAddToLibraryContextMenu(event);"/>
+									</popupset>
+								</hbox>
+							</vbox>
+						</vbox>
+					</hbox>
+				</vbox>
+			</tabpanel>
+			<tabpanel id="document-manager-authorities-panel" orient="vertical">
+				<vbox id="document-manager-authorities-content" flex="1">
+					<button id="button-insert-bibliography" label="Insert Bibliography"/>
+					<checkbox id="tableOfAuthorities" class="advanced-checkbox" data-l10n-id="integration-prefs-tableOfAuthorities" native="true"/>
+				</vbox>
+			</tabpanel>
+			<tabpanel id="document-manager-preferences-panel" orient="vertical">
+				<vbox id="zotero-bibliography-container" flex="1">
+					<hbox id="document-manager-preferences-layout" flex="1">
+						<vbox id="document-manager-style-pane" flex="1">
+							<style-configurator id="style-configurator" show-manage-styles="true" />
+						</vbox>
+						<vbox id="document-manager-options-pane" flex="1">
+							<vbox id="automaticCitationUpdates-vbox">
+								<checkbox id="automaticCitationUpdates-checkbox" data-l10n-id="integration-prefs-automaticCitationUpdates" native="true"/>
+								<description class="row-description" data-l10n-id="integration-prefs-automaticCitationUpdates-description"></description>
+							</vbox>
+
+							<hbox id="exportImport" hidden="true">
+								<button id="exportDocument" data-l10n-id="integration-prefs-exportDocument" />
+							</hbox>
+
+							<vbox class="advanced-options">
+								<hbox class="advanced-header">
+									<html:span class="advanced-header-icon"></html:span>
+									<html:div data-l10n-id="bibliography-advancedOptions-label"></html:div>
+								</hbox>
+								<vbox class="advanced-body">
+									<vbox class="advanced-row" id="formatUsing-container">
+										<checkbox id="formatUsingBookmarks" class="advanced-checkbox" data-l10n-id="integration-prefs-bookmarks" native="true"/>
+										<label class="row-description" id="bookmarks-caption" data-l10n-id="integration-prefs-bookmarks-description"></label>
+										<label class="row-description" id="bookmarks-file-format-notice" data-l10n-id="integration-prefs-bookmarks-formatNotice"/>
+									</vbox>
+									<vbox class="advanced-row" id="automaticJournalAbbreviations-container">
+										<checkbox id="automaticJournalAbbreviations" class="advanced-checkbox" data-l10n-id="integration-prefs-automaticJournalAbbeviations" native="true"/>
+										<description class="row-description" data-l10n-id="integration-prefs-automaticJournalAbbeviations-description"></description>
+									</vbox>
+									<vbox class="advanced-row" id="smallCapsStyleName-container">
+										<label data-l10n-id="integration-prefs-smallCapsStyleName" control="smallCapsStyleName"/>
+										<html:input id="smallCapsStyleName" class="html-input" type="text"/>
+										<description class="row-description" data-l10n-id="integration-prefs-smallCapsStyleName-description"></description>
+									</vbox>
+									<vbox class="advanced-row" id="urlWrapping-container">
+										<label data-l10n-id="integration-prefs-urlWrapping" control="urlWrapping"/>
+										<menulist id="urlWrapping" native="true">
+											<menupopup>
+												<menuitem value="minimal" data-l10n-id="integration-prefs-urlWrapping-minimal"/>
+												<menuitem value="aggressive" data-l10n-id="integration-prefs-urlWrapping-aggressive"/>
+											</menupopup>
+										</menulist>
+										<description class="row-description" data-l10n-id="integration-prefs-urlWrapping-description"></description>
+									</vbox>
+								</vbox>
+							</vbox>
+						</vbox>
+					</hbox>
+				</vbox>
+			</tabpanel>
+		</tabpanels>
+	</tabbox>
+</dialog>
+</window>

@@ -44,6 +44,31 @@ let hereinafterEditor;
 let activeHereinafterItemID;
 let pendingHereinafterListRefresh;
 
+function _escapeHTML(text) {
+	return Zotero.Utilities.htmlSpecialChars(text || "");
+}
+
+function _stripTOAFieldStrings(text) {
+	return (text || "")
+		.replace(/[\u0013\uFFFc\ufffd]\s*TA\b[\s\S]*?(?:[\u0015\ufffd]|$)/g, "")
+		.replace(/\s+TA\s+(?:\\[lsc]\s+(?:"(?:[^"\\]|\\.)*"|\d+)\s*)+(?=$|[\u0015\ufffd])/g, "")
+		.replace(/[\u0013\u0014\u0015\uFFFc\ufffd]/g, "")
+		.trim();
+}
+
+function _renderHTMLCell(index, data, column, dir = null, doc = document) {
+	let span = doc.createElementNS("http://www.w3.org/1999/xhtml", "span");
+	span.className = `cell ${column.className || ""}`;
+	let parsed = new DOMParser().parseFromString(`<body>${data || ""}</body>`, "text/html");
+	for (let node of parsed.body.childNodes) {
+		span.appendChild(doc.importNode(node, true));
+	}
+	if (dir) {
+		span.dir = dir;
+	}
+	return span;
+}
+
 const citationColumns = [
 	{
 		dataKey: 'isLinked',
@@ -62,9 +87,9 @@ const citationColumns = [
 		}
 	},
 	{
-		dataKey: 'title',
+		dataKey: 'titleHTML',
 		label: "Citation",
-		type: 'html'
+		renderer: _renderHTMLCell
 	},
 ];
 
@@ -72,9 +97,9 @@ let itemColumns = getColumnDefinitionsByDataKey(['title']);
 itemColumns.push({
 	dataKey: 'documentHereinafter',
 	label: 'Hereinafter',
-	type: 'html',
 	width: 140,
-	flex: 0
+	flex: 0,
+	renderCell: (index, data, column, isFirstColumn, doc) => _renderHTMLCell(index, data, column, null, doc)
 });
 itemColumns[0].sortDirection = 1;
 
@@ -188,7 +213,7 @@ window.ZoteroDocumentCitations = {
 	
 	onCitationFilter: async function () {
 		let searchString = this._normalizeSearch(document.querySelector('#citation-search').value);
-		let citationStrings = await Promise.all(citations.map(citation => citation.field.getText()));
+		let citationStrings = await Promise.all(citations.map(async citation => _stripTOAFieldStrings(await citation.field.getText())));
 		this._filteredCitations = new Set();
 		citationStrings.forEach((str, index) => {
 			if (!this._normalizeSearch(str).includes(searchString)) {
@@ -199,7 +224,7 @@ window.ZoteroDocumentCitations = {
 	},
 	
 	onItemFilter: async function () {
-		let searchString = this._normalizeSearch(document.querySelector('#item-search').value);
+		let searchString = this._normalizeSearch(document.querySelector('#item-search')?.value || "");
 		let rows = selectedTab === 0 ? itemRows : uncitedItemRows;
 		let itemStrings = rows.map((item) => {
 			return [item.getField('title'), item.getField('firstCreator'), item.getField('date')].join(' ');
@@ -296,10 +321,12 @@ window.ZoteroDocumentCitations = {
 						break;
 					}
 				}
-				let title = await citation.field.getText();
+				let title = _stripTOAFieldStrings(await citation.field.getText());
+				let titleHTML = _escapeHTML(title);
 				if (citation.properties.plainCitation != title) {
 					let d = diff(citation.properties.plainCitation, title);
-					title = d.map(([type, text]) => {
+					titleHTML = d.map(([type, text]) => {
+						text = _escapeHTML(text);
 						if (type == 0) return text;
 						if (type == -1) return `<span style="color: red; text-decoration: line-through">${text}</span>`;
 						if (type == 1) return `<span style="color: green">${text}</span>`;
@@ -307,6 +334,7 @@ window.ZoteroDocumentCitations = {
 				}
 				return {
 					title: title,
+					titleHTML,
 					isLinked: isLinked,
 					citedItems,
 					fieldIndex,
@@ -709,5 +737,6 @@ window.ZoteroDocumentCitations = {
 };
 
 window.addEventListener('DOMContentLoaded', function () {
+	if (window.ZoteroDocumentManager) return;
 	ZoteroDocumentCitations.init();
 });

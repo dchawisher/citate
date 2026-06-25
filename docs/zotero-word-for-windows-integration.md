@@ -32,6 +32,25 @@ the path Zotero's built-in Word template installer reads from. Use Zotero's
 Word Processors "Reinstall" button, or the normal automatic installer path, to
 copy that template into Word's Startup folder.
 
+Template-only edits can be rebuilt without running the full app build:
+
+```sh
+./tmp/rebuild-word-template-ribbon.sh --update
+./tmp/rebuild-word-template-ribbon.sh --check
+```
+
+That helper syncs `build/template/Zotero.dotm/customUI/customUI.xml` into
+`install/Zotero.dotm`, validates the XML, and verifies that `word/vbaProject.bin`
+does not change. Use it for ribbon XML edits only.
+
+For VBA source edits, `tmp/rebuild-word-template-vba.sh` imports the extracted
+`.bas`/`.cls` files from `build/template/Zotero.dotm/word/vbaProject.bin` into
+`install/Zotero.dotm` through Word COM automation, invokes Word's VBA compile
+command, saves the template, then runs the ribbon XML helper. This still
+requires Word on Windows and Word's "Trust access to the VBA project object
+model" setting. It is the headless-ish path for editing VBA sources from the
+repo, but it is not a pure Linux compiler.
+
 The Windows launcher copies the staged Windows app bundle to native Windows
 storage before running it. It intentionally uses a native Windows profile at
 `%LOCALAPPDATA%\JurisLit\Profile`, because passing a WSL/UNC profile to Gecko
@@ -103,17 +122,20 @@ Windows submodule side:
 
 ## Citation Tools
 
-The Windows Word ribbon exposes Citation Explorer. It calls the Zotero-side
-`citationExplorer` integration command, which opens the document citation list
-and hereinafter editing surface. The command is Zotero-side after the ribbon
-callback: it loads the document fields, opens the explorer even for a document
-with no citations yet, and writes document data or refreshes citation fields
-only when the explorer changes hereinafter or abbreviation state.
+The Windows Word ribbon's large Document Tools button calls the Zotero-side
+`addEditBibliography` integration command, which now opens the combined
+document manager window. The window has Citations, Authorities, and Preferences
+tabs. The Citations tab is the existing Citation Explorer document list and
+hereinafter editing surface. The Authorities tab currently contains the
+document-level Table of Authorities toggle and an Insert Bibliography button,
+which runs the original add/edit bibliography flow after the window is accepted.
+The Preferences tab reuses the Document Preferences settings in a wider
+two-pane layout.
 
-Document Preferences also exposes the Juris-Lit Abbreviations editor. This is a
-document-level entry point to the same local abbreviation data that is available
-from the Style Editor. Citation Explorer passes the document's cited items to
-that editor so it can default to document-scoped abbreviation candidates.
+The Juris-Lit Abbreviations editor is exposed from Citation Explorer, where it
+can receive the document's cited items and default to document-scoped
+abbreviation candidates. The old Document Preferences abbreviations button is
+not shown in the combined Preferences tab.
 
 ## Current Commit Shape
 

@@ -1,5 +1,7 @@
 integration-docPrefs-window =
     .title = { -app-name } - Document Preferences
+integration-documentManager-window =
+    .title = { -app-name } - Citations, Authorities, and Preferences
 integration-addEditCitation-window =
     .title = { -app-name } - Add/Edit Citation
 integration-editBibliography-window =

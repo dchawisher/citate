@@ -909,7 +909,7 @@ Zotero.Integration.Interface.prototype.editBibliography = async function () {
 };
 
 
-Zotero.Integration.Interface.prototype.addEditBibliography = async function () {
+Zotero.Integration.Interface.prototype._addEditBibliography = async function () {
 	// Check if we have a bibliography
 	await this._session.init(true, false);
 	
@@ -949,6 +949,27 @@ Zotero.Integration.Interface.prototype.addEditBibliography = async function () {
 	await this._session.updateDocument(citationsMode, true, false);
 };
 
+Zotero.Integration.Interface.prototype.addEditBibliography = async function () {
+	await this._session.init(true, false);
+	var citationsMode = FORCE_CITATIONS_FALSE;
+	if(this._session.data.prefs.delayCitationUpdates) {
+		// Refreshes citeproc state before proceeding
+		this._session.rebuildCiteprocState = true;
+		citationsMode = FORCE_CITATIONS_REGENERATE;
+	}
+	await this._session.updateFromDocument(citationsMode);
+	let io = await this._session.openDocumentManager({ initialTab: "authorities" });
+	let oldData = await this._session.applyDocumentManagerPreferences(io);
+	await this._updateAfterDocPrefs(oldData);
+	let updatedCitations = await this._session.applyDocumentManagerCitations(io);
+	if (io.insertBibliography) {
+		return this._addEditBibliography();
+	}
+	if (updatedCitations) {
+		return this._session.updateDocument(citationsMode, true, false);
+	}
+};
+
 Zotero.Integration.Interface.prototype.citationExplorer = async function () {
 	await this._session.init(true, false);
 	
@@ -959,7 +980,10 @@ Zotero.Integration.Interface.prototype.citationExplorer = async function () {
 		citationsMode = FORCE_CITATIONS_REGENERATE;
 	}
 	await this._session.updateFromDocument(citationsMode);
-	await this._session.openCitationExplorer();
+	let io = await this._session.openDocumentManager({ initialTab: "citations" });
+	let oldData = await this._session.applyDocumentManagerPreferences(io);
+	await this._updateAfterDocPrefs(oldData);
+	await this._session.applyDocumentManagerCitations(io);
 	return this._session.updateDocument(citationsMode, true, false);
 }
 
@@ -1012,6 +1036,10 @@ Zotero.Integration.Interface.prototype.setDocPrefs = async function () {
 		]);
 	}
 	
+	return this._updateAfterDocPrefs(oldData);
+};
+
+Zotero.Integration.Interface.prototype._updateAfterDocPrefs = async function (oldData) {
 	// If oldData is null, then there was no document data, so we don't need to update
 	// fields
 	if (!oldData) return false;
@@ -2256,8 +2284,7 @@ Zotero.Integration.Session.prototype.setData = async function (data, resetStyle)
  *    if there wasn't, or rejected with Zotero.Exception.UserCancelled if the dialog was
  *    cancelled.
  */
-Zotero.Integration.Session.prototype.setDocPrefs = async function (showImportExport=false) {
-	var io = new function () { this.wrappedJSObject = this; };
+Zotero.Integration.Session.prototype._populateDocumentPreferencesIO = function (io, showImportExport=false) {
 	io.primaryFieldType = this.primaryFieldType;
 	io.secondaryFieldType = this.secondaryFieldType;
 	io.showImportExport = false;
@@ -2287,11 +2314,9 @@ Zotero.Integration.Session.prototype.setDocPrefs = async function (showImportExp
 		let defaultMode = Zotero.Prefs.get(DEFAULT_URL_WRAPPING_PREF);
 		io.urlWrapping = URL_WRAPPING_MODES.has(defaultMode) ? defaultMode : "minimal";
 	}
-	
-	// Make sure styles are initialized for new docs
-	await Zotero.Styles.init();
-	await Zotero.Integration.displayDialog('chrome://zotero/content/integration/integrationDocPrefs.xhtml', '', io, "documentPreferences");
+};
 
+Zotero.Integration.Session.prototype.applyDocumentManagerPreferences = async function (io) {
 	if (io.exportDocument) {
 		return this.exportDocument();
 	}
@@ -2351,6 +2376,15 @@ Zotero.Integration.Session.prototype.setDocPrefs = async function (showImportExp
 	}
 	
 	return oldData || null;
+}
+
+Zotero.Integration.Session.prototype.setDocPrefs = async function (showImportExport=false) {
+	var io = await this.openDocumentManager({
+		initialTab: "preferences",
+		showImportExport,
+		includeCitationData: !!Object.keys(this.citationsByIndex || {}).length
+	});
+	return this.applyDocumentManagerPreferences(io);
 }
 
 Zotero.Integration.Session.prototype.exportDocument = async function () {
@@ -2894,57 +2928,90 @@ Zotero.Integration.Session.prototype.promptForRetraction = function (citedItem, 
 	return checkbox.value;
 }
 
-/**
- * Opens the citation explorer
- */
-Zotero.Integration.Session.prototype.openCitationExplorer = async function () {
-	let io = {
-		citations: this.citationsByIndex,
-		uncitedItems: this.bibliography ? Array.from(await this.getItems(Array.from(this.bibliography.uncitedItemIDs))) : [],
-		items: await this.getItems(),
-		getHereinafter: item => this.getDocumentHereinafterForItem(item),
-		setHereinafter: (item, hereinafter) => {
-			if (!this.setDocumentHereinafterForItem(item, hereinafter)) {
-				return false;
-			}
-			io.hereinaftersChanged = true;
-			this._syncDocumentHereinaftersToCiteproc();
-			return true;
-		},
-		activateDocument: async () => this._doc.activate(),
-		selectCitation: async citation => citation.field.select(),
-		cursorInCitation: async (citation) => {
-			const field = await this._doc.cursorInField(this.data.prefs['fieldType']);
-			if (!field) return false;
-			const citationField = await Zotero.Integration.Field.loadExisting(field);
-			const data = await citationField.unserialize();
-			return data.citationID === citation.citationID;
-		},
-		updateIndex: index => this.updateIndices[index] = true
+Zotero.Integration.Session.prototype._populateDocumentCitationsIO = async function (io, includeCitationData=true) {
+	io.citations = includeCitationData ? this.citationsByIndex : {};
+	io.uncitedItems = includeCitationData && this.bibliography
+		? Array.from(await this.getItems(Array.from(this.bibliography.uncitedItemIDs)))
+		: [];
+	io.items = includeCitationData ? await this.getItems() : [];
+	io.getHereinafter = item => this.getDocumentHereinafterForItem(item);
+	io.setHereinafter = (item, hereinafter) => {
+		if (!this.setDocumentHereinafterForItem(item, hereinafter)) {
+			return false;
+		}
+		io.hereinaftersChanged = true;
+		this._syncDocumentHereinaftersToCiteproc();
+		return true;
 	};
-	
-	await Zotero.Integration.displayDialog('chrome://zotero/content/integration/citationExplorer.xhtml', 'resizable', io);
+	io.activateDocument = async () => this._doc.activate();
+	io.selectCitation = async citation => citation.field.select();
+	io.cursorInCitation = async (citation) => {
+		const field = await this._doc.cursorInField(this.data.prefs['fieldType']);
+		if (!field) return false;
+		const citationField = await Zotero.Integration.Field.loadExisting(field);
+		const data = await citationField.unserialize();
+		return data.citationID === citation.citationID;
+	};
+	io.updateIndex = index => this.updateIndices[index] = true;
+};
+
+Zotero.Integration.Session.prototype.openDocumentManager = async function ({
+	initialTab = "citations",
+	showImportExport = false,
+	includeCitationData = true
+} = {}) {
+	let io = new function () { this.wrappedJSObject = this; };
+	io.initialTab = initialTab;
+	await this._populateDocumentCitationsIO(io, includeCitationData);
+	this._populateDocumentPreferencesIO(io, showImportExport);
+	// Make sure styles are initialized for new docs
+	await Zotero.Styles.init();
+	await Zotero.Integration.displayDialog(
+		'chrome://zotero/content/integration/documentManager.xhtml',
+		'resizable',
+		io,
+		"documentManager"
+	);
+	return io;
+};
+
+Zotero.Integration.Session.prototype.applyDocumentManagerCitations = async function (io) {
+	let updatedCitations = false;
 	if (io.abbreviationsChanged) {
 		this.rebuildCiteprocState = true;
 		for (let index in this.citationsByIndex) {
 			this.updateIndices[index] = true;
 		}
+		updatedCitations = true;
 	}
 	if (io.hereinaftersChanged) {
 		this.rebuildCiteprocState = true;
 		await this._doc.setDocumentData(this.data.serialize());
+		updatedCitations = true;
 	}
-	
+
 	if (io.openCitationDialog) {
 		let citations = await this.cite(io.openCitationDialog);
 		if (this.data.prefs.delayCitationUpdates) {
 			for (let citation of citations) {
 				await this.writeDelayedCitation(citation.field, citation);
 			}
-		} else {
-			return this.updateDocument(FORCE_CITATIONS_FALSE, false, false);
 		}
+		else {
+			await this.updateDocument(FORCE_CITATIONS_FALSE, false, false);
+		}
+		updatedCitations = true;
 	}
+	return updatedCitations;
+};
+
+/**
+ * Opens the citation explorer
+ */
+Zotero.Integration.Session.prototype.openCitationExplorer = async function () {
+	let io = await this.openDocumentManager({ initialTab: "citations" });
+	await this.applyDocumentManagerPreferences(io);
+	return this.applyDocumentManagerCitations(io);
 };
 
 
