@@ -196,6 +196,50 @@ describe("Zotero.Cite", function () {
 			);
 		});
 
+		it("should use document-level hereinafter values before short titles in subsequent cites", async function () {
+			var item = new Zotero.Item("case");
+			item.setField("caseName", "State v. Example");
+			item.setField("shortTitle", "Example Short");
+			item.setField("callNumber", "2024 NC 10");
+			item.setField("jurisdiction", "us:nc");
+			item.setField("court", "supreme.court");
+			item.setField("dateDecided", "2024-01-05");
+			await item.saveTx();
+
+			var style = Zotero.Styles.get("http://juris-m.github.io/styles/litigation-indigo");
+			assert.isOk(style);
+
+			var cslEngine = style.getCiteProc("en-US", "text");
+			cslEngine.sys.setDocumentHereinaftersByItemID({
+				[item.id]: "Example Hereinafter"
+			});
+
+			var citation1 = {
+				citationID: "juris-lit-hereinafter-1",
+				citationItems: [{ id: item.id }],
+				properties: {
+					noteIndex: 1
+				}
+			};
+			var citation2 = {
+				citationID: "juris-lit-hereinafter-2",
+				citationItems: [{ id: item.id }],
+				properties: {
+					noteIndex: 2
+				}
+			};
+
+			cslEngine.processCitationCluster(citation1, [], []);
+			var result = cslEngine.processCitationCluster(
+				citation2,
+				[[citation1.citationID, citation1.properties.noteIndex]],
+				[]
+			);
+			cslEngine.free();
+
+			assert.equal(result[1][0][1], "Example Hereinafter, 2024 NC 10");
+		});
+
 		it("should render an inline error when no case citation branch matches", async function () {
 			var item = new Zotero.Item("case");
 			item.setField("caseName", "State v. Example");

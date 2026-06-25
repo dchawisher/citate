@@ -39,6 +39,7 @@ let uncitedItemRows = [];
 let _addToTarget;
 let disableCitationActivate;
 let selectedTab = 0;
+let hereinafterInput;
 
 const citationColumns = [
 	{
@@ -65,6 +66,12 @@ const citationColumns = [
 ];
 
 let itemColumns = getColumnDefinitionsByDataKey(['title', 'firstCreator', 'date']);
+itemColumns.push({
+	dataKey: 'documentHereinafter',
+	label: 'Hereinafter',
+	width: 140,
+	flex: 0
+});
 itemColumns.push({
 	dataKey: 'isLinked',
 	label: 'Is Linked',
@@ -94,7 +101,9 @@ window.ZoteroDocumentCitations = {
 
 		document.querySelector('#button-show-in-zotero').addEventListener('click', this.onItemActivate.bind(this));
 		document.querySelector('#button-relink-item').addEventListener('click', this.onItemRelink.bind(this));
-		
+		hereinafterInput = document.querySelector('#item-hereinafter');
+		hereinafterInput.addEventListener('input', this.onHereinafterInput.bind(this));
+
 		let lastTranslationTarget = Zotero.Prefs.get('documentCitations.lastAddToTarget');
 		if (lastTranslationTarget) {
 			let id = parseInt(lastTranslationTarget.substr(1));
@@ -163,6 +172,11 @@ window.ZoteroDocumentCitations = {
 				regularOnly: true,
 				columns: itemColumns,
 				shouldListenForNotifications: false,
+				getExtraField: (item, key) => {
+					if (key === 'documentHereinafter') {
+						return io.getHereinafter(item);
+					}
+				},
 				onSelectionChange: this.onItemSelectionChange.bind(this),
 				onActivate: this.onItemActivate.bind(this),
 				emptyMessage: Zotero.getString('pane.items.loading')
@@ -211,6 +225,7 @@ window.ZoteroDocumentCitations = {
 			document.querySelector('#button-relink-item').hidden = false;
 			document.querySelector('#button-addTo-library').style.display = 'none';
 		}
+		this._syncHereinafterInput();
 		await this.refreshCitationList();
 		await this.refreshItemList();
 	},
@@ -338,19 +353,28 @@ window.ZoteroDocumentCitations = {
 	 * @private
 	 */
 	onItemSelectionChange: async function () {
-		if (selectedTab === 1) return;
+		if (selectedTab === 1) {
+			this._syncHereinafterInput();
+			return;
+		}
 		this._highlightedCitations = new Set();
 		for (let selectedItemIndex of itemList.selection.selected) {
 			for (let citationIndex of itemRows[selectedItemIndex].citedIn) {
 				this._highlightedCitations.add(citations[citationIndex].citationID);
 			}
 		}
-		const item = itemList.getRow(itemList.selection.focused).ref;
+		const selectedRow = itemList.getRow(itemList.selection.focused);
+		if (!selectedRow) {
+			this._syncHereinafterInput();
+			return;
+		}
+		const item = selectedRow.ref;
 		const isUnlinked = typeof item.id != 'number';
 		const isMultiple = itemList.selection.selected.size > 1;
 		document.querySelector('#button-show-in-zotero').hidden = isMultiple || isUnlinked;
 		document.querySelector('#button-relink-item').hidden = isMultiple || !isUnlinked;
 		document.querySelector('#button-addTo-library').style.display = (isMultiple || !isUnlinked) ? 'none' : 'inherit';
+		this._syncHereinafterInput();
 		
 		await this.refreshCitationList();
 	},
@@ -389,7 +413,51 @@ window.ZoteroDocumentCitations = {
 		await this.refreshCitationList();
 		await this.refreshItemList();
 	},
-	
+
+	onHereinafterInput: function () {
+		let item = this._getSingleSelectedCitedItem();
+		if (!item) {
+			return;
+		}
+		if (!io.setHereinafter(item, hereinafterInput.value)) {
+			return;
+		}
+		let itemID = item.cslItemID || item.id;
+		let itemIndex = itemRows.findIndex(row => row.id === itemID || row.cslItemID === itemID);
+		if (itemIndex !== -1) {
+			for (let citationIndex of itemRows[itemIndex].citedIn) {
+				io.updateIndex(citationIndex);
+			}
+		}
+		if (itemList && itemList._rowCache) {
+			delete itemList._rowCache[itemID];
+		}
+		itemList?.tree?.invalidate();
+	},
+
+	_getSingleSelectedCitedItem: function () {
+		if (selectedTab === 1 || !itemList || itemList.selection.selected.size !== 1) {
+			return false;
+		}
+		let selectedIndex = Array.from(itemList.selection.selected)[0];
+		let row = itemList.getRow(selectedIndex);
+		return row ? row.ref : false;
+	},
+
+	_syncHereinafterInput: function () {
+		if (!hereinafterInput) {
+			return;
+		}
+		let item = this._getSingleSelectedCitedItem();
+		if (!item) {
+			hereinafterInput.value = "";
+			hereinafterInput.disabled = true;
+			return;
+		}
+		hereinafterInput.disabled = false;
+		hereinafterInput.value = io.getHereinafter(item);
+	},
+
 	async addToLibraryAndLink() {
 		var collectionID = _addToTarget.objectType == 'collection' ? _addToTarget.id : undefined;
 		for (let index of itemList.selection.selected) {
@@ -411,6 +479,7 @@ window.ZoteroDocumentCitations = {
 	},
 	
 	_linkItem(item, oldItemID, itemIdx) {
+		let hereinafter = io.getHereinafter(itemRows[itemIdx]);
 		// For all citations where the item is cited
 		for (let citationIndex of itemRows[itemIdx].citedIn) {
 			let citation = citations[citationIndex];
@@ -423,8 +492,12 @@ window.ZoteroDocumentCitations = {
 			io.updateIndex(citationIndex);
 		}
 		items[itemIdx] = item;
+		if (hereinafter) {
+			io.setHereinafter(itemRows[itemIdx], "");
+			io.setHereinafter(item, hereinafter);
+		}
 	},
-			
+
 	buildAddToLibraryContextMenu(event) {
 		var menu = document.querySelector('#item-addTo-menu');
 		// Don't trigger rebuilding on nested popupmenu open/close

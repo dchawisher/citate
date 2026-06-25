@@ -744,6 +744,25 @@ Zotero.Cite.getAbbreviation = new function () {
 	function getAbbreviation(listname, obj, jurisdiction, category, key) {
 		init();
 
+		if (category === "hereinafter") {
+			if (!obj.default) {
+				obj.default = new Zotero.CiteProc.CSL.AbbreviationSegments();
+			}
+			if (!obj.default.hereinafter) {
+				obj.default.hereinafter = {};
+			}
+			let hereinafter = this.getDocumentHereinafter
+				? this.getDocumentHereinafter(key)
+				: "";
+			if (hereinafter) {
+				obj.default.hereinafter[key] = hereinafter;
+			}
+			else {
+				delete obj.default.hereinafter[key];
+			}
+			return "default";
+		}
+
 		if (!this.automaticJournalAbbreviations && (!jurisdiction || jurisdiction === "default")) {
 			return;
 		}
@@ -960,9 +979,6 @@ Zotero.Cite.getAbbreviation = new function () {
 					}
 				}
 				return ret;
-			},
-			"hereinafter": function (item) {
-				return item.id ? [item.id] : [];
 			},
 			"classic": function (item) {
 				return item.id ? [item.id] : [];
@@ -1374,8 +1390,9 @@ Zotero.CachedJurisdictionData = new function() {
 Zotero.Cite.System = function ({ automaticJournalAbbreviations, uppercaseSubtitles }) {
 	this.automaticJournalAbbreviations = !!automaticJournalAbbreviations;
 	this.getAbbreviation = Zotero.Cite.getAbbreviation;
+	this.documentHereinaftersByItemID = {};
 	if (uppercaseSubtitles) {
-		this.uppercase_subtitles = true;  
+		this.uppercase_subtitles = true;
 	}
 	this.main_title_from_short_title = true;
 	this.prioritize_disambiguate_condition = true;
@@ -1387,6 +1404,16 @@ Zotero.Cite.System.prototype = {
 	 */
 	"retrieveStyleModule": function (jurisdiction, preference) {
 		return Zotero.Cite.StyleModules.retrieve(jurisdiction, preference);
+	},
+
+	"setDocumentHereinaftersByItemID": function (hereinaftersByItemID) {
+		this.documentHereinaftersByItemID = hereinaftersByItemID || {};
+	},
+
+	"getDocumentHereinafter": function (itemID) {
+		return this.documentHereinaftersByItemID
+			? this.documentHereinaftersByItemID[itemID] || ""
+			: "";
 	},
 
 	/**

@@ -63,6 +63,15 @@ The Style Editor has an `Abbreviations...` entry point that opens a rebuilt
 Zotero-9-era abbreviation UI. Do not port Juris-M's old XUL UI directly; keep
 the UI native to this fork.
 
+`hereinafter` is not owned by the abbreviation filter. Juris-Lit stores
+hereinafter values in the integration document data, keyed primarily by cited
+item URI, and injects them into citeproc for the current document. The
+abbreviation cache is only the processor's internal delivery mechanism for the
+CSL `hereinafter` variable; user-editable values belong to the document.
+The current editing surface is the word-processor Citation Explorer, which has
+access to the document's cited sources and can persist changes back into the
+document data.
+
 ## Legal Section Formatting
 
 Date: 2026-06-24
@@ -149,9 +158,9 @@ author in an inline full citation is retained immediately before that line
 break. Bibliography entries do not render hereinafter definitions.
 
 The style does not currently define square-bracketed hereinafters in first
-citations. It may use an explicit `hereinafter` value as a short form after the
-source has been cited, but document-level logic should decide later whether a
-definition belongs in the first citation.
+citations. It may use a document-level `hereinafter` value as a short form after
+the source has been cited, but document-level logic should decide later whether
+a definition belongs in the first citation.
 
 Legal authorities:
 

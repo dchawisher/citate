@@ -68,6 +68,8 @@ const DEFAULT_SMALL_CAPS_STYLE_PREF = "integration.smallCapsStyleName";
 const URL_WRAPPING_PREF = "urlWrapping";
 const DEFAULT_URL_WRAPPING_PREF = "integration.urlWrapping";
 const URL_WRAPPING_MODES = new Set(["minimal", "aggressive"]);
+const HEREINAFTER_URI_PREFIX = "uri:";
+const HEREINAFTER_ITEM_PREFIX = "item:";
 const TABLE_OF_AUTHORITIES_CATEGORIES = {
 	case: 1,
 	legal_case: 1,
@@ -1235,6 +1237,7 @@ Zotero.Integration.Session.prototype.updateFromDocument = async function (forceU
 		}
 	}
 	await this._processFields();
+	this._syncDocumentHereinaftersToCiteproc();
 	try {
 		await this.handleRetractedItems();
 	}
@@ -1615,6 +1618,7 @@ Zotero.Integration.Session.prototype.cite = async function (field, addNote=false
 	var previewFn = async function (citation) {
 		let idx = await fieldIndexPromise;
 		await citationsByItemIDPromise;
+		this._syncDocumentHereinaftersToCiteproc();
 
 		var [citations, fieldToCitationIdxMapping, citationToFieldIdxMapping] = this.getCiteprocLists();
 		for (var prevIdx = idx-1; prevIdx >= 0; prevIdx--) {
@@ -1968,6 +1972,120 @@ Zotero.Integration.Session.prototype.resetRequest = function (doc) {
 	this._doc = doc;
 }
 
+Zotero.Integration.Session.prototype._hereinafterURIKey = function (uri) {
+	return uri ? HEREINAFTER_URI_PREFIX + uri : "";
+};
+
+Zotero.Integration.Session.prototype._hereinafterItemKey = function (itemID) {
+	return itemID !== undefined && itemID !== null ? HEREINAFTER_ITEM_PREFIX + itemID : "";
+};
+
+Zotero.Integration.Session.prototype._getDocumentHereinafterKeysForCitationItem = function (citationItem) {
+	let keys = [];
+	let add = (key) => {
+		if (key && !keys.includes(key)) {
+			keys.push(key);
+		}
+	};
+	let uris = citationItem.uris || (citationItem.uri ? [citationItem.uri] : []);
+	for (let uri of uris) {
+		add(this._hereinafterURIKey(uri));
+	}
+	add(this._hereinafterItemKey(citationItem.id));
+	return keys;
+};
+
+Zotero.Integration.Session.prototype._getDocumentHereinafterKeysForItem = function (item) {
+	let keys = [];
+	let add = (key) => {
+		if (key && !keys.includes(key)) {
+			keys.push(key);
+		}
+	};
+	let itemID = item.cslItemID || item.id;
+	let uris = item.cslURIs;
+	if (!uris && itemID !== undefined && itemID !== null) {
+		try {
+			uris = this.uriMap.getURIsForItemID(itemID);
+		}
+		catch (e) {
+			uris = [];
+		}
+	}
+	for (let uri of uris || []) {
+		add(this._hereinafterURIKey(uri));
+	}
+	add(this._hereinafterItemKey(itemID));
+	return keys;
+};
+
+Zotero.Integration.Session.prototype._getDocumentHereinafterForKeys = function (keys) {
+	this._normalizeJurisLitPrefs();
+	for (let key of keys) {
+		let value = this.data.hereinafters[key];
+		if (value) {
+			return value;
+		}
+	}
+	return "";
+};
+
+Zotero.Integration.Session.prototype.getDocumentHereinafterForCitationItem = function (citationItem) {
+	return this._getDocumentHereinafterForKeys(
+		this._getDocumentHereinafterKeysForCitationItem(citationItem)
+	);
+};
+
+Zotero.Integration.Session.prototype.getDocumentHereinafterForItem = function (item) {
+	return this._getDocumentHereinafterForKeys(
+		this._getDocumentHereinafterKeysForItem(item)
+	);
+};
+
+Zotero.Integration.Session.prototype.setDocumentHereinafterForItem = function (item, hereinafter) {
+	this._normalizeJurisLitPrefs();
+	let keys = this._getDocumentHereinafterKeysForItem(item);
+	let oldValue = this._getDocumentHereinafterForKeys(keys);
+	hereinafter = hereinafter ? ("" + hereinafter).trim() : "";
+	if (oldValue === hereinafter) {
+		return false;
+	}
+	for (let key of keys) {
+		delete this.data.hereinafters[key];
+	}
+	if (hereinafter) {
+		for (let key of keys) {
+			this.data.hereinafters[key] = hereinafter;
+		}
+	}
+	return true;
+};
+
+Zotero.Integration.Session.prototype._syncDocumentHereinaftersToCiteproc = function () {
+	if (!this.style || !this.style.sys || !this.style.sys.setDocumentHereinaftersByItemID) {
+		return;
+	}
+	let hereinaftersByItemID = {};
+	for (let itemID in this.citationsByItemID || {}) {
+		let citations = this.citationsByItemID[itemID];
+		if (!citations || !citations.length) {
+			continue;
+		}
+		for (let citation of citations) {
+			let citationItem = citation.citationItems.find(item => item.id == itemID || item.cslItemID == itemID);
+			if (!citationItem) {
+				continue;
+			}
+			let hereinafter = this.getDocumentHereinafterForCitationItem(citationItem);
+			if (hereinafter) {
+				hereinaftersByItemID[itemID] = hereinafter;
+			}
+			break;
+		}
+	}
+	this.style.sys.setDocumentHereinaftersByItemID(hereinaftersByItemID);
+};
+
 /**
  * Prepares session data and displays docPrefs dialog if needed
  * @param require {Boolean} Whether an error should be thrown if no preferences or fields
@@ -2028,6 +2146,11 @@ Zotero.Integration.Session.prototype._normalizeJurisLitPrefs = function () {
 	if (!this.data.prefs) {
 		this.data.prefs = {};
 	}
+	if (!this.data.hereinafters
+			|| typeof this.data.hereinafters !== "object"
+			|| Array.isArray(this.data.hereinafters)) {
+		this.data.hereinafters = {};
+	}
 	if (this.data.prefs[TABLE_OF_AUTHORITIES_PREF] === undefined) {
 		this.data.prefs[TABLE_OF_AUTHORITIES_PREF] = false;
 	}
@@ -2068,6 +2191,7 @@ Zotero.Integration.Session.prototype.setData = async function (data, resetStyle)
 			this.style = getStyle.getCiteProc(data.style.locale, this.outputFormat, {
 				automaticJournalAbbreviations: data.prefs.automaticJournalAbbreviations,
 			});
+			this._syncDocumentHereinaftersToCiteproc();
 			// Disable wrap_url_and_doi to prevent double-encoding of special characters in DOIs
 			// https://github.com/zotero/zotero/issues/5557
 			this.style.opt.development_extensions.wrap_url_and_doi = false;
@@ -2147,6 +2271,7 @@ Zotero.Integration.Session.prototype.setDocPrefs = async function (showImportExp
 	data.style.locale = io.locale;
 	data.style.bibliographyStyleHasBeenSet = false;
 	data.prefs = oldData ? Object.assign({}, oldData.prefs) : {};
+	data.hereinafters = oldData ? Object.assign({}, oldData.hereinafters || {}) : {};
 	data.prefs.fieldType = io.fieldType;
 	data.prefs.automaticJournalAbbreviations = io.automaticJournalAbbreviations;
 	data.prefs[SMALL_CAPS_STYLE_PREF] = io.smallCapsStyleName;
@@ -2365,6 +2490,7 @@ Zotero.Integration.Session.prototype._updateCitations = async function () {
 	if (Zotero.Prefs.get('cite.useCiteprocRs')) {
 		return this._updateCitationsCiteprocRs();
 	}
+	this._syncDocumentHereinaftersToCiteproc();
 	Zotero.debug("Integration: Indices of new citations");
 	Zotero.debug(Object.keys(this.newIndices));
 	Zotero.debug("Integration: Indices of updated citations");
@@ -2576,6 +2702,7 @@ Zotero.Integration.Session.prototype.restoreProcessorState = function () {
 	if (this._bibliographyFields.length && !this.bibliography) {
 		throw new Error ("Attempting to restore processor state without loading bibliography");
 	}
+	this._syncDocumentHereinaftersToCiteproc();
 	let uncited = [];
 	if (this.bibliography) {
 		uncited = Array.from(this.bibliography.uncitedItemIDs.values());
@@ -2600,6 +2727,7 @@ Zotero.Integration.Session.prototype.restoreProcessorState = function () {
 
 Zotero.Integration.Session.prototype.writeDelayedCitation = async function (field, citation) {
 	try {
+		this._syncDocumentHereinaftersToCiteproc();
 		Zotero.Cite.getAbbreviation.preloadAbbreviations(this.style, citation);
 		var text = citation.properties.custom || this.style.previewCitationCluster(citation, [], [], this.outputFormat);
 	}
@@ -2739,6 +2867,15 @@ Zotero.Integration.Session.prototype.openCitationExplorer = async function () {
 		citations: this.citationsByIndex,
 		uncitedItems: this.bibliography ? Array.from(await this.getItems(Array.from(this.bibliography.uncitedItemIDs))) : [],
 		items: await this.getItems(),
+		getHereinafter: item => this.getDocumentHereinafterForItem(item),
+		setHereinafter: (item, hereinafter) => {
+			if (!this.setDocumentHereinafterForItem(item, hereinafter)) {
+				return false;
+			}
+			io.hereinaftersChanged = true;
+			this._syncDocumentHereinaftersToCiteproc();
+			return true;
+		},
 		activateDocument: async () => this._doc.activate(),
 		selectCitation: async citation => citation.field.select(),
 		cursorInCitation: async (citation) => {
@@ -2752,6 +2889,10 @@ Zotero.Integration.Session.prototype.openCitationExplorer = async function () {
 	};
 	
 	await Zotero.Integration.displayDialog('chrome://zotero/content/integration/citationExplorer.xhtml', 'resizable', io);
+	if (io.hereinaftersChanged) {
+		this.rebuildCiteprocState = true;
+		await this._doc.setDocumentData(this.data.serialize());
+	}
 	
 	if (io.openCitationDialog) {
 		let citations = await this.cite(io.openCitationDialog);
@@ -2893,6 +3034,7 @@ Zotero.Integration.BibliographyEditInterface.prototype.setCustomText = function 
 Zotero.Integration.DocumentData = function (string) {
 	this.style = {};
 	this.prefs = {};
+	this.hereinafters = {};
 	this.sessionID = null;
 	if (string) {
 		this.unserialize(string);
@@ -2913,6 +3055,7 @@ Zotero.Integration.DocumentData.prototype.serialize = function () {
 		return JSON.stringify({
 			style,
 			prefs: this.prefs,
+			hereinafters: this.hereinafters || {},
 			sessionID: this.sessionID,
 			zoteroVersion: Zotero.version,
 			dataVersion: 4
@@ -2929,6 +3072,15 @@ Zotero.Integration.DocumentData.prototype.serialize = function () {
 		prefs += `<pref name="${Zotero.Utilities.htmlSpecialChars(pref)}" `+
 			`value="${Zotero.Utilities.htmlSpecialChars(this.prefs[pref].toString())}"/>`;
 	}
+	var hereinafters = "";
+	for (let key in this.hereinafters || {}) {
+		let value = this.hereinafters[key];
+		if (!value) {
+			continue;
+		}
+		hereinafters += `<hereinafter key="${Zotero.Utilities.htmlSpecialChars(key)}" `
+			+ `value="${Zotero.Utilities.htmlSpecialChars(value)}"/>`;
+	}
 	
 	return '<data data-version="'+Zotero.Utilities.htmlSpecialChars(`${DATA_VERSION}`)+'" '+
 		'zotero-version="'+Zotero.Utilities.htmlSpecialChars(Zotero.version)+'">'+
@@ -2937,7 +3089,9 @@ Zotero.Integration.DocumentData.prototype.serialize = function () {
 			(this.style.locale ? 'locale="' + Zotero.Utilities.htmlSpecialChars(this.style.locale) + '" ': '') +
 			'hasBibliography="'+(this.style.hasBibliography ? "1" : "0")+'" '+
 			'bibliographyStyleHasBeenSet="'+(this.style.bibliographyStyleHasBeenSet ? "1" : "0")+'"/>'+
-		(prefs ? '<prefs>'+prefs+'</prefs>' : '<prefs/>')+'</data>';
+		(prefs ? '<prefs>'+prefs+'</prefs>' : '<prefs/>')+
+		(hereinafters ? '<hereinafters>'+hereinafters+'</hereinafters>' : '<hereinafters/>')+
+		'</data>';
 };
 
 /**
@@ -2963,6 +3117,14 @@ Zotero.Integration.DocumentData.prototype.unserializeXML = function (xmlData) {
 		}
 		
 		this.prefs[name] = value;
+	}
+	this.hereinafters = {};
+	for (let hereinafter of Zotero.Utilities.xpath(doc, '/data/hereinafters[1]/hereinafter')) {
+		let key = hereinafter.getAttribute("key");
+		let value = hereinafter.getAttribute("value");
+		if (key && value) {
+			this.hereinafters[key] = value;
+		}
 	}
 	
 	this.prefs.noteType = parseInt(this.prefs.noteType) || 0;
