@@ -196,7 +196,7 @@ describe("Zotero.Cite", function () {
 			);
 		});
 
-		it("should use document-level hereinafter values before short titles in subsequent cites", async function () {
+		it("should append document-level hereinafter values to first case cites and use them before short titles later", async function () {
 			var item = new Zotero.Item("case");
 			item.setField("caseName", "State v. Example");
 			item.setField("shortTitle", "Example Short");
@@ -229,7 +229,7 @@ describe("Zotero.Cite", function () {
 				}
 			};
 
-			cslEngine.processCitationCluster(citation1, [], []);
+			var firstResult = cslEngine.processCitationCluster(citation1, [], []);
 			var result = cslEngine.processCitationCluster(
 				citation2,
 				[[citation1.citationID, citation1.properties.noteIndex]],
@@ -237,7 +237,74 @@ describe("Zotero.Cite", function () {
 			);
 			cslEngine.free();
 
+			assert.equal(firstResult[1][0][1], "State v. Example [Example Hereinafter], 2024 NC 10");
 			assert.equal(result[1][0][1], "Example Hereinafter, 2024 NC 10");
+		});
+
+		it("should append document-level hereinafter values to the cited title for book sections", async function () {
+			var item = new Zotero.Item;
+			item.fromJSON({
+				itemType: "bookSection",
+				title: "The North Carolina Constitution",
+				shortTitle: "Constitution",
+				bookTitle: "North Carolina Constitutional Law",
+				pages: "2-30",
+				date: "2012",
+				creators: [
+					{
+						firstName: "John",
+						lastName: "Orth",
+						creatorType: "author"
+					},
+					{
+						firstName: "Paul",
+						lastName: "Newby",
+						creatorType: "author"
+					}
+				]
+			});
+			await item.saveTx();
+
+			var style = Zotero.Styles.get("http://juris-m.github.io/styles/litigation-indigo");
+			assert.isOk(style);
+
+			var cslEngine = style.getCiteProc("en-US", "text");
+			cslEngine.sys.setDocumentHereinaftersByItemID({
+				[item.id]: "Orth & Newby, Constitution"
+			});
+
+			var citation1 = {
+				citationID: "juris-lit-book-section-hereinafter-1",
+				citationItems: [{ id: item.id }],
+				properties: {
+					noteIndex: 1
+				}
+			};
+			var citation2 = {
+				citationID: "juris-lit-book-section-hereinafter-2",
+				citationItems: [{ id: item.id, locator: "27", label: "page" }],
+				properties: {
+					noteIndex: 2
+				}
+			};
+
+			var firstResult = cslEngine.processCitationCluster(citation1, [], []);
+			var result = cslEngine.processCitationCluster(
+				citation2,
+				[[citation1.citationID, citation1.properties.noteIndex]],
+				[]
+			);
+			cslEngine.free();
+
+			assert.include(
+				firstResult[1][0][1],
+				"The North Carolina Constitution [Orth & Newby, Constitution], North Carolina Constitutional Law"
+			);
+			assert.notInclude(
+				firstResult[1][0][1],
+				"North Carolina Constitutional Law [Orth & Newby, Constitution]"
+			);
+			assert.equal(result[1][0][1], "Orth & Newby, Constitution, 27");
 		});
 
 		it("should render an inline error when no case citation branch matches", async function () {

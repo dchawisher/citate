@@ -177,8 +177,19 @@
     <text variable="container-title" form="short" font-variant="small-caps"/>
   </macro>
 
+  <macro name="hereinafter-first">
+    <choose>
+      <if position="first" variable="hereinafter">
+        <text variable="hereinafter" prefix="[" suffix="]"/>
+      </if>
+    </choose>
+  </macro>
+
   <macro name="case-title">
-    <text variable="title" font-style="italic"/>
+    <group delimiter=" ">
+      <text variable="title" font-style="italic"/>
+      <text macro="hereinafter-first"/>
+    </group>
   </macro>
 
   <macro name="case-title-no-hereinafter">
@@ -188,7 +199,7 @@
   <macro name="case-title-short">
     <choose>
       <if variable="hereinafter">
-        <text variable="hereinafter" font-style="italic"/>
+        <text variable="hereinafter"/>
       </if>
       <else-if variable="title-short">
         <text variable="title-short" font-style="italic"/>
@@ -608,13 +619,16 @@
   </macro>
 
   <macro name="legal-title">
-    <text variable="title" font-variant="small-caps"/>
+    <group delimiter=" ">
+      <text variable="title" font-variant="small-caps"/>
+      <text macro="hereinafter-first"/>
+    </group>
   </macro>
 
   <macro name="legal-title-short">
     <choose>
       <if variable="hereinafter">
-        <text variable="hereinafter" font-variant="small-caps"/>
+        <text variable="hereinafter"/>
       </if>
       <else-if variable="title-short">
         <text variable="title-short" font-variant="small-caps"/>
@@ -762,7 +776,10 @@
   </macro>
 
   <macro name="thing-title-italic">
-    <text variable="title" font-style="italic"/>
+    <group delimiter=" ">
+      <text variable="title" font-style="italic"/>
+      <text macro="hereinafter-first"/>
+    </group>
   </macro>
 
   <macro name="thing-title-italic-no-hereinafter">
@@ -772,7 +789,7 @@
   <macro name="thing-title-italic-short">
     <choose>
       <if variable="hereinafter">
-        <text variable="hereinafter" font-style="italic"/>
+        <text variable="hereinafter"/>
       </if>
       <else-if variable="title-short">
         <text variable="title-short" font-style="italic"/>
@@ -784,7 +801,10 @@
   </macro>
 
   <macro name="important-thing-title">
-    <text variable="title" font-variant="small-caps"/>
+    <group delimiter=" ">
+      <text variable="title" font-variant="small-caps"/>
+      <text macro="hereinafter-first"/>
+    </group>
   </macro>
 
   <macro name="important-thing-title-no-hereinafter">
@@ -794,7 +814,7 @@
   <macro name="important-thing-title-short">
     <choose>
       <if variable="hereinafter">
-        <text variable="hereinafter" font-variant="small-caps"/>
+        <text variable="hereinafter"/>
       </if>
       <else-if variable="title-short">
         <text variable="title-short" font-variant="small-caps"/>
