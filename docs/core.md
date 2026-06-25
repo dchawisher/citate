@@ -63,6 +63,16 @@ The Style Editor has an `Abbreviations...` entry point that opens a rebuilt
 Zotero-9-era abbreviation UI. Do not port Juris-M's old XUL UI directly; keep
 the UI native to this fork.
 
+The Abbreviations editor is also reachable from Word Document Preferences and
+from Citation Explorer. When opened from the Style Editor while a collection is
+selected, it defaults to abbreviation candidates from that collection. When
+opened from Citation Explorer, it defaults to candidates from the cited document
+items. Document Preferences uses the same document-scoped list once the current
+integration session has loaded citations. Use "Show all existing abbreviations"
+to switch back to the full local abbreviation list. In scoped mode, saving
+updates only the rows shown in the current category so hidden local
+abbreviations are not pruned.
+
 `hereinafter` is not owned by the abbreviation filter. Juris-Lit stores
 hereinafter values in the integration document data, keyed primarily by cited
 item URI, and injects them into citeproc for the current document. The
@@ -143,6 +153,48 @@ Regression coverage:
 - The full focused Zotero cite test is display-bound in the Codex sandbox; the
   attempted command was
   `CI=1 test/runtests.sh -b -g "Juris-Lit legal sections" citeTest.js`.
+
+## Citation Macros
+
+Date: 2026-06-25
+
+Juris-Lit citation macros are citation-dialog shortcuts that create embedded,
+document-specific CSL sources without requiring a matching item in the user's
+library. Macro definitions are stored in SQLite `settings` rows with
+`setting='jurisLitCitationMacro'`; built-in NCGS and USC definitions are seeded
+there so they are visible and editable from Cite preferences.
+
+Definitions are regex-backed JSON objects. They include an ID, label, enabled
+state, examples, regex patterns, item type, CSL field templates, deterministic
+URI template, normalizers, and priority. The macro engine itself is item-type
+agnostic: item type is used only to validate which CSL fields can be written for
+that source. Normalizers are generic reusable transforms and can be applied to
+any captured value before it is written to any configured field. The built-ins
+include whitespace trimming, leading-label stripping, internal-space
+normalization, and `sec. ` prefixing; NCGS and USC use the `sec. ` normalizer
+for their stored `section` fields, while future rule macros can omit it.
+
+The v1 trigger surface is the citation dialog. Typing examples such as
+`\ncgs90-21.11`, `\ncgs 90-21.11`, or `\42usc1983` and pressing Enter creates or
+reuses an embedded source keyed by a deterministic Juris-Lit URI, inserts its
+citation bubble, clears the input, and records that bubble as just-added. Later
+locator entry remains the ordinary citation-bubble behavior; macros parse only
+source identity, not later citation locators.
+
+Built-in source templates:
+
+| Macro | CSL item data |
+| --- | --- |
+| `ncgs` | `type: "legislation"`, `container-title: "N.C.G.S."`, `section: "sec. <section>"` |
+| `usc` | `type: "legislation"`, `volume: "<title>"`, `container-title: "U.S.C."`, `section: "sec. <section>"` |
+
+Embedded macro sources are registered through the integration session's
+embedded-item maps before preview, sort, refresh, and final field serialization.
+Repeated citations to the same normalized macro source in one document therefore
+reuse the same embedded identity. Deterministic macro URIs describe source
+identity only and intentionally exclude later citation locators. Word
+Table-of-Authorities generation maps both CSL `legislation` items and Zotero
+`statute` items to category 2.
 
 ## Litigation Indigo Style Audit
 

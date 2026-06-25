@@ -26,6 +26,7 @@
 "use strict";
 
 var { FilePicker } = ChromeUtils.importESModule('chrome://zotero/content/modules/filePicker.mjs');
+var { JurisLitCitationMacros } = ChromeUtils.importESModule('chrome://zotero/content/integration/citationMacros.mjs');
 
 var React = require('react');
 var ReactDOM = require('react-dom');
@@ -62,6 +63,11 @@ Zotero_Preferences.Cite = {
 			}
 		}
 		await this.refreshStylesList();
+		await this.refreshCitationMacros();
+		let macroEditor = document.getElementById("citationMacroEditor");
+		if (macroEditor) {
+			macroEditor.addEventListener("input", () => this.updateCitationMacroValidation());
+		}
 		document.querySelector('#zotero-prefpane-cite').addEventListener('showing', () => {
 			this._tree.invalidate();
 		});
@@ -275,6 +281,281 @@ Zotero_Preferences.Cite = {
 			}
 			this.refreshStylesList();
 		}
+	},
+
+	refreshCitationMacros: async function (selectedID = null) {
+		this.citationMacros = await JurisLitCitationMacros.getDefinitions();
+		if (selectedID) {
+			this.selectedCitationMacroID = selectedID;
+		}
+		if (!this.selectedCitationMacroID || !this.citationMacros.some(macro => macro.id == this.selectedCitationMacroID)) {
+			this.selectedCitationMacroID = this.citationMacros[0]?.id || null;
+		}
+		this._renderCitationMacroList();
+		this._loadSelectedCitationMacroEditor();
+	},
+
+	selectCitationMacro: function (id) {
+		this.selectedCitationMacroID = id;
+		this._renderCitationMacroList();
+		this._loadSelectedCitationMacroEditor();
+	},
+
+	addCitationMacro: function () {
+		let id = this._makeUniqueCitationMacroID("new-macro");
+		let definition = {
+			id,
+			label: "New Macro",
+			enabled: true,
+			priority: 0,
+			itemType: "document",
+			examples: ["\\macro value"],
+			patterns: [
+				{
+					regex: "^\\\\macro\\s*(?<value>.+)$",
+					flags: "i"
+				}
+			],
+			fields: {
+				title: {
+					capture: "value",
+					normalizers: ["trim", "normalize-spaces"]
+				}
+			},
+			uri: {
+				template: `juris-lit:macro:${id}:{value}`,
+				fields: {
+					value: {
+						capture: "value",
+						normalizers: ["trim", "normalize-spaces", "lowercase", "uri-component"]
+					}
+				}
+			}
+		};
+		this.selectedCitationMacroID = null;
+		let editor = document.getElementById("citationMacroEditor");
+		editor.value = JSON.stringify(definition, null, 2);
+		this.updateCitationMacroValidation();
+	},
+
+	duplicateCitationMacro: function () {
+		let definition = this._getCurrentCitationMacroDefinition();
+		if (!definition) {
+			return;
+		}
+		definition.id = this._makeUniqueCitationMacroID(`${definition.id || "macro"}-copy`);
+		definition.label = `${definition.label || definition.id} Copy`;
+		definition.enabled = false;
+		this.selectedCitationMacroID = null;
+		let editor = document.getElementById("citationMacroEditor");
+		editor.value = JSON.stringify(definition, null, 2);
+		this.updateCitationMacroValidation();
+	},
+
+	saveCitationMacro: async function () {
+		let definition = this._getCurrentCitationMacroDefinition();
+		if (!definition) {
+			return;
+		}
+		try {
+			let saved = await JurisLitCitationMacros.saveDefinition(definition);
+			await this.refreshCitationMacros(saved.id);
+			this._setCitationMacroValidation([`Saved '${saved.label || saved.id}'.`], "info");
+		}
+		catch (e) {
+			Zotero.logError(e);
+			this._setCitationMacroValidation([e.message], "error");
+		}
+	},
+
+	deleteCitationMacro: async function () {
+		let definition = this._getCurrentCitationMacroDefinition();
+		let id = definition?.id || this.selectedCitationMacroID;
+		if (!id) {
+			return;
+		}
+		if (!Services.prompt.confirm(window, "", `Delete citation macro '${id}'?`)) {
+			return;
+		}
+		await JurisLitCitationMacros.deleteDefinition(id);
+		await this.refreshCitationMacros();
+	},
+
+	importCitationMacros: async function () {
+		let fp = new FilePicker();
+		fp.init(window, "Import Citation Macros", fp.modeOpen);
+		fp.appendFilter("JSON", "*.json");
+		fp.appendFilters(fp.filterAll);
+		let rv = await fp.show();
+		if (rv != fp.returnOK && rv != fp.returnReplace) {
+			return;
+		}
+		try {
+			let file = Zotero.File.pathToFile(fp.file);
+			let data = JSON.parse(Zotero.File.getContents(file));
+			let imported = await JurisLitCitationMacros.importDefinitions(data);
+			await this.refreshCitationMacros(imported[0]?.id);
+			this._setCitationMacroValidation([`Imported ${imported.length} citation macro${imported.length == 1 ? "" : "s"}.`], "info");
+		}
+		catch (e) {
+			Zotero.logError(e);
+			this._setCitationMacroValidation([`Unable to import citation macros: ${e.message}`], "error");
+		}
+	},
+
+	exportCitationMacros: async function () {
+		let fp = new FilePicker();
+		fp.init(window, "Export Citation Macros", fp.modeSave);
+		fp.appendFilter("JSON", "*.json");
+		fp.defaultExtension = "json";
+		fp.defaultString = "juris-lit-citation-macros.json";
+		let rv = await fp.show();
+		if (rv != fp.returnOK && rv != fp.returnReplace) {
+			return;
+		}
+		let definitions = await JurisLitCitationMacros.getDefinitions();
+		await Zotero.File.putContentsAsync(fp.file, JSON.stringify(definitions, null, 2));
+		this._setCitationMacroValidation([`Exported ${definitions.length} citation macro${definitions.length == 1 ? "" : "s"}.`], "info");
+	},
+
+	resetCitationMacros: async function () {
+		if (!Services.prompt.confirm(window, "", "Reset citation macros to the Juris-Lit defaults?")) {
+			return;
+		}
+		await JurisLitCitationMacros.resetDefaults();
+		await this.refreshCitationMacros();
+		this._setCitationMacroValidation(["Restored default citation macros."], "info");
+	},
+
+	updateCitationMacroValidation: function () {
+		let definition = this._getCurrentCitationMacroDefinition({ suppressErrors: true });
+		if (!definition) {
+			this._setCitationMacroValidation(["Invalid JSON."], "error");
+			return;
+		}
+		let errors = JurisLitCitationMacros.validateDefinition(definition);
+		let messages = [];
+		if (errors.length) {
+			messages.push(...errors);
+		}
+		else {
+			messages.push("Definition is valid.");
+		}
+		let fields = JurisLitCitationMacros.getKnownFieldInfo(definition.itemType).map(field => field.cslField);
+		if (fields.length) {
+			messages.push(`Valid fields for ${definition.itemType}: ${fields.join(", ")}`);
+		}
+		messages.push(`Available normalizers: ${Object.keys(JurisLitCitationMacros.normalizers).join(", ")}`);
+		this._setCitationMacroValidation(messages, errors.length ? "error" : "info");
+	},
+
+	_renderCitationMacroList: function () {
+		let list = document.getElementById("citationMacroList");
+		if (!list) {
+			return;
+		}
+		list.replaceChildren();
+		let table = this._createHTMLNode("table", { class: "citation-macro-table" });
+		let thead = this._createHTMLNode("thead");
+		let headerRow = this._createHTMLNode("tr");
+		for (let label of ["Enabled", "ID", "Label", "Item Type", "Priority"]) {
+			headerRow.append(this._createHTMLNode("th", {}, label));
+		}
+		thead.append(headerRow);
+		table.append(thead);
+
+		let tbody = this._createHTMLNode("tbody");
+		for (let macro of this.citationMacros || []) {
+			let row = this._createHTMLNode("tr", {
+				class: macro.id == this.selectedCitationMacroID ? "selected" : ""
+			});
+			row.addEventListener("click", () => this.selectCitationMacro(macro.id));
+
+			let enabledCell = this._createHTMLNode("td");
+			let checkbox = this._createHTMLNode("input", { type: "checkbox" });
+			checkbox.checked = !!macro.enabled;
+			checkbox.addEventListener("click", event => event.stopPropagation());
+			checkbox.addEventListener("change", async event => {
+				let updated = { ...macro, enabled: event.target.checked };
+				try {
+					await JurisLitCitationMacros.saveDefinition(updated);
+					await this.refreshCitationMacros(updated.id);
+				}
+				catch (e) {
+					Zotero.logError(e);
+					this._setCitationMacroValidation([e.message], "error");
+				}
+			});
+			enabledCell.append(checkbox);
+			row.append(
+				enabledCell,
+				this._createHTMLNode("td", {}, macro.id),
+				this._createHTMLNode("td", {}, macro.label),
+				this._createHTMLNode("td", {}, macro.itemType),
+				this._createHTMLNode("td", {}, String(macro.priority || 0))
+			);
+			tbody.append(row);
+		}
+		table.append(tbody);
+		list.append(table);
+	},
+
+	_loadSelectedCitationMacroEditor: function () {
+		let editor = document.getElementById("citationMacroEditor");
+		if (!editor) {
+			return;
+		}
+		let selected = (this.citationMacros || []).find(macro => macro.id == this.selectedCitationMacroID);
+		editor.value = selected ? JSON.stringify(selected, null, 2) : "";
+		this.updateCitationMacroValidation();
+	},
+
+	_getCurrentCitationMacroDefinition: function ({ suppressErrors = false } = {}) {
+		let editor = document.getElementById("citationMacroEditor");
+		if (!editor || !editor.value.trim()) {
+			return null;
+		}
+		try {
+			return JSON.parse(editor.value);
+		}
+		catch (e) {
+			if (!suppressErrors) {
+				this._setCitationMacroValidation([`Invalid JSON: ${e.message}`], "error");
+			}
+			return null;
+		}
+	},
+
+	_makeUniqueCitationMacroID: function (baseID) {
+		let existing = new Set((this.citationMacros || []).map(macro => macro.id));
+		let id = baseID;
+		let suffix = 2;
+		while (existing.has(id)) {
+			id = `${baseID}-${suffix++}`;
+		}
+		return id;
+	},
+
+	_setCitationMacroValidation: function (messages, status = "info") {
+		let validation = document.getElementById("citationMacroValidation");
+		if (!validation) {
+			return;
+		}
+		validation.dataset.status = status;
+		validation.textContent = (messages || []).join("\n");
+	},
+
+	_createHTMLNode: function (name, attributes = {}, textContent = null) {
+		let node = document.createElementNS("http://www.w3.org/1999/xhtml", name);
+		for (let [attribute, value] of Object.entries(attributes)) {
+			if (value !== undefined && value !== null && value !== "") {
+				node.setAttribute(attribute, value);
+			}
+		}
+		if (textContent !== null) {
+			node.textContent = textContent;
+		}
+		return node;
 	},
 	
 	/**

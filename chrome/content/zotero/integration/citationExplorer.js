@@ -100,6 +100,7 @@ window.ZoteroDocumentCitations = {
 		document.querySelector('#button-edit-citation').addEventListener('click', this.onCitationEdit.bind(this));
 
 		document.querySelector('#button-show-in-zotero').addEventListener('click', this.onItemActivate.bind(this));
+		document.querySelector('#button-abbreviations').addEventListener('click', this.openAbbreviations.bind(this));
 		document.querySelector('#button-relink-item').addEventListener('click', this.onItemRelink.bind(this));
 		hereinafterInput = document.querySelector('#item-hereinafter');
 		hereinafterInput.addEventListener('input', this.onHereinafterInput.bind(this));
@@ -228,6 +229,19 @@ window.ZoteroDocumentCitations = {
 		this._syncHereinafterInput();
 		await this.refreshCitationList();
 		await this.refreshItemList();
+	},
+
+	openAbbreviations: function () {
+		window.openDialog(
+			'chrome://zotero/content/tools/abbreviations.xhtml',
+			'juris-lit-abbreviations',
+			'chrome,modal,centerscreen,resizable,width=1050,height=720',
+			{
+				context: "document",
+				items,
+				styleTitle: document.title
+			}
+		);
 	},
 
 	_initMappings: async function () {

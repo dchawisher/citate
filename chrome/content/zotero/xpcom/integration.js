@@ -73,6 +73,8 @@ const HEREINAFTER_ITEM_PREFIX = "item:";
 const TABLE_OF_AUTHORITIES_CATEGORIES = {
 	case: 1,
 	legal_case: 1,
+	legislation: 2,
+	statute: 2,
 	bookSection: 5,
 	chapter: 5
 };
@@ -1928,7 +1930,44 @@ Zotero.Integration.CitationEditInterface.prototype = {
 		
 		return Zotero.Cite.getItem(ids);
 	},
-}
+
+	createEmbeddedCitationItem: async function (itemData, uris) {
+		return Zotero.Integration.currentSession.createEmbeddedCitationItem(itemData, uris);
+	},
+};
+
+Zotero.Integration.Session.prototype.createEmbeddedCitationItem = async function (itemData, uris) {
+	if (!Array.isArray(uris)) {
+		uris = [uris];
+	}
+	uris = [...new Set(uris.filter(uri => uri))];
+	if (!uris.length) {
+		throw new Error("Embedded citation items require at least one URI");
+	}
+
+	let [existingItem] = await this.uriMap.getZoteroItemForURIs(uris);
+	if (existingItem?.cslItemID) {
+		return existingItem;
+	}
+
+	itemData = Zotero.Integration.Citation.refreshEmbeddedData(
+		Zotero.Utilities.deepCopy(itemData)
+	);
+	var anonymousID = Zotero.randomString();
+	var globalID = itemData.id = this.data.sessionID + "/" + anonymousID;
+	this.embeddedItems[anonymousID] = itemData;
+
+	var surrogateItem = this.embeddedZoteroItems[anonymousID] = new Zotero.Item();
+	Zotero.Utilities.itemFromCSLJSON(surrogateItem, itemData);
+	surrogateItem.cslItemID = globalID;
+	surrogateItem.cslURIs = uris;
+	surrogateItem.cslItemData = itemData;
+
+	for (let uri of uris) {
+		this.embeddedItemsByURI[uri] = surrogateItem;
+	}
+	return surrogateItem;
+};
 
 /**
  * Resets per-request variables in the CitationSet

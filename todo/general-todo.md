@@ -2,7 +2,7 @@ Pick a todo starting from the top, move it to in progress, fix it, and when I co
 
 NOT STARTED:
 
-Per-document hereinafter (ask me about this)
+
 
 Citation macros. (Ask me about this.)
 
@@ -10,17 +10,20 @@ Collection-associated snapshots??
 
 Improve abbreviations filter (ask me about this)
 
+Workspaces storage v2: move workspaces from a JSON tree in `settings` into dedicated SQLite tables beside collections, with explicit workspace nodes, ordering, and collection references.
+
 IN PROGRESS:
 
-
-Case metadata schema and display:
-    * We need a way of tracking yes/no if the item was designated unpublished. I don't want to alter the schema, but we may have to, unless we can use Publisher or Publish Date to accomplish this. (Decision: store `Unpublished: true` in Extra for now, expose it as an `Unpublished` checkbox, and leave Date Published in Other fields.)
+Per-document hereinafter (ask me about this)
 
 DONE:
 
 legal commentary, regulation icons?
 Statute and regulation metadata should be logically organized similar to how case metadata is. Talk to me before implementing this so I can tell you what goes where.
 Workspaces. We need a little "workspaces" pane above the jurisdiction pane, also toggleable, that displays, like, virtual collections. We should be able to drag and drop collections and subcollections from the collection tree to a workspace and they should be displayed as children of that workspace WITHOUT CHANGING THEIR POSITION in the collection tree. (A collection should bring all its subcollection children with it. It should be possible to drag/drop within the workspace, to organize it, but we shouldn't be able to separate a real collection from its real children. We should be able to make "virtual" collections/subcollections within the workspace and make things children of it.)
+
+Case metadata schema and display:
+    * We need a way of tracking yes/no if the item was designated unpublished. I don't want to alter the schema, but we may have to, unless we can use Publisher or Publish Date to accomplish this. (Decision: store `Unpublished: true` in Extra for now, expose it as an `Unpublished` checkbox, and leave Date Published in Other fields.)
 
 Debug default behavior should be restored -- currently it goes to a file in /tmp
 

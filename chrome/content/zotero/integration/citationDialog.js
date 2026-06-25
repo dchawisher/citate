@@ -41,6 +41,7 @@ var { CitationDialogHelpers } = ChromeUtils.importESModule('chrome://zotero/cont
 var { CitationDialogSearchHandler } = ChromeUtils.importESModule('chrome://zotero/content/integration/citationDialog/searchHandler.mjs');
 var { CitationDialogPopupsHandler } = ChromeUtils.importESModule('chrome://zotero/content/integration/citationDialog/popupHandler.mjs');
 var { CitationDialogKeyboardHandler } = ChromeUtils.importESModule('chrome://zotero/content/integration/citationDialog/keyboardHandler.mjs');
+var { JurisLitCitationMacros } = ChromeUtils.importESModule('chrome://zotero/content/integration/citationMacros.mjs');
 
 
 // window.DIALOG_STATE exposed to tests
@@ -79,6 +80,12 @@ async function onLoad() {
 	SearchHandler = new CitationDialogSearchHandler({ dialogState: DIALOG_STATE, io });
 	PopupsHandler = new CitationDialogPopupsHandler({ doc, dialogState: DIALOG_STATE });
 	KeyboardHandler = new CitationDialogKeyboardHandler({ doc });
+	try {
+		await JurisLitCitationMacros.init();
+	}
+	catch (e) {
+		Zotero.logError(e);
+	}
 
 	// Initialize dialog type before layouts that depend on DIALOG_STATE.type
 	let initialType = 'citation';
@@ -1146,7 +1153,14 @@ const IOManager = {
 		doc.addEventListener("handle-input", ({ detail: { query, eventType } }) => this._handleInput({ query, eventType }));
 		// handle input keypress on an input of bubbleInput. It's handled here and not in bubbleInput
 		// because we may need to set a locator or add a pre-selected item to the citation
-		doc.addEventListener("input-enter", ({ detail: { input } }) => this._handleInputEnter(input));
+		doc.addEventListener("input-enter", async ({ detail: { input } }) => {
+			try {
+				await this._handleInputEnter(input);
+			}
+			catch (e) {
+				Zotero.logError(e);
+			}
+		});
 		// handle a bubble being moved or deleted
 		doc.addEventListener("delete-item", ({ detail: { dialogReferenceID } }) => this._deleteItem(dialogReferenceID));
 		doc.addEventListener("move-item", ({ detail: { dialogReferenceID, index } }) => this._moveItem(dialogReferenceID, index));
@@ -1552,7 +1566,10 @@ const IOManager = {
 	// Handle Enter keypress on an input. If a locator has been typed, add it to the last-added
 	// bubble if exists or a bubble before the input otherwise.
 	// Otherwise, add pre-selected item if any. Otherwise, accept the dialog.
-	_handleInputEnter(input) {
+	async _handleInputEnter(input) {
+		if (await this._handleMacroInput(input)) {
+			return;
+		}
 		// Special case: if one typed a number locator after adding a bubble, add it
 		// as a page locator on Enter. The same happens automatically in _handleInput after
 		// debounce - this is just to allow one to skip debounce by pressing Enter.
@@ -1598,6 +1615,36 @@ const IOManager = {
 		else if (!input.value.length && Date.now() > this._skipInputAcceptOnEnterUntil) {
 			accept();
 		}
+	},
+
+	async _handleMacroInput(input) {
+		if (!DIALOG_STATE.isCitingItems() || accepted || !input?.value) {
+			return false;
+		}
+		let looksLikeMacro = JurisLitCitationMacros.looksLikeInput(input.value);
+		if (!looksLikeMacro) {
+			return false;
+		}
+		let match = await JurisLitCitationMacros.matchInput(input.value);
+		if (!match) {
+			return true;
+		}
+
+		let index = _id("bubble-input").getFutureBubbleIndex();
+		input.remove();
+		let item = await io.createEmbeddedCitationItem(match.itemData, match.uris);
+		let bubbleItem = BubbleItem.fromItem(item);
+		this._justAddedBubbles = [bubbleItem];
+
+		await CitationDataManager.addItems({ bubbleItems: [bubbleItem], index });
+		if (currentLayout.type == "library") {
+			libraryLayout.refreshItemsView();
+		}
+		this.updateBubbleInput();
+		await currentLayout.refreshItemsList();
+		_id("bubble-input").refocusInput();
+		dialogNotPristine();
+		return true;
 	},
 
 	// Handle cmd/ctrl-z pressed from the input to undo added locator to a just-added bubble
@@ -1667,6 +1714,15 @@ const IOManager = {
 				this._processNumericLocatorInputDebounced();
 				return;
 			}
+		}
+		if (DIALOG_STATE.isCitingItems() && JurisLitCitationMacros.looksLikeInput(query)) {
+			query = "";
+			if (query == SearchHandler.searchValue) {
+				return;
+			}
+			currentLayout.search(query, { skipDebounce: eventType == "focus" });
+			dialogNotPristine();
+			return;
 		}
 		query = SearchHandler.cleanSearchQuery(query);
 		// If there is a locator typed, exclude it from the query
@@ -2066,6 +2122,7 @@ const CitationDataManager = {
 // Explicitly expose singletons to global window for tests
 window.CitationDataManager = CitationDataManager;
 window.IOManager = IOManager;
+window.JurisLitCitationMacros = JurisLitCitationMacros;
 
 // Top level listeners
 window.addEventListener("load", onLoad);
@@ -2120,4 +2177,3 @@ window.addEventListener("focus", async () => {
 	libraryLayout.itemsView.tree?.invalidate();
 	doc.querySelector("#item-tree-container").classList.remove("no-focus-ring");
 });
-

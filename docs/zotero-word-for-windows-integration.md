@@ -24,6 +24,39 @@ The repo has a builder/runner that rebuilds both Zotero and the WinWord DLL:
 
 Do not hand-edit generated binaries. Source/template changes should be made in
 the Windows integration submodule, then rebuilt through the normal pipeline.
+The runner does not install the Word template into Word. After rebuilding the
+staged Windows app, it copies the packaged submodule template
+`install/Zotero.dotm` to
+`app/staging/Zotero_win-x64/integration/word-for-windows/Zotero.dotm`, which is
+the path Zotero's built-in Word template installer reads from. Use Zotero's
+Word Processors "Reinstall" button, or the normal automatic installer path, to
+copy that template into Word's Startup folder.
+
+The Windows launcher copies the staged Windows app bundle to native Windows
+storage before running it. It intentionally uses a native Windows profile at
+`%LOCALAPPDATA%\JurisLit\Profile`, because passing a WSL/UNC profile to Gecko
+can break Zotero startup data-directory checks.
+
+The shared state is the Zotero data directory, not the whole profile. The
+launcher resolves the Linux source data directory from the profile selected by
+`ZOTERO_PROFILE`, falling back to the default profile in
+`~/.zotero/zotero/profiles.ini`, then to `~/Zotero`. Before launch, it mirrors
+that source data directory to native Windows storage at
+`%LOCALAPPDATA%\JurisLit\Data`, runs Windows Zotero with `-datadir` pointing at
+the native copy, waits for Zotero to close, and then mirrors the data directory
+back to the WSL source. This avoids opening the live SQLite database through
+`\\wsl.localhost`, where SQLite locking can report a false "database in use"
+condition.
+
+`ZOTERO_WIN_DATA_DIR` or `ZOTERO_DATA_DIR` can override the Linux source data
+directory. `ZOTERO_WIN_NATIVE_DATA_DIR` can override the native Windows data
+copy, and `ZOTERO_WIN_PROFILE_DIR` can override the native Windows profile
+directory. Do not run the Linux and Windows builds against the shared data
+directory at the same time; the Windows runner's sync-back step assumes it owns
+the source while Windows Zotero is open. During the Workspaces storage
+transition, the runner also copies the legacy Linux `jurisLit.workspaces` pref
+into the native Windows profile so the app can migrate it into the mirrored
+data directory on first launch.
 
 ## Small Caps Character Style
 
@@ -67,6 +100,17 @@ Windows submodule side:
 - Any `.dotm` template support or Word-side field wiring belongs here.
 - V1 is opt-in from Document Preferences so a future "Add Table of Authorities"
   command can toggle the same document-level preference.
+
+## Citation Tools
+
+The Windows Word ribbon exposes Citation Explorer. It calls the Zotero-side
+`citationExplorer` integration command, which opens the document citation list
+and hereinafter editing surface.
+
+Document Preferences also exposes the Juris-Lit Abbreviations editor. This is a
+document-level entry point to the same local abbreviation data that is available
+from the Style Editor. Citation Explorer passes the document's cited items to
+that editor so it can default to document-scoped abbreviation candidates.
 
 ## Current Commit Shape
 

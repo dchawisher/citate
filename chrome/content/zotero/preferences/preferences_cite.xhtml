@@ -59,6 +59,61 @@
 			</groupbox>
 		</groupbox>
 
+		<groupbox aria-labelledby="citation-macros-title">
+			<label><html:h2 id="citation-macros-title" data-l10n-id="preferences-citation-macros"></html:h2></label>
+			<description data-l10n-id="preferences-citation-macros-description"/>
+			<html:style>
+				#citationMacroList table {
+					border-collapse: collapse;
+					width: 100%;
+				}
+				#citationMacroList th,
+				#citationMacroList td {
+					border-bottom: 1px solid var(--material-separator);
+					padding: 4px 6px;
+					text-align: start;
+				}
+				#citationMacroList tr.selected {
+					background: var(--color-accent);
+					color: var(--color-accent-text);
+				}
+				#citationMacroEditor {
+					box-sizing: border-box;
+					font-family: monospace;
+					min-height: 18em;
+					width: 100%;
+				}
+				#citationMacroValidation {
+					white-space: pre-wrap;
+				}
+				#citationMacroValidation[data-status="error"] {
+					color: var(--accent-red);
+				}
+			</html:style>
+			<separator class="thin"/>
+			<html:div id="citationMacroList"/>
+			<separator class="thin"/>
+			<hbox id="citationMacroButtons" align="center">
+				<button id="citationMacroAdd" data-l10n-id="preferences-citation-macros-add"
+					oncommand="Zotero_Preferences.Cite.addCitationMacro()"/>
+				<button id="citationMacroDuplicate" data-l10n-id="preferences-citation-macros-duplicate"
+					oncommand="Zotero_Preferences.Cite.duplicateCitationMacro()"/>
+				<button id="citationMacroSave" data-l10n-id="preferences-citation-macros-save"
+					oncommand="Zotero_Preferences.Cite.saveCitationMacro()"/>
+				<button id="citationMacroDelete" data-l10n-id="preferences-citation-macros-delete"
+					oncommand="Zotero_Preferences.Cite.deleteCitationMacro()"/>
+				<button id="citationMacroImport" data-l10n-id="preferences-citation-macros-import"
+					oncommand="Zotero_Preferences.Cite.importCitationMacros()"/>
+				<button id="citationMacroExport" data-l10n-id="preferences-citation-macros-export"
+					oncommand="Zotero_Preferences.Cite.exportCitationMacros()"/>
+				<button id="citationMacroReset" data-l10n-id="preferences-citation-macros-reset"
+					oncommand="Zotero_Preferences.Cite.resetCitationMacros()"/>
+			</hbox>
+			<label data-l10n-id="preferences-citation-macros-editor" control="citationMacroEditor"/>
+			<html:textarea id="citationMacroEditor" spellcheck="false"/>
+			<html:pre id="citationMacroValidation"/>
+		</groupbox>
+
 		<groupbox aria-label="&zotero.preferences.citationOptions.caption;">
 			<label><html:h2>&zotero.preferences.citationOptions.caption;</html:h2></label>
 			

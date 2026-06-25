@@ -32,6 +32,8 @@ const PropTypes = require('prop-types');
 const { CSSIcon } = require('components/icons');
 
 const PREF_KEY = 'jurisLit.workspaces';
+const SETTINGS_SETTING = 'jurisLitWorkspaces';
+const SETTINGS_KEY = 'tree';
 const WORKSPACE_NODE_TYPE = 'zotero/workspace-node';
 
 function cloneNodes(nodes) {
@@ -380,7 +382,7 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 		super(props);
 		this.collapsedRows = new Set();
 		this.state = {
-			nodes: this.loadNodes(),
+			nodes: props.initialNodes,
 			selectedID: null,
 			dropTarget: null
 		};
@@ -407,9 +409,9 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 		this.setState({ nodes: normalizeRows(this.state.nodes) }, () => this.persist());
 	}
 	
-	loadNodes() {
+	static parseNodes(value) {
 		try {
-			return normalizeRows(JSON.parse(Zotero.Prefs.get(PREF_KEY) || '[]'));
+			return normalizeRows(JSON.parse(value || '[]'));
 		}
 		catch (e) {
 			Zotero.logError(e);
@@ -417,8 +419,49 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 		}
 	}
 	
-	persist(nodes = this.state.nodes) {
-		Zotero.Prefs.set(PREF_KEY, JSON.stringify(normalizeRows(nodes)));
+	static async loadNodes() {
+		let storedValue;
+		try {
+			storedValue = await Zotero.DB.valueQueryAsync(
+				"SELECT value FROM settings WHERE setting=? AND key=?",
+				[SETTINGS_SETTING, SETTINGS_KEY]
+			);
+		}
+		catch (e) {
+			Zotero.logError(e);
+			return this.parseNodes(Zotero.Prefs.get(PREF_KEY));
+		}
+		if (storedValue !== false && storedValue !== null && typeof storedValue !== 'undefined') {
+			return this.parseNodes(storedValue);
+		}
+
+		let prefValue = Zotero.Prefs.get(PREF_KEY);
+		let nodes = this.parseNodes(prefValue);
+		if (prefValue && prefValue != '[]') {
+			try {
+				await this.persistNodes(nodes);
+			}
+			catch (e) {
+				Zotero.logError(e);
+			}
+		}
+		return nodes;
+	}
+
+	static async persistNodes(nodes) {
+		await Zotero.DB.queryAsync(
+			"REPLACE INTO settings (setting, key, value) VALUES (?, ?, ?)",
+			[SETTINGS_SETTING, SETTINGS_KEY, JSON.stringify(normalizeRows(nodes))]
+		);
+	}
+
+	async persist(nodes = this.state.nodes) {
+		try {
+			await this.constructor.persistNodes(nodes);
+		}
+		catch (e) {
+			Zotero.logError(e);
+		}
 	}
 	
 	setNodes(nodes, callback) {
@@ -906,13 +949,14 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 	
 	static async init(domEl, opts) {
 		var ref;
+		let initialNodes = await WorkspacesContainer.loadNodes();
 		await new Promise((resolve) => {
 			let root = ReactDOM.createRoot(domEl);
 			opts.root = root;
-			root.render(<WorkspacesContainer ref={(c) => {
+			root.render(<WorkspacesContainer {...opts} initialNodes={initialNodes} ref={(c) => {
 				ref = c;
 				resolve();
-			}} {...opts} />);
+			}} />);
 		});
 		return ref;
 	}
@@ -927,6 +971,7 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 	}
 	
 	static propTypes = {
+		initialNodes: PropTypes.array.isRequired,
 		onCollectionSelected: PropTypes.func.isRequired,
 		onSelection: PropTypes.func.isRequired,
 		root: PropTypes.object,

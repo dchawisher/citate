@@ -133,6 +133,9 @@ integration-prefs-urlWrapping-aggressive =
 integration-prefs-urlWrapping-description = Citation URLs omit http, https, and www. Minimal adds break points after slashes and underscores; aggressive adds break points between every character.
 integration-prefs-tableOfAuthorities =
     .label = Generate table of authorities entries
+integration-prefs-abbreviations =
+    .label = Abbreviations…
+integration-prefs-abbreviations-description = Manage Juris-Lit abbreviation lists used by legal citations.
 integration-prefs-exportDocument =
     .label = Switch to a Different Word Processor…
 

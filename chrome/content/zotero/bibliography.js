@@ -224,6 +224,13 @@ window.Zotero_File_Interface_Bibliography = new function () {
 			document.getElementById("tableOfAuthorities").checked = !!_io.tableOfAuthoritiesEnabled;
 		}
 
+		document.querySelector("#abbreviations-button")?.addEventListener("command", event => {
+			this.openAbbreviations(event).catch(e => {
+				Zotero.logError(e);
+				alert(e);
+			});
+		});
+
 		if (_io.showImportExport) {
 			document.querySelector('#exportImport').hidden = false;
 		}
@@ -248,6 +255,27 @@ window.Zotero_File_Interface_Bibliography = new function () {
 	
 	this.openHelpLink = function () {
 		Zotero.launchURL("https://www.zotero.org/support/word_processor_integration");
+	};
+
+	this.openAbbreviations = async function () {
+		let style = Zotero.Styles.get(styleConfigurator.style);
+		let items = [];
+		if (windowType === "docPrefs"
+				&& Zotero.Integration.currentSession
+				&& Object.keys(Zotero.Integration.currentSession.citationsByIndex || {}).length) {
+			items = await Zotero.Integration.currentSession.getItems();
+		}
+		let io = {
+			context: "document",
+			items,
+			styleTitle: style ? style.title : document.title
+		};
+		window.openDialog(
+			'chrome://zotero/content/tools/abbreviations.xhtml',
+			'juris-lit-abbreviations',
+			'chrome,modal,centerscreen,resizable,width=1050,height=720',
+			io
+		);
 	};
 
 	/*

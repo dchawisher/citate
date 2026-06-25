@@ -44,6 +44,8 @@ var Zotero_Abbreviations_Dialog = new function () {
 	let io;
 	let localData;
 	let currentCategory;
+	let candidateRows = [];
+	let renderedRowKeys = new Set();
 	
 	this.init = function () {
 		io = window.arguments?.[0] || {};
@@ -56,6 +58,7 @@ var Zotero_Abbreviations_Dialog = new function () {
 		if (!localData.xdata.default) {
 			localData.xdata.default = {};
 		}
+		candidateRows = collectCandidates(io.items || io.abbreviationItems || []);
 		
 		let categoryList = document.getElementById("abbreviation-category");
 		for (let [value, label] of CATEGORIES) {
@@ -63,6 +66,10 @@ var Zotero_Abbreviations_Dialog = new function () {
 		}
 		categoryList.value = "container-title";
 		currentCategory = categoryList.value;
+
+		let showAll = document.getElementById("abbreviation-show-all");
+		showAll.checked = !candidateRows.length;
+		showAll.hidden = !candidateRows.length;
 		
 		let resourceList = document.getElementById("abbreviation-import-resource");
 		for (let resource of Zotero.Cite.getAbbreviation.getBundledJurisMAbbreviationResources()) {
@@ -84,6 +91,11 @@ var Zotero_Abbreviations_Dialog = new function () {
 	this.onCategoryChanged = function () {
 		this.readRows();
 		currentCategory = document.getElementById("abbreviation-category").value;
+		this.renderRows();
+	};
+
+	this.onShowAllChanged = function () {
+		this.readRows();
 		this.renderRows();
 	};
 	
@@ -183,21 +195,37 @@ var Zotero_Abbreviations_Dialog = new function () {
 	this.renderRows = function () {
 		let tbody = document.getElementById("abbreviation-rows");
 		tbody.replaceChildren();
+		renderedRowKeys = new Set();
 		
 		let rows = [];
-		for (let jurisdiction of Object.keys(localData.xdata).sort(compareJuris)) {
-			let categoryData = localData.xdata[jurisdiction][currentCategory];
-			if (!categoryData) {
-				continue;
-			}
-			for (let longForm of Object.keys(categoryData).sort()) {
-				let parsed = parseValue(categoryData[longForm]);
-				rows.push({
-					jurisdiction,
-					longForm,
-					abbreviation: parsed.abbreviation,
-					marker: parsed.marker
+		let showAll = document.getElementById("abbreviation-show-all")?.checked || !candidateRows.length;
+		if (!showAll) {
+			rows = candidateRows
+				.filter(row => row.category == currentCategory)
+				.map(row => {
+					let parsed = parseValue(localData.xdata?.[row.jurisdiction]?.[currentCategory]?.[row.longForm] || "");
+					return {
+						...row,
+						abbreviation: parsed.abbreviation,
+						marker: parsed.marker
+					};
 				});
+		}
+		else {
+			for (let jurisdiction of Object.keys(localData.xdata).sort(compareJuris)) {
+				let categoryData = localData.xdata[jurisdiction][currentCategory];
+				if (!categoryData) {
+					continue;
+				}
+				for (let longForm of Object.keys(categoryData).sort()) {
+					let parsed = parseValue(categoryData[longForm]);
+					rows.push({
+						jurisdiction,
+						longForm,
+						abbreviation: parsed.abbreviation,
+						marker: parsed.marker
+					});
+				}
 			}
 		}
 		
@@ -211,9 +239,20 @@ var Zotero_Abbreviations_Dialog = new function () {
 	};
 	
 	this.readRows = function () {
-		for (let jurisdiction of Object.keys(localData.xdata)) {
-			if (localData.xdata[jurisdiction]) {
-				delete localData.xdata[jurisdiction][currentCategory];
+		let showAll = document.getElementById("abbreviation-show-all")?.checked || !candidateRows.length;
+		if (showAll) {
+			for (let jurisdiction of Object.keys(localData.xdata)) {
+				if (localData.xdata[jurisdiction]) {
+					delete localData.xdata[jurisdiction][currentCategory];
+				}
+			}
+		}
+		else {
+			for (let key of renderedRowKeys) {
+				let [jurisdiction, category, longForm] = key.split("\t");
+				if (category == currentCategory && localData.xdata[jurisdiction]?.[category]) {
+					delete localData.xdata[jurisdiction][category][longForm];
+				}
 			}
 		}
 		
@@ -238,6 +277,7 @@ var Zotero_Abbreviations_Dialog = new function () {
 	
 	this._appendRow = function ({ jurisdiction, longForm, abbreviation, marker }) {
 		let tbody = document.getElementById("abbreviation-rows");
+		renderedRowKeys.add(getRowKey(jurisdiction, currentCategory, longForm));
 		let tr = document.createElementNS(XHTML_NS, "tr");
 		tr.appendChild(makeCell(makeCheckbox()));
 		tr.appendChild(makeCell(makeInput("jurisdiction", jurisdiction)));
@@ -265,6 +305,145 @@ var Zotero_Abbreviations_Dialog = new function () {
 		let input = document.createElementNS(XHTML_NS, "input");
 		input.type = "checkbox";
 		return input;
+	}
+
+	function collectCandidates(items) {
+		let candidates = new Map();
+		for (let item of items || []) {
+			let cslItem = getCSLItem(item);
+			if (!cslItem) {
+				continue;
+			}
+			let jurisdictions = cslItem.jurisdiction ? cslItem.jurisdiction.split(":").filter(Boolean) : [];
+			let jurisdiction = jurisdictions.length ? jurisdictions.join(":") : "default";
+			let register = (category, longForm) => {
+				longForm = longForm ? ("" + longForm).trim() : "";
+				if (!category || !longForm) {
+					return;
+				}
+				let key = getRowKey(jurisdiction, category, longForm);
+				if (!candidates.has(key)) {
+					candidates.set(key, {
+						jurisdiction,
+						category,
+						longForm,
+						abbreviation: "",
+						marker: ""
+					});
+				}
+			};
+
+			for (let [field, value] of Object.entries(cslItem)) {
+				if (field === "authority") {
+					let names = typeof value === "string" ? [{ literal: value }] : value;
+					for (let raw of getLiteralNames(names)) {
+						register("institution-entire", raw);
+						for (let part of raw.split(/\s*\|\s*/)) {
+							register("institution-part", part);
+						}
+					}
+					continue;
+				}
+				let category = Zotero.CiteProc.CSL.FIELD_CATEGORY_REMAP[field];
+				if (category) {
+					for (let raw of getFieldValues(cslItem, field, category)) {
+						register(category, raw);
+						if (field === "jurisdiction") {
+							register(category, raw.split(":")[0]);
+						}
+					}
+					continue;
+				}
+				if ((Zotero.CiteProc.CSL.CREATORS || []).includes(field)) {
+					for (let raw of getLiteralNames(value)) {
+						register("institution-entire", raw);
+						for (let part of raw.split(/\s*\|\s*/)) {
+							register("institution-part", part);
+						}
+					}
+				}
+			}
+			for (let name of getCreatorNames(cslItem)) {
+				register("nickname", name);
+			}
+			if (cslItem.id) {
+				register("classic", cslItem.id);
+			}
+		}
+		return [...candidates.values()].sort((a, b) => {
+			return compareJuris(a.jurisdiction, b.jurisdiction)
+				|| a.category.localeCompare(b.category)
+				|| a.longForm.localeCompare(b.longForm);
+		});
+	}
+
+	function getCSLItem(item) {
+		if (!item) {
+			return null;
+		}
+		if (item.cslItemData) {
+			return item.cslItemData;
+		}
+		if (item.type && !item.itemTypeID && !item.getField) {
+			return item;
+		}
+		if (!item.isRegularItem || !item.isRegularItem()) {
+			return null;
+		}
+		try {
+			return Zotero.Utilities.Item.itemToCSLJSON(item);
+		}
+		catch (e) {
+			Zotero.debug(`Unable to collect abbreviation candidates for item ${item.id}: ${e}`, 2);
+			return null;
+		}
+	}
+
+	function getFieldValues(item, field, category) {
+		let value = item[field];
+		if (!value) {
+			return [];
+		}
+		if (["container-title", "collection-title", "number", "title", "place"].includes(category)) {
+			if (category === "number" && field !== "number") {
+				return [];
+			}
+			if (category === "title" && !["title", "title-short", "genre", "event", "medium"].includes(field)) {
+				return [];
+			}
+			if (category === "place"
+					&& !["archive-place", "publisher-place", "event-place", "country", "jurisdiction", "language-name", "language-name-original"].includes(field)) {
+				return [];
+			}
+			return [value];
+		}
+		return [];
+	}
+
+	function getLiteralNames(names) {
+		let values = [];
+		for (let name of names || []) {
+			if (name?.literal) {
+				values.push(name.literal);
+			}
+		}
+		return values;
+	}
+
+	function getCreatorNames(item) {
+		let values = [];
+		for (let varname of Zotero.CiteProc.CSL.CREATORS || []) {
+			for (let name of item[varname] || []) {
+				if (!name.literal) {
+					values.push(Zotero.CiteProc.CSL.Util.Names.getRawName(name));
+				}
+			}
+		}
+		return values;
+	}
+
+	function getRowKey(jurisdiction, category, longForm) {
+		return `${jurisdiction || "default"}\t${category || ""}\t${longForm || ""}`;
 	}
 	
 	function parseValue(value) {

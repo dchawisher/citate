@@ -120,10 +120,12 @@ var Zotero_CSL_Editor = new function () {
 		}
 	};
 	
-	this.openAbbreviations = function () {
+	this.openAbbreviations = async function () {
 		let cslList = document.getElementById('zotero-csl-list');
 		let style = cslList.value ? Zotero.Styles.get(cslList.value) : false;
 		let io = {
+			context: "collection",
+			items: await this.getCurrentCollectionItems(),
 			styleTitle: style ? style.title : document.title
 		};
 		window.openDialog(
@@ -135,6 +137,15 @@ var Zotero_CSL_Editor = new function () {
 		if (io.saved) {
 			this.generateBibliography();
 		}
+	};
+
+	this.getCurrentCollectionItems = async function () {
+		let pane = Zotero.getActiveZoteroPane?.();
+		let collectionTreeRow = pane?.getCollectionTreeRow?.();
+		if (!collectionTreeRow?.isCollection?.()) {
+			return [];
+		}
+		return (await collectionTreeRow.getItems()).filter(item => item?.isRegularItem?.());
 	};
 	
 	this.loadCSL = function (cslID) {
