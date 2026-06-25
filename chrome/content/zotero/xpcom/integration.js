@@ -65,19 +65,23 @@ const TABLE_OF_AUTHORITIES_PREF = "tableOfAuthoritiesEnabled";
 const SMALL_CAPS_STYLE_PREF = "smallCapsStyleName";
 const SMALL_CAPS_STYLE_INITIALIZED_PREF = "smallCapsStyleNameInitialized";
 const DEFAULT_SMALL_CAPS_STYLE_PREF = "integration.smallCapsStyleName";
+const DEFAULT_TABLE_OF_AUTHORITIES_CATEGORIES_PREF = "integration.tableOfAuthoritiesCategories";
 const URL_WRAPPING_PREF = "urlWrapping";
 const DEFAULT_URL_WRAPPING_PREF = "integration.urlWrapping";
 const URL_WRAPPING_MODES = new Set(["minimal", "aggressive"]);
 const HEREINAFTER_URI_PREFIX = "uri:";
 const HEREINAFTER_ITEM_PREFIX = "item:";
+const TABLE_OF_AUTHORITIES_TYPE_ALIASES = {
+	legal_case: "case",
+	legislation: "statute",
+	chapter: "bookSection"
+};
 const TABLE_OF_AUTHORITIES_CATEGORIES = {
 	case: 1,
-	legal_case: 1,
-	legislation: 2,
 	statute: 2,
-	bookSection: 5,
-	chapter: 5
+	bookSection: 5
 };
+const TABLE_OF_AUTHORITIES_MAX_RANGE_EXPANSION = 50;
 
 const NOTE_CITATION_PLACEHOLDER_LINK = 'https://www.zotero.org/?';
 const ZERO_WIDTH_SPACE = "\u200B";
@@ -970,6 +974,12 @@ Zotero.Integration.Interface.prototype.addEditBibliography = async function () {
 	let oldData = await this._session.applyDocumentManagerPreferences(io);
 	await this._updateAfterDocPrefs(oldData);
 	let updatedCitations = await this._session.applyDocumentManagerCitations(io);
+	if (io.insertTableOfAuthorities) {
+		if (updatedCitations) {
+			await this._session.updateDocument(citationsMode, true, false);
+		}
+		return this._session.insertTableOfAuthorities();
+	}
 	if (io.insertBibliography) {
 		return this._addEditBibliography();
 	}
@@ -2010,6 +2020,7 @@ Zotero.Integration.Session.prototype.createEmbeddedCitationItem = async function
  */
 Zotero.Integration.Session.prototype.resetRequest = function (doc) {
 	this.uriMap = new Zotero.Integration.URIMap(this);
+	this.authorityItems = {};
 	
 	this.bibliographyHasChanged = false;
 	this.bibliographyDataHasChanged = false;
@@ -2055,6 +2066,41 @@ Zotero.Integration.Session.prototype._hereinafterItemKey = function (itemID) {
 	return itemID !== undefined && itemID !== null ? HEREINAFTER_ITEM_PREFIX + itemID : "";
 };
 
+Zotero.Integration.Session.prototype._normalizeDocumentAuthorities = function (authorities) {
+	if (!authorities || typeof authorities !== "object" || Array.isArray(authorities)) {
+		authorities = {};
+	}
+	let normalized = {
+		version: 1,
+		sourceOverrides: authorities.sourceOverrides || {},
+		categoryOverrides: authorities.categoryOverrides || {},
+		collisionDecisions: authorities.collisionDecisions || {}
+	};
+	if (!normalized.sourceOverrides || typeof normalized.sourceOverrides !== "object"
+			|| Array.isArray(normalized.sourceOverrides)) {
+		normalized.sourceOverrides = {};
+	}
+	if (!normalized.categoryOverrides || typeof normalized.categoryOverrides !== "object"
+			|| Array.isArray(normalized.categoryOverrides)) {
+		normalized.categoryOverrides = {};
+	}
+	else {
+		let categoryOverrides = {};
+		for (let type in normalized.categoryOverrides) {
+			let canonicalType = this._getCanonicalTOAItemType(type);
+			if (canonicalType) {
+				categoryOverrides[canonicalType] = normalized.categoryOverrides[type];
+			}
+		}
+		normalized.categoryOverrides = categoryOverrides;
+	}
+	if (!normalized.collisionDecisions || typeof normalized.collisionDecisions !== "object"
+			|| Array.isArray(normalized.collisionDecisions)) {
+		normalized.collisionDecisions = {};
+	}
+	return normalized;
+};
+
 Zotero.Integration.Session.prototype._getDocumentHereinafterKeysForCitationItem = function (citationItem) {
 	let keys = [];
 	let add = (key) => {
@@ -2063,6 +2109,9 @@ Zotero.Integration.Session.prototype._getDocumentHereinafterKeysForCitationItem 
 		}
 	};
 	let uris = citationItem.uris || (citationItem.uri ? [citationItem.uri] : []);
+	if (uris && !Array.isArray(uris)) {
+		uris = [uris];
+	}
 	for (let uri of uris) {
 		add(this._hereinafterURIKey(uri));
 	}
@@ -2087,11 +2136,136 @@ Zotero.Integration.Session.prototype._getDocumentHereinafterKeysForItem = functi
 			uris = [];
 		}
 	}
+	if (uris && !Array.isArray(uris)) {
+		uris = [uris];
+	}
 	for (let uri of uris || []) {
 		add(this._hereinafterURIKey(uri));
 	}
 	add(this._hereinafterItemKey(itemID));
 	return keys;
+};
+
+Zotero.Integration.Session.prototype._getDocumentAuthorityKeysForCitationItem = function (citationItem) {
+	return this._getDocumentHereinafterKeysForCitationItem(citationItem);
+};
+
+Zotero.Integration.Session.prototype._getDocumentAuthorityKeysForItem = function (item) {
+	return this._getDocumentHereinafterKeysForItem(item);
+};
+
+Zotero.Integration.Session.prototype._getPrimaryDocumentAuthorityKeyForCitationItem = function (citationItem) {
+	return this._getDocumentAuthorityKeysForCitationItem(citationItem)[0] || "";
+};
+
+Zotero.Integration.Session.prototype._getPrimaryDocumentAuthorityKeyForItem = function (item) {
+	return this._getDocumentAuthorityKeysForItem(item)[0] || "";
+};
+
+Zotero.Integration.Session.prototype._getDocumentAuthorityOverrideForKeys = function (keys) {
+	this._normalizeJurisLitPrefs();
+	for (let key of keys) {
+		let override = this.data.authorities.sourceOverrides[key];
+		if (override && typeof override === "object" && !Array.isArray(override)) {
+			return override;
+		}
+	}
+	return null;
+};
+
+Zotero.Integration.Session.prototype.getDocumentAuthorityOverrideForCitationItem = function (citationItem) {
+	return this._getDocumentAuthorityOverrideForKeys(
+		this._getDocumentAuthorityKeysForCitationItem(citationItem)
+	);
+};
+
+Zotero.Integration.Session.prototype.getDocumentAuthorityOverrideForItem = function (item) {
+	return this._getDocumentAuthorityOverrideForKeys(
+		this._getDocumentAuthorityKeysForItem(item)
+	);
+};
+
+Zotero.Integration.Session.prototype.setDocumentAuthorityOverrideForItem = function (item, override) {
+	this._normalizeJurisLitPrefs();
+	let keys = this._getDocumentAuthorityKeysForItem(item);
+	if (!keys.length) {
+		return false;
+	}
+	override = this._normalizeDocumentAuthorityOverride(override);
+	let oldOverride = this._getDocumentAuthorityOverrideForKeys(keys);
+	if (JSON.stringify(oldOverride || null) === JSON.stringify(override || null)) {
+		return false;
+	}
+	for (let key of keys) {
+		delete this.data.authorities.sourceOverrides[key];
+	}
+	if (override) {
+		for (let key of keys) {
+			this.data.authorities.sourceOverrides[key] = Zotero.Utilities.deepCopy(override);
+		}
+	}
+	return true;
+};
+
+Zotero.Integration.Session.prototype._normalizeDocumentAuthorityOverride = function (override) {
+	if (!override || typeof override !== "object" || Array.isArray(override)) {
+		return null;
+	}
+	let normalized = {};
+	if (override.suppressed) {
+		normalized.suppressed = true;
+	}
+	let category = this._normalizeTOACategory(override.category);
+	if (category !== false) {
+		normalized.category = category;
+	}
+	if (Array.isArray(override.entries)) {
+		let entries = [];
+		for (let entry of override.entries) {
+			let normalizedEntry = this._normalizeDocumentAuthorityEntry(entry);
+			if (normalizedEntry) {
+				entries.push(normalizedEntry);
+			}
+		}
+		if (entries.length) {
+			normalized.entries = entries;
+		}
+	}
+	return Object.keys(normalized).length ? normalized : null;
+};
+
+Zotero.Integration.Session.prototype._normalizeDocumentAuthorityEntry = function (entry) {
+	if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+		return null;
+	}
+	let normalized = {
+		id: ("" + (entry.id || Zotero.randomString())).trim(),
+		source: (entry.source === "default") ? "default" : "custom"
+	};
+	if (entry.label) {
+		normalized.label = ("" + entry.label).trim();
+	}
+	if (entry.uri) {
+		normalized.uri = ("" + entry.uri).trim();
+	}
+	let canonicalKey = ("" + (entry.canonicalKey || entry.uri || entry.id || "")).trim();
+	if (canonicalKey) {
+		normalized.canonicalKey = canonicalKey;
+	}
+	let category = this._normalizeTOACategory(entry.category);
+	if (category !== false) {
+		normalized.category = category;
+	}
+	if (entry.itemData && typeof entry.itemData === "object" && !Array.isArray(entry.itemData)) {
+		normalized.itemData = Zotero.Utilities.deepCopy(entry.itemData);
+	}
+	if (entry.shortCitation) {
+		normalized.shortCitation = "" + entry.shortCitation;
+	}
+	if (entry.longCitation) {
+		normalized.longCitation = "" + entry.longCitation;
+	}
+	return normalized;
 };
 
 Zotero.Integration.Session.prototype._getDocumentHereinafterForKeys = function (keys) {
@@ -2226,6 +2400,7 @@ Zotero.Integration.Session.prototype._normalizeJurisLitPrefs = function () {
 			|| Array.isArray(this.data.hereinafters)) {
 		this.data.hereinafters = {};
 	}
+	this.data.authorities = this._normalizeDocumentAuthorities(this.data.authorities);
 	if (this.data.prefs[TABLE_OF_AUTHORITIES_PREF] === undefined) {
 		this.data.prefs[TABLE_OF_AUTHORITIES_PREF] = false;
 	}
@@ -2344,6 +2519,14 @@ Zotero.Integration.Session.prototype.applyDocumentManagerPreferences = async fun
 	data.style.bibliographyStyleHasBeenSet = false;
 	data.prefs = oldData ? Object.assign({}, oldData.prefs) : {};
 	data.hereinafters = oldData ? Object.assign({}, oldData.hereinafters || {}) : {};
+	data.authorities = oldData ? this._normalizeDocumentAuthorities(
+		Zotero.Utilities.deepCopy(oldData.authorities || {})
+	) : this._normalizeDocumentAuthorities();
+	if (io.authorities) {
+		data.authorities = this._normalizeDocumentAuthorities(
+			Zotero.Utilities.deepCopy(io.authorities)
+		);
+	}
 	data.prefs.fieldType = io.fieldType;
 	data.prefs.automaticJournalAbbreviations = io.automaticJournalAbbreviations;
 	data.prefs[SMALL_CAPS_STYLE_PREF] = io.smallCapsStyleName;
@@ -2368,6 +2551,8 @@ Zotero.Integration.Session.prototype.applyDocumentManagerPreferences = async fun
 			oldData.prefs[SMALL_CAPS_STYLE_PREF] != data.prefs[SMALL_CAPS_STYLE_PREF]
 			|| oldData.prefs[TABLE_OF_AUTHORITIES_PREF] != data.prefs[TABLE_OF_AUTHORITIES_PREF]
 			|| oldData.prefs[URL_WRAPPING_PREF] != data.prefs[URL_WRAPPING_PREF]
+			|| JSON.stringify(this._normalizeDocumentAuthorities(oldData.authorities))
+				!= JSON.stringify(data.authorities)
 		);
 	if (jurisLitPrefsChanged || !data.prefs[TABLE_OF_AUTHORITIES_PREF]) {
 		this._forceTOAMarkRefresh = true;
@@ -2615,7 +2800,70 @@ Zotero.Integration.Session.prototype._updateCitations = async function () {
 	}
 }
 
-Zotero.Integration.Session.prototype._getTOACategory = function (citationItem) {
+Zotero.Integration.Session.prototype._normalizeTOACategory = function (category) {
+	if (category === false || category === null || category === undefined || category === "") {
+		return false;
+	}
+	let value = parseInt(category);
+	return value > 0 ? value : false;
+};
+
+Zotero.Integration.Session.prototype._getCanonicalTOAItemType = function (type) {
+	type = type ? ("" + type).trim() : "";
+	if (!type) {
+		return "";
+	}
+	if (TABLE_OF_AUTHORITIES_TYPE_ALIASES[type]) {
+		return TABLE_OF_AUTHORITIES_TYPE_ALIASES[type];
+	}
+	let zoteroTypes = Zotero.Schema?.CSL_TYPE_MAPPINGS_REVERSE?.[type];
+	if (zoteroTypes?.length) {
+		return zoteroTypes[0];
+	}
+	return type;
+};
+
+Zotero.Integration.Session.prototype._getTOAItemTypeLabel = function (type) {
+	type = this._getCanonicalTOAItemType(type);
+	if (!type) {
+		return "";
+	}
+	try {
+		if (Zotero.ItemTypes.getID(type)) {
+			return Zotero.ItemTypes.getLocalizedString(type);
+		}
+	}
+	catch (e) {}
+	return type;
+};
+
+Zotero.Integration.Session.prototype._getGlobalTOACategoryDefaults = function () {
+	let categories = Object.assign({}, TABLE_OF_AUTHORITIES_CATEGORIES);
+	let pref = Zotero.Prefs.get(DEFAULT_TABLE_OF_AUTHORITIES_CATEGORIES_PREF);
+	if (pref) {
+		try {
+			let parsed = typeof pref === "string" ? JSON.parse(pref) : pref;
+			if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+				for (let rawType in parsed) {
+					let type = this._getCanonicalTOAItemType(rawType);
+					let category = this._normalizeTOACategory(parsed[rawType]);
+					if (category === false) {
+						delete categories[type];
+					}
+					else {
+						categories[type] = category;
+					}
+				}
+			}
+		}
+		catch (e) {
+			Zotero.logError(e);
+		}
+	}
+	return categories;
+};
+
+Zotero.Integration.Session.prototype._getTOAItemType = function (citationItem) {
 	let type;
 	if (citationItem.itemData && citationItem.itemData.type) {
 		type = citationItem.itemData.type;
@@ -2626,8 +2874,45 @@ Zotero.Integration.Session.prototype._getTOACategory = function (citationItem) {
 			type = Zotero.ItemTypes.getName(item.itemTypeID);
 		}
 	}
-	return TABLE_OF_AUTHORITIES_CATEGORIES[type] || false;
-}
+	return this._getCanonicalTOAItemType(type);
+};
+
+Zotero.Integration.Session.prototype._getTOAItemTypeForItem = function (item) {
+	if (item?.cslItemData?.type) {
+		return this._getCanonicalTOAItemType(item.cslItemData.type);
+	}
+	if (item?.itemTypeID) {
+		return this._getCanonicalTOAItemType(Zotero.ItemTypes.getName(item.itemTypeID));
+	}
+	return "";
+};
+
+Zotero.Integration.Session.prototype._getTOACategoryForType = function (type, authorities, override = null) {
+	type = this._getCanonicalTOAItemType(type);
+	authorities = this._normalizeDocumentAuthorities(authorities || this.data.authorities);
+	if (override && Object.prototype.hasOwnProperty.call(override, "category")) {
+		return this._normalizeTOACategory(override.category);
+	}
+	if (type && Object.prototype.hasOwnProperty.call(authorities.categoryOverrides, type)) {
+		return this._normalizeTOACategory(authorities.categoryOverrides[type]);
+	}
+	return this._normalizeTOACategory(this._getGlobalTOACategoryDefaults()[type]);
+};
+
+Zotero.Integration.Session.prototype._getTOACategory = function (citationItem, override = null) {
+	return this._getTOACategoryForType(this._getTOAItemType(citationItem), this.data.authorities, override);
+};
+
+Zotero.Integration.Session.prototype.getDocumentAuthorityCategoryForItem = function (item) {
+	this._normalizeJurisLitPrefs();
+	let override = this.getDocumentAuthorityOverrideForItem(item);
+	return this._getTOACategoryForType(this._getTOAItemTypeForItem(item), this.data.authorities, override);
+};
+
+Zotero.Integration.Session.prototype._getTOADefaultCanonicalKey = function (citationItem) {
+	return this._getPrimaryDocumentAuthorityKeyForCitationItem(citationItem)
+		|| `item:${citationItem.id}`;
+};
 
 Zotero.Integration.Session.prototype._getTOAShortCitation = function (citationItem) {
 	let citation = {
@@ -2640,7 +2925,7 @@ Zotero.Integration.Session.prototype._getTOAShortCitation = function (citationIt
 	};
 	Zotero.Cite.getAbbreviation.preloadAbbreviations(this.style, citation);
 	return "{\\rtf " + this.style.makeCitationCluster(citation.citationItems) + "}";
-}
+};
 
 Zotero.Integration.Session.prototype._getTOALongCitation = function (citationItem) {
 	let style = Zotero.Styles.get(this.data.style.styleID);
@@ -2672,7 +2957,246 @@ Zotero.Integration.Session.prototype._getTOALongCitation = function (citationIte
 			cslEngine.free();
 		}
 	}
-}
+};
+
+Zotero.Integration.Session.prototype._plainTextToTOARTF = function (text) {
+	text = text == null ? "" : "" + text;
+	if (/^\s*\{\\rtf\b/.test(text)) {
+		return text;
+	}
+	text = text
+		.replace(/\\/g, "\\\\")
+		.replace(/\{/g, "\\{")
+		.replace(/\}/g, "\\}")
+		.replace(/\r\n|\r|\n/g, "\\line ");
+	return "{\\rtf " + text + "}";
+};
+
+Zotero.Integration.Session.prototype._hashTOAString = function (str) {
+	str = "" + (str || "");
+	let hash = 0;
+	for (let i = 0; i < str.length; i++) {
+		hash = ((hash << 5) - hash) + str.charCodeAt(i);
+		hash |= 0;
+	}
+	return Math.abs(hash).toString(36);
+};
+
+Zotero.Integration.Session.prototype._getTOAEntryCitationItem = function (entry, sourceCitationItem) {
+	if (entry.source === "default") {
+		return sourceCitationItem;
+	}
+	if (!entry.itemData) {
+		return null;
+	}
+	let hashKey = entry.canonicalKey || entry.uri || entry.id || JSON.stringify(entry.itemData);
+	let anonymousID = "toa-" + this._hashTOAString(hashKey);
+	let globalID = this.data.sessionID + "/" + anonymousID;
+	let itemData = Zotero.Integration.Citation.refreshEmbeddedData(
+		Zotero.Utilities.deepCopy(entry.itemData)
+	);
+	itemData.id = globalID;
+	this.authorityItems[anonymousID] = itemData;
+	return {
+		id: globalID,
+		itemData,
+		uris: entry.uri ? [entry.uri] : []
+	};
+};
+
+Zotero.Integration.Session.prototype._getTOAEntryShortCitation = function (entry, citationItem) {
+	if (entry.shortCitation) {
+		return this._plainTextToTOARTF(entry.shortCitation);
+	}
+	if (citationItem) {
+		return this._getTOAShortCitation(citationItem);
+	}
+	return this._plainTextToTOARTF(entry.label || entry.canonicalKey || "");
+};
+
+Zotero.Integration.Session.prototype._getTOAEntryLongCitation = function (entry, citationItem) {
+	if (entry.longCitation) {
+		return this._plainTextToTOARTF(entry.longCitation);
+	}
+	if (citationItem) {
+		return this._getTOALongCitation(citationItem);
+	}
+	return "";
+};
+
+Zotero.Integration.Session.prototype._getResolvedTOAEntriesForCitationItem = function (citationItem) {
+	return this._getResolvedTOAEntriesForCitationItemWithAuthorities(citationItem, this.data.authorities);
+};
+
+Zotero.Integration.Session.prototype._getResolvedTOAEntriesForCitationItemWithAuthorities = function (citationItem, authorities) {
+	this._normalizeJurisLitPrefs();
+	authorities = this._normalizeDocumentAuthorities(authorities);
+	let keys = this._getDocumentAuthorityKeysForCitationItem(citationItem);
+	let override = this._getDocumentAuthorityOverrideForKeysFromAuthorities(keys, authorities);
+	if (override?.suppressed) {
+		return [];
+	}
+	let defaultCategory = this._getTOACategoryForType(this._getTOAItemType(citationItem), authorities, override);
+	let sourceKey = this._getPrimaryDocumentAuthorityKeyForCitationItem(citationItem);
+	let defaultEntry = () => ({
+		id: "default",
+		source: "default",
+		canonicalKey: this._getTOADefaultCanonicalKey(citationItem),
+		category: defaultCategory,
+		citationItem
+	});
+
+	let configuredEntries = Array.isArray(override?.entries) ? override.entries : [];
+	if (!configuredEntries.length) {
+		return defaultCategory ? [defaultEntry()] : [];
+	}
+
+	let entries = [];
+	for (let configuredEntry of configuredEntries) {
+		let entry = this._normalizeDocumentAuthorityEntry(configuredEntry);
+		if (!entry) {
+			continue;
+		}
+		if (entry.source === "default") {
+			entry = Object.assign(defaultEntry(), entry);
+		}
+		entry.category = this._normalizeTOACategory(entry.category)
+			|| this._normalizeTOACategory(override?.category)
+			|| defaultCategory;
+		if (!entry.category) {
+			continue;
+		}
+		entry.canonicalKey = entry.canonicalKey
+			|| (entry.uri ? this._hereinafterURIKey(entry.uri) : "")
+			|| `${sourceKey || "source"}:entry:${entry.id}`;
+		if (entry.source !== "default") {
+			entry.citationItem = this._getTOAEntryCitationItem(entry, citationItem);
+		}
+		entries.push(entry);
+	}
+	return entries;
+};
+
+Zotero.Integration.Session.prototype._getDocumentAuthorityOverrideForKeysFromAuthorities = function (keys, authorities) {
+	authorities = this._normalizeDocumentAuthorities(authorities);
+	for (let key of keys) {
+		let override = authorities.sourceOverrides[key];
+		if (override && typeof override === "object" && !Array.isArray(override)) {
+			return override;
+		}
+	}
+	return null;
+};
+
+Zotero.Integration.Session.prototype._getCitationItemForAuthorityItem = function (item) {
+	let itemID = item.cslItemID || item.id;
+	let citationItem = {
+		id: itemID
+	};
+	if (item.cslItemData) {
+		citationItem.itemData = item.cslItemData;
+	}
+	if (item.cslURIs) {
+		citationItem.uris = item.cslURIs;
+	}
+	else if (itemID !== undefined && itemID !== null) {
+		try {
+			citationItem.uris = this.uriMap.getURIsForItemID(itemID);
+		}
+		catch (e) {}
+	}
+	return citationItem;
+};
+
+Zotero.Integration.Session.prototype._getCSLItemDataForAuthorityItem = function (item) {
+	if (item.cslItemData) {
+		return Zotero.Utilities.deepCopy(item.cslItemData);
+	}
+	let itemData = Zotero.Utilities.Item.itemToCSLJSON(item);
+	itemData.id = item.id;
+	return itemData;
+};
+
+Zotero.Integration.Session.prototype.getDocumentAuthorityRangeDraftsForItem = function (item, authorities) {
+	let itemData = this._getCSLItemDataForAuthorityItem(item);
+	if (!["legislation", "regulation"].includes(itemData.type)) {
+		return [];
+	}
+	let section = itemData.section || item.getField?.("section") || "";
+	let CSL = Zotero.CiteProc && Zotero.CiteProc.CSL;
+	let sections = CSL?.Util?.LegalSectionFormatter?.expand
+		? CSL.Util.LegalSectionFormatter.expand(section, TABLE_OF_AUTHORITIES_MAX_RANGE_EXPANSION)
+		: [];
+	if (sections.length < 2) {
+		return [];
+	}
+
+	authorities = this._normalizeDocumentAuthorities(authorities);
+	let citationItem = this._getCitationItemForAuthorityItem(item);
+	let override = this._getDocumentAuthorityOverrideForKeysFromAuthorities(
+		this._getDocumentAuthorityKeysForCitationItem(citationItem),
+		authorities
+	);
+	let category = this._getTOACategoryForType(itemData.type, authorities, override);
+	let sourceKey = this._getPrimaryDocumentAuthorityKeyForItem(item);
+	let baseURI = (sourceKey || "").startsWith(HEREINAFTER_URI_PREFIX)
+		? sourceKey.substr(HEREINAFTER_URI_PREFIX.length)
+		: sourceKey;
+	return sections.map((expandedSection) => {
+		let entryItemData = Zotero.Utilities.deepCopy(itemData);
+		entryItemData.section = expandedSection;
+		let uri = `${baseURI || "juris-lit:toa"}#section=${encodeURIComponent(expandedSection)}`;
+		return this._normalizeDocumentAuthorityEntry({
+			id: `section-${this._hashTOAString(uri)}`,
+			label: expandedSection,
+			uri,
+			canonicalKey: this._hereinafterURIKey(uri),
+			category,
+			itemData: entryItemData
+		});
+	});
+};
+
+Zotero.Integration.Session.prototype.getDocumentAuthorityCollisionGroups = function (items, authorities) {
+	authorities = this._normalizeDocumentAuthorities(authorities);
+	let groups = {};
+	for (let item of items || []) {
+		let citationItem = this._getCitationItemForAuthorityItem(item);
+		for (let entry of this._getResolvedTOAEntriesForCitationItemWithAuthorities(citationItem, authorities)) {
+			let shortCitation = this._getTOAEntryShortCitation(entry, entry.citationItem);
+			let shortKey = this._getTOAEntryShortKey(shortCitation);
+			if (!shortKey) {
+				continue;
+			}
+			if (!groups[shortKey]) {
+				groups[shortKey] = {
+					shortCitation,
+					entries: []
+				};
+			}
+			groups[shortKey].entries.push({
+				canonicalKey: entry.canonicalKey,
+				sourceKey: this._getPrimaryDocumentAuthorityKeyForItem(item),
+				label: entry.label || item.getDisplayTitle?.() || item.getField?.("title") || entry.canonicalKey,
+				category: entry.category
+			});
+		}
+	}
+	return Object.values(groups).filter((group) => {
+		return new Set(group.entries.map(entry => entry.canonicalKey)).size > 1;
+	});
+};
+
+Zotero.Integration.Session.prototype._getTOAEntryShortKey = function (shortCitation) {
+	return (shortCitation || "")
+		.replace(/^\s*\{\\rtf\s*/i, "")
+		.replace(/\}\s*$/g, "")
+		.replace(/\\[a-z]+\d* ?/ig, "")
+		.replace(/[{}\\]/g, "")
+		.replace(/\s+/g, " ")
+		.trim()
+		.toLowerCase();
+};
 
 Zotero.Integration.Session.prototype._updateTOAMarks = async function () {
 	this._normalizeJurisLitPrefs();
@@ -2696,33 +3220,31 @@ Zotero.Integration.Session.prototype._updateTOAMarks = async function () {
 		let citation = this.citationsByIndex[index];
 		let toaMarks = [];
 		for (let citationItem of citation.citationItems) {
-			let category = this._getTOACategory(citationItem);
-			if (!category) {
-				continue;
-			}
-
-			let itemKey = `${citationItem.id}`;
-			if (!shortCitationCache.has(itemKey)) {
-				shortCitationCache.set(itemKey, this._getTOAShortCitation(citationItem));
-			}
-
-			let isInitial = !firstSeen.has(itemKey);
-			firstSeen.add(itemKey);
-
-			let longCitation = "";
-			if (isInitial) {
-				if (!longCitationCache.has(itemKey)) {
-					longCitationCache.set(itemKey, this._getTOALongCitation(citationItem));
+			for (let entry of this._getResolvedTOAEntriesForCitationItem(citationItem)) {
+				let entryKey = entry.canonicalKey;
+				let entryCitationItem = entry.citationItem;
+				if (!shortCitationCache.has(entryKey)) {
+					shortCitationCache.set(entryKey, this._getTOAEntryShortCitation(entry, entryCitationItem));
 				}
-				longCitation = longCitationCache.get(itemKey);
-			}
 
-			toaMarks.push({
-				shortCitation: shortCitationCache.get(itemKey),
-				longCitation,
-				category,
-				isInitial
-			});
+				let isInitial = !firstSeen.has(entryKey);
+				firstSeen.add(entryKey);
+
+				let longCitation = "";
+				if (isInitial) {
+					if (!longCitationCache.has(entryKey)) {
+						longCitationCache.set(entryKey, this._getTOAEntryLongCitation(entry, entryCitationItem));
+					}
+					longCitation = longCitationCache.get(entryKey);
+				}
+
+				toaMarks.push({
+					shortCitation: shortCitationCache.get(entryKey),
+					longCitation,
+					category: entry.category,
+					isInitial
+				});
+			}
 		}
 		if (forceTOAMarkRefresh
 				|| JSON.stringify(citation.toaMarks || []) != JSON.stringify(toaMarks)) {
@@ -2944,6 +3466,25 @@ Zotero.Integration.Session.prototype._populateDocumentCitationsIO = async functi
 		? Array.from(await this.getItems(Array.from(this.bibliography.uncitedItemIDs)))
 		: [];
 	io.items = includeCitationData ? await this.getItems() : [];
+	io.authorities = this._normalizeDocumentAuthorities(Zotero.Utilities.deepCopy(this.data.authorities || {}));
+	io.getAuthoritySourceKey = item => this._getPrimaryDocumentAuthorityKeyForItem(item);
+	io.getAuthorityItemType = item => this._getTOAItemTypeForItem(item);
+	io.getAuthorityItemTypeLabel = type => this._getTOAItemTypeLabel(type);
+	io.getAuthorityCategoryDefaults = () => this._getGlobalTOACategoryDefaults();
+	io.normalizeAuthorities = authorities => this._normalizeDocumentAuthorities(authorities);
+	io.normalizeAuthorityOverride = override => this._normalizeDocumentAuthorityOverride(override);
+	io.normalizeAuthorityEntry = entry => this._normalizeDocumentAuthorityEntry(entry);
+	io.getAuthorityRangeDrafts = item => this.getDocumentAuthorityRangeDraftsForItem(item, io.authorities);
+	io.hasAuthorityRangeDrafts = item => !!this.getDocumentAuthorityRangeDraftsForItem(item, io.authorities).length;
+	io.getAuthorityCollisions = () => this.getDocumentAuthorityCollisionGroups(io.items, io.authorities);
+	io.getAuthorityCategoryForItem = item => {
+		let citationItem = this._getCitationItemForAuthorityItem(item);
+		let override = this._getDocumentAuthorityOverrideForKeysFromAuthorities(
+			this._getDocumentAuthorityKeysForCitationItem(citationItem),
+			io.authorities
+		);
+		return this._getTOACategoryForType(this._getTOAItemType(citationItem), io.authorities, override);
+	};
 	io.getHereinafter = item => this.getDocumentHereinafterForItem(item);
 	io.setHereinafter = (item, hereinafter) => {
 		if (!this.setDocumentHereinafterForItem(item, hereinafter)) {
@@ -2999,6 +3540,14 @@ Zotero.Integration.Session.prototype.applyDocumentManagerCitations = async funct
 		await this._doc.setDocumentData(this.data.serialize());
 		updatedCitations = true;
 	}
+	if (io.authoritiesChanged) {
+		for (let index in this.citationsByIndex) {
+			this.updateIndices[index] = true;
+		}
+		this._forceTOAMarkRefresh = true;
+		await this._doc.setDocumentData(this.data.serialize());
+		updatedCitations = true;
+	}
 
 	if (io.openCitationDialog) {
 		let citations = await this.cite(io.openCitationDialog);
@@ -3013,6 +3562,19 @@ Zotero.Integration.Session.prototype.applyDocumentManagerCitations = async funct
 		updatedCitations = true;
 	}
 	return updatedCitations;
+};
+
+Zotero.Integration.Session.prototype.insertTableOfAuthorities = async function () {
+	if (typeof this._doc.insertTableOfAuthorities != 'function') {
+		await this.displayAlert(
+			"Your word processor does not support inserting a table of authorities from Zotero.",
+			DIALOG_ICON_CAUTION,
+			DIALOG_BUTTONS_OK
+		);
+		return;
+	}
+	await this._doc.activate();
+	await this._doc.insertTableOfAuthorities();
 };
 
 /**
@@ -3153,6 +3715,7 @@ Zotero.Integration.DocumentData = function (string) {
 	this.style = {};
 	this.prefs = {};
 	this.hereinafters = {};
+	this.authorities = {};
 	this.sessionID = null;
 	if (string) {
 		this.unserialize(string);
@@ -3174,6 +3737,7 @@ Zotero.Integration.DocumentData.prototype.serialize = function () {
 			style,
 			prefs: this.prefs,
 			hereinafters: this.hereinafters || {},
+			authorities: this.authorities || {},
 			sessionID: this.sessionID,
 			zoteroVersion: Zotero.version,
 			dataVersion: 4
@@ -3199,6 +3763,12 @@ Zotero.Integration.DocumentData.prototype.serialize = function () {
 		hereinafters += `<hereinafter key="${Zotero.Utilities.htmlSpecialChars(key)}" `
 			+ `value="${Zotero.Utilities.htmlSpecialChars(value)}"/>`;
 	}
+	var authorities = "";
+	if (this.authorities && Object.keys(this.authorities).length) {
+		authorities = '<authorities json="'
+			+ Zotero.Utilities.htmlSpecialChars(JSON.stringify(this.authorities))
+			+ '"/>';
+	}
 	
 	return '<data data-version="'+Zotero.Utilities.htmlSpecialChars(`${DATA_VERSION}`)+'" '+
 		'zotero-version="'+Zotero.Utilities.htmlSpecialChars(Zotero.version)+'">'+
@@ -3209,6 +3779,7 @@ Zotero.Integration.DocumentData.prototype.serialize = function () {
 			'bibliographyStyleHasBeenSet="'+(this.style.bibliographyStyleHasBeenSet ? "1" : "0")+'"/>'+
 		(prefs ? '<prefs>'+prefs+'</prefs>' : '<prefs/>')+
 		(hereinafters ? '<hereinafters>'+hereinafters+'</hereinafters>' : '<hereinafters/>')+
+		(authorities || '<authorities/>')+
 		'</data>';
 };
 
@@ -3244,6 +3815,16 @@ Zotero.Integration.DocumentData.prototype.unserializeXML = function (xmlData) {
 			this.hereinafters[key] = value;
 		}
 	}
+	this.authorities = {};
+	let authoritiesJSON = Zotero.Utilities.xpathText(doc, '/data/authorities[1]/@json');
+	if (authoritiesJSON) {
+		try {
+			this.authorities = JSON.parse(authoritiesJSON);
+		}
+		catch (e) {
+			Zotero.logError(e);
+		}
+	}
 	
 	this.prefs.noteType = parseInt(this.prefs.noteType) || 0;
 	if (this.prefs["automaticJournalAbbreviations"] === undefined) this.prefs["automaticJournalAbbreviations"] = false;
@@ -3258,7 +3839,14 @@ Zotero.Integration.DocumentData.prototype.unserializeXML = function (xmlData) {
  */
 Zotero.Integration.DocumentData.prototype.unserialize = function (input) {
 	try {
-		return Object.assign(this, JSON.parse(input))
+		Object.assign(this, JSON.parse(input));
+		if (!this.hereinafters) {
+			this.hereinafters = {};
+		}
+		if (!this.authorities) {
+			this.authorities = {};
+		}
+		return;
 	} catch (e) {
 		if (!(e instanceof SyntaxError)) {
 			throw e;
@@ -4315,6 +4903,11 @@ Zotero.Integration.LegacyPluginWrapper.wrapDocument = function wrapDocument(doc)
 	for (let fn of fns) {
 		wrapped[fn] = async function () {
 			return doc[fn].apply(doc, arguments);
+		}
+	}
+	if (typeof doc.insertTableOfAuthorities == 'function') {
+		wrapped.insertTableOfAuthorities = async function () {
+			return doc.insertTableOfAuthorities.apply(doc, arguments);
 		}
 	}
 	// Should return an async array

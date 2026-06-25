@@ -1437,6 +1437,11 @@ Zotero.Cite.System.prototype = {
 					embeddedCitation.id = item;
 					return embeddedCitation;
 				}
+				var authorityItem = session.authorityItems && session.authorityItems[item.substr(slashIndex+1)];
+				if (authorityItem) {
+					authorityItem.id = item;
+					return authorityItem;
+				}
 			}
 		} else {
 			// is an item ID

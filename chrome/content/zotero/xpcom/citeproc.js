@@ -20205,6 +20205,89 @@ CSL.Util.LegalSectionFormatter = {
             plural: plural,
             label: labelInfo.label
         };
+    },
+
+    expand: function (str, maxCount) {
+        maxCount = maxCount || 50;
+        var labelInfo = this.getLabelInfo(str);
+        var labelPrefix = "";
+        if (labelInfo.label !== "section") {
+            labelPrefix = CSL.STATUTE_SUBDIV_STRINGS_REVERSE[labelInfo.label] || labelInfo.label;
+        }
+        str = labelInfo.value;
+        str = str.replace(/\s*,\s*/g, ", ");
+        str = str.replace(/\s*\u2013\s*/g, "\u2013");
+        str = str.replace(/\s+/g, " ").trim();
+        if (!str) {
+            return [];
+        }
+
+        var ret = [];
+        var parts = str.split(/\s*,\s*/);
+        for (var i = 0, ilen = parts.length; i < ilen; i++) {
+            var expanded = this.expandPart(parts[i], maxCount - ret.length);
+            if (!expanded.length) {
+                return [];
+            }
+            for (var j = 0, jlen = expanded.length; j < jlen; j++) {
+                var value = expanded[j];
+                ret.push(labelPrefix ? (labelPrefix + " " + value) : value);
+                if (ret.length > maxCount) {
+                    return [];
+                }
+            }
+        }
+        return ret;
+    },
+
+    expandPart: function (part, maxCount) {
+        part = part.trim();
+        if (!part) {
+            return [];
+        }
+        var endpoints = part.split(/\s*\u2013\s*/);
+        if (endpoints.length === 1) {
+            return [this.cleanEndpoint(endpoints[0])];
+        }
+        if (endpoints.length !== 2 || maxCount < 1) {
+            return [];
+        }
+        var start = this.cleanEndpoint(endpoints[0]);
+        var end = this.cleanEndpoint(endpoints[1]);
+        var startMatch = start.match(/^(.*?)(\d+)$/);
+        var endMatch = end.match(/^(.*?)(\d+)$/);
+        if (!startMatch || !endMatch) {
+            return [];
+        }
+        var prefix = startMatch[1];
+        var endPrefix = endMatch[1];
+        if (endPrefix && endPrefix !== prefix) {
+            return [];
+        }
+        var startNumber = parseInt(startMatch[2], 10);
+        var endNumber = parseInt(endMatch[2], 10);
+        if (isNaN(startNumber) || isNaN(endNumber) || endNumber < startNumber) {
+            return [];
+        }
+        var count = endNumber - startNumber + 1;
+        if (count > maxCount) {
+            return [];
+        }
+        var width = Math.max(
+            startMatch[2].match(/^0/) ? startMatch[2].length : 0,
+            endMatch[2].match(/^0/) ? endMatch[2].length : 0
+        );
+        var ret = [];
+        for (var i = startNumber; i <= endNumber; i++) {
+            var suffix = "" + i;
+            if (width) {
+                while (suffix.length < width) {
+                    suffix = "0" + suffix;
+                }
+            }
+            ret.push(prefix + suffix);
+        }
+        return ret;
     }
 };
 

@@ -236,8 +236,9 @@ embedded-item maps before preview, sort, refresh, and final field serialization.
 Repeated citations to the same normalized macro source in one document therefore
 reuse the same embedded identity. Deterministic macro URIs describe source
 identity only and intentionally exclude later citation locators. Word
-Table-of-Authorities generation maps both CSL `legislation` items and Zotero
-`statute` items to category 2.
+Table-of-Authorities generation canonicalizes CSL item-type aliases to Zotero
+item types for category mapping. For example, CSL `legislation` maps to Zotero
+`statute`, `legal_case` maps to `case`, and `chapter` maps to `bookSection`.
 
 ## Litigation Indigo Style Audit
 
@@ -555,8 +556,31 @@ Current design:
   read the UTF-8 bytes as visible `â€‹` mojibake. RTF URL chunks are also wrapped
   in `\noproof` so Word's automatic hyphenation does not split inside URLs.
 - Table of Authorities generation is document-level and opt-in.
-- When enabled, cases are marked as Word category 1 and book sections as Word
-  category 5.
+- Category defaults are global integration settings seeded as Zotero `case` ->
+  Word category 1, `statute` -> category 2, and `bookSection` -> category 5.
+  CSL aliases are folded into those canonical Zotero type keys. A document can
+  override those mappings, and the Authorities tab also shows cited document
+  item types that do not have a seeded default.
+- Authority projections are stored under document data, separate from Zotero item
+  data. A cited source can be suppressed, assigned a source-level category, or
+  replaced with explicit authority entries. Once explicit entries exist for a
+  source, they replace the default source entry unless the default is added back
+  as an explicit entry.
+- Explicit authority entries carry a canonical authority key. First/long TOA
+  marks are tracked by that canonical key rather than by Zotero item ID, so two
+  cited sources can intentionally map to the same TOA authority without
+  generating duplicate long entries.
+- Custom projected entries can store source-like CSL item data plus a URI and
+  are rendered through citeproc for TOA short/long text. Manual short/long text
+  overrides on projected entries are converted to RTF at mark time.
+- `CSL.Util.LegalSectionFormatter.expand()` supports the Authorities tab's
+  reviewable Split Authorities helper for statute/regulation sources with
+  plural stored source sections. It enumerates comma lists and safe
+  Unicode-en-dash numeric ranges, keeps ASCII hyphens literal, and refuses
+  non-enumerable or overly broad ranges.
+- The Authorities tab's Insert Table of Authorities action delegates final TOA
+  creation to Word's built-in Insert Table of Authorities dialog after Zotero
+  has persisted document-manager changes and refreshed TA marks.
 - The TOA short citation is the generated subsequent citation with no locator.
 - The initial long text is the generated bibliography entry.
 - TOA short citations set the citeproc citation-item position to the style's

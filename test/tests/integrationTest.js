@@ -106,6 +106,7 @@ describe("Zotero.Integration", function () {
 		 * @param {String} text
 		 */
 		insertText: function (text) { return; },
+		insertTableOfAuthorities: function () { this.tableOfAuthoritiesInserted = true; },
 		/**
 		 * Converts placeholders (which are text with links to https://www.zotero.org/?[placeholderID])
 		 * to fields and sets their field codes to strings in `codes` in the reverse order of their appearance
@@ -1007,6 +1008,294 @@ describe("Zotero.Integration", function () {
 				assert.isTrue(doc.fields[0].toaMarks[0].isInitial);
 				assert.equal(doc.fields[0].toaMarks[0].category, 1);
 			});
+
+			it('should suppress source-level Table of Authorities marks from document authority data', async function () {
+				var docID = this.test.fullTitle();
+				let caseItem = await createDataObject('item', {
+					libraryID: Zotero.Libraries.userLibraryID,
+					itemType: 'case',
+					title: 'Suppressed v. Authority',
+					date: '2024'
+				});
+				await initDoc(docID, {
+					prefs: {
+						noteType: 0,
+						fieldType: "Field",
+						automaticJournalAbbreviations: true,
+						tableOfAuthoritiesEnabled: true
+					},
+					authorities: {
+						version: 1,
+						sourceOverrides: {
+							[`uri:${Zotero.URI.getItemURI(caseItem)}`]: {
+								suppressed: true
+							}
+						}
+					}
+				});
+				var doc = applications[docID].doc;
+
+				setAddEditItems(caseItem);
+				await execCommand('addEditCitation', docID);
+
+				assert.lengthOf(doc.fields[0].toaMarks, 0);
+			});
+
+			it('should replace a default authority mark with custom projected entries', async function () {
+				var docID = this.test.fullTitle();
+				let statuteItem = await createDataObject('item', {
+					libraryID: Zotero.Libraries.userLibraryID,
+					itemType: 'statute',
+					nameOfAct: 'Projected Statute',
+					code: 'N.C.G.S.',
+					section: '21\u201323'
+				});
+				let entries = [21, 22, 23].map(section => ({
+					id: `section-${section}`,
+					canonicalKey: `juris-lit:test:statute:${section}`,
+					category: 2,
+					itemData: {
+						type: 'legislation',
+						'container-title': 'N.C.G.S.',
+						section: `${section}`
+					}
+				}));
+				await initDoc(docID, {
+					style: {
+						styleID: "http://juris-m.github.io/styles/litigation-indigo",
+						locale: "en-US",
+						hasBibliography: true,
+						bibliographyStyleHasBeenSet: true
+					},
+					prefs: {
+						noteType: 0,
+						fieldType: "Field",
+						automaticJournalAbbreviations: true,
+						tableOfAuthoritiesEnabled: true
+					},
+					authorities: {
+						version: 1,
+						sourceOverrides: {
+							[`uri:${Zotero.URI.getItemURI(statuteItem)}`]: {
+								entries
+							}
+						}
+					}
+				});
+				var doc = applications[docID].doc;
+
+				setAddEditItems(statuteItem);
+				await execCommand('addEditCitation', docID);
+
+				assert.lengthOf(doc.fields[0].toaMarks, 3);
+				assert.deepEqual(doc.fields[0].toaMarks.map(mark => mark.category), [2, 2, 2]);
+				assert.isTrue(doc.fields[0].toaMarks.every(mark => mark.isInitial));
+			});
+
+			it('should let source category overrides beat item-type category overrides', async function () {
+				var docID = this.test.fullTitle();
+				let statuteItem = await createDataObject('item', {
+					libraryID: Zotero.Libraries.userLibraryID,
+					itemType: 'statute',
+					nameOfAct: 'Category Statute',
+					code: 'N.C.G.S.',
+					section: '21'
+				});
+				await initDoc(docID, {
+					prefs: {
+						noteType: 0,
+						fieldType: "Field",
+						automaticJournalAbbreviations: true,
+						tableOfAuthoritiesEnabled: true
+					},
+					authorities: {
+						version: 1,
+						categoryOverrides: {
+							statute: 7
+						},
+						sourceOverrides: {
+							[`uri:${Zotero.URI.getItemURI(statuteItem)}`]: {
+								category: 3
+							}
+						}
+					}
+				});
+				var doc = applications[docID].doc;
+
+				setAddEditItems(statuteItem);
+				await execCommand('addEditCitation', docID);
+
+				assert.lengthOf(doc.fields[0].toaMarks, 1);
+				assert.equal(doc.fields[0].toaMarks[0].category, 3);
+			});
+
+			it('should apply canonical category overrides from CSL item-type aliases', async function () {
+				var docID = this.test.fullTitle();
+				let statuteItem = await createDataObject('item', {
+					libraryID: Zotero.Libraries.userLibraryID,
+					itemType: 'statute',
+					nameOfAct: 'Alias Category Statute',
+					code: 'N.C.G.S.',
+					section: '21'
+				});
+				await initDoc(docID, {
+					prefs: {
+						noteType: 0,
+						fieldType: "Field",
+						automaticJournalAbbreviations: true,
+						tableOfAuthoritiesEnabled: true
+					},
+					authorities: {
+						version: 1,
+						categoryOverrides: {
+							legislation: 7
+						}
+					}
+				});
+				var doc = applications[docID].doc;
+
+				setAddEditItems(statuteItem);
+				await execCommand('addEditCitation', docID);
+
+				assert.lengthOf(doc.fields[0].toaMarks, 1);
+				assert.equal(doc.fields[0].toaMarks[0].category, 7);
+			});
+
+			it('should draft split authority entries from stored source section ranges', async function () {
+				var docID = this.test.fullTitle();
+				let statuteItem = await createDataObject('item', {
+					libraryID: Zotero.Libraries.userLibraryID,
+					itemType: 'statute',
+					nameOfAct: 'Split Source Statute',
+					code: 'N.C.G.S.',
+					section: '21\u201323'
+				});
+				await initDoc(docID, {
+					prefs: {
+						noteType: 0,
+						fieldType: "Field",
+						automaticJournalAbbreviations: true,
+						tableOfAuthoritiesEnabled: true
+					}
+				});
+
+				setAddEditItems(statuteItem);
+				await execCommand('addEditCitation', docID);
+				let session = Zotero.Integration.currentSession;
+				let [item] = await session.getItems();
+				let drafts = session.getDocumentAuthorityRangeDraftsForItem(item, session.data.authorities);
+
+				assert.deepEqual(drafts.map(entry => entry.label), ["21", "22", "23"]);
+				assert.isTrue(drafts.every(entry => entry.itemData.type === "legislation"));
+			});
+
+			it('should track first Table of Authorities mark by canonical authority key', async function () {
+				var docID = this.test.fullTitle();
+				let firstItem = await createDataObject('item', {
+					libraryID: Zotero.Libraries.userLibraryID,
+					itemType: 'case',
+					title: 'First Source',
+					date: '2024'
+				});
+				let secondItem = await createDataObject('item', {
+					libraryID: Zotero.Libraries.userLibraryID,
+					itemType: 'case',
+					title: 'Second Source',
+					date: '2024'
+				});
+				let entry = {
+					source: 'custom',
+					canonicalKey: 'juris-lit:test:shared-authority',
+					category: 1,
+					shortCitation: 'Shared Authority',
+					longCitation: 'Shared Authority'
+				};
+				await initDoc(docID, {
+					prefs: {
+						noteType: 0,
+						fieldType: "Field",
+						automaticJournalAbbreviations: true,
+						tableOfAuthoritiesEnabled: true
+					},
+					authorities: {
+						version: 1,
+						sourceOverrides: {
+							[`uri:${Zotero.URI.getItemURI(firstItem)}`]: {
+								entries: [Object.assign({ id: 'first' }, entry)]
+							},
+							[`uri:${Zotero.URI.getItemURI(secondItem)}`]: {
+								entries: [Object.assign({ id: 'second' }, entry)]
+							}
+						}
+					}
+				});
+				var doc = applications[docID].doc;
+
+				setAddEditItems(firstItem);
+				await execCommand('addEditCitation', docID);
+				setAddEditItems(secondItem);
+				await execCommand('addEditCitation', docID);
+
+				assert.isTrue(doc.fields[0].toaMarks[0].isInitial);
+				assert.isFalse(doc.fields[1].toaMarks[0].isInitial);
+			});
+
+			it('should report same-short-form authority collisions without merging them', async function () {
+				var docID = this.test.fullTitle();
+				let firstItem = await createDataObject('item', {
+					libraryID: Zotero.Libraries.userLibraryID,
+					itemType: 'case',
+					title: 'Collision One',
+					date: '2024'
+				});
+				let secondItem = await createDataObject('item', {
+					libraryID: Zotero.Libraries.userLibraryID,
+					itemType: 'case',
+					title: 'Collision Two',
+					date: '2024'
+				});
+				await initDoc(docID, {
+					prefs: {
+						noteType: 0,
+						fieldType: "Field",
+						automaticJournalAbbreviations: true,
+						tableOfAuthoritiesEnabled: true
+					},
+					authorities: {
+						version: 1,
+						sourceOverrides: {
+							[`uri:${Zotero.URI.getItemURI(firstItem)}`]: {
+								entries: [{
+									id: 'first',
+									canonicalKey: 'juris-lit:test:collision:first',
+									category: 1,
+									shortCitation: 'Collision Authority'
+								}]
+							},
+							[`uri:${Zotero.URI.getItemURI(secondItem)}`]: {
+								entries: [{
+									id: 'second',
+									canonicalKey: 'juris-lit:test:collision:second',
+									category: 1,
+									shortCitation: 'Collision Authority'
+								}]
+							}
+						}
+					}
+				});
+
+				setAddEditItems([firstItem, secondItem]);
+				await execCommand('addEditCitation', docID);
+				let session = Zotero.Integration.currentSession;
+				let groups = session.getDocumentAuthorityCollisionGroups(
+					await session.getItems(),
+					session.data.authorities
+				);
+
+				assert.lengthOf(groups, 1);
+				assert.lengthOf(groups[0].entries, 2);
+				assert.lengthOf(applications[docID].doc.fields[0].toaMarks, 2);
+			});
 			
 			describe('when original citation text has been modified', function () {
 				var displayAlertStub;
@@ -1479,6 +1768,8 @@ describe("Zotero.Integration", function () {
 					automaticJournalAbbreviations: true,
 					noteType: 0
 				},
+				hereinafters: {},
+				authorities: {},
 				sessionID: 'F0NFmZ32',
 				zoteroVersion: '5.0.SOURCE',
 				dataVersion: '3'
@@ -1500,13 +1791,15 @@ describe("Zotero.Integration", function () {
 					automaticJournalAbbreviations: false,
 					noteType: 0
 				},
+				hereinafters: {},
+				authorities: {},
 				sessionID: 'owl-sesh',
 				zoteroVersion: '5.0.SOURCE',
 				dataVersion: 4
 			});
 			var data = new Zotero.Integration.DocumentData(expectedData);
 			// Convert to JSON to remove functions from DocumentData object
-			assert.equal(JSON.stringify(data), expectedData);
+			assert.deepEqual(JSON.parse(JSON.stringify(data)), JSON.parse(expectedData));
 		});
 		
 		it('should properly serialize document data to XML (data ver 3)', function () {
@@ -1587,6 +1880,43 @@ describe("Zotero.Integration", function () {
 			var processedData = new Zotero.Integration.DocumentData(data.serialize());
 
 			assert.strictEqual(processedData.prefs.smallCapsStyleName, "");
+		});
+
+		it('should persist document authority data in XML document data', function () {
+			var data = new Zotero.Integration.DocumentData();
+			data.sessionID = "owl-sesh";
+			data.zoteroVersion = Zotero.version;
+			data.dataVersion = 3;
+			data.style = {
+				styleID,
+				locale: 'en-US',
+				hasBibliography: false,
+				bibliographyStyleHasBeenSet: true
+			};
+			data.prefs = {
+				noteType: 1,
+				fieldType: "Field"
+			};
+			data.authorities = {
+				version: 1,
+				categoryOverrides: {
+					legislation: 2
+				},
+				sourceOverrides: {
+					"uri:juris-lit:test": {
+						entries: [{
+							id: "one",
+							canonicalKey: "juris-lit:test:one",
+							category: 2,
+							shortCitation: "Short"
+						}]
+					}
+				}
+			};
+
+			var processedData = new Zotero.Integration.DocumentData(data.serialize());
+
+			assert.deepEqual(processedData.authorities, data.authorities);
 		});
 		
 		it('should properly serialize document data to JSON (data ver 4)', function () {

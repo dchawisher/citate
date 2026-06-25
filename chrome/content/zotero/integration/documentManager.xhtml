@@ -120,9 +120,57 @@
 				</vbox>
 			</tabpanel>
 			<tabpanel id="document-manager-authorities-panel" orient="vertical">
-				<vbox id="document-manager-authorities-content" flex="1">
-					<button id="button-insert-bibliography" label="Insert Bibliography"/>
-					<checkbox id="tableOfAuthorities" class="advanced-checkbox" data-l10n-id="integration-prefs-tableOfAuthorities" native="true"/>
+				<vbox id="document-manager-authorities-content" class="document-manager-authorities" flex="1">
+					<hbox id="authority-toolbar" align="center">
+						<checkbox id="tableOfAuthorities" class="advanced-checkbox" data-l10n-id="integration-prefs-tableOfAuthorities" native="true"/>
+						<spacer flex="1"/>
+						<button id="button-insert-table-of-authorities" label="Insert Table of Authorities"/>
+						<button id="button-insert-bibliography" label="Insert Bibliography"/>
+					</hbox>
+					<hbox id="authority-layout" flex="1">
+						<vbox id="authority-source-pane" class="panel" flex="1">
+							<html:div id="authority-source-label">Sources</html:div>
+							<search-textbox id="authority-source-search" class="search-box" timeout="250"/>
+							<vbox class="authority-scroll-container" flex="1">
+								<html:div id="authority-source-list"></html:div>
+							</vbox>
+						</vbox>
+						<splitter/>
+						<vbox id="authority-detail-pane" class="panel" flex="2">
+							<html:div id="authority-detail-title"></html:div>
+							<hbox id="authority-source-controls" align="center">
+								<checkbox id="authority-source-suppressed" native="true" label="Suppress"/>
+								<html:label for="authority-source-category">Category</html:label>
+								<html:input id="authority-source-category" class="html-input" type="text" inputmode="numeric"/>
+								<html:button id="authority-clear-source" type="button">Use Defaults</html:button>
+							</hbox>
+							<vbox class="authority-scroll-container" flex="1">
+								<html:div id="authority-entry-list"></html:div>
+							</vbox>
+							<hbox id="authority-entry-buttons">
+								<html:button id="authority-add-default" type="button">Add Default</html:button>
+								<html:button id="authority-add-range" type="button" hidden="true">Split Authorities</html:button>
+							</hbox>
+							<vbox id="authority-selected-entry" hidden="true">
+								<html:label for="authority-entry-short">Short</html:label>
+								<html:textarea id="authority-entry-short" class="html-input" rows="2"></html:textarea>
+								<html:label for="authority-entry-long">Long</html:label>
+								<html:textarea id="authority-entry-long" class="html-input" rows="3"></html:textarea>
+							</vbox>
+						</vbox>
+					</hbox>
+					<vbox id="authority-category-pane" class="panel" flex="1">
+						<html:div id="authority-category-label">Category Mappings</html:div>
+						<vbox class="authority-scroll-container" flex="1">
+							<html:div id="authority-category-overrides"></html:div>
+						</vbox>
+					</vbox>
+					<vbox id="authority-collisions-pane" class="panel" flex="1">
+						<html:div id="authority-collisions-label">Collisions</html:div>
+						<vbox class="authority-scroll-container" flex="1">
+							<html:div id="authority-collisions-list"></html:div>
+						</vbox>
+					</vbox>
 				</vbox>
 			</tabpanel>
 			<tabpanel id="document-manager-preferences-panel" orient="vertical">

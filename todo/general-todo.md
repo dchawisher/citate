@@ -2,7 +2,7 @@ Pick a todo starting from the top, move it to in progress, fix it, and when I co
 
 NOT STARTED:
 
-The item pane should always be divided left/right as long as the reader is enabled. (Should be a setting to enable/disable the reader in the layout menu.) EVEN IF the specific item being highlighted doesn't have an attachment that can be read, the reader pane should still be there. This prevents jarring changes in layout.
+URL in bibliographic form should work exactly like url in in-text citation forms (no proof, zero-width spaces, stripping, etc.)
 
 Citation macro expansion from the main Word editing surface: detect completed `\...` macro tokens typed directly in Word, send the macro text to Zotero through the Word integration, reuse the citation macro engine to insert the embedded source/citation field, and remove the typed token. Start with conversion on trailing space/Enter rather than globally hijacking the `\` key.
 

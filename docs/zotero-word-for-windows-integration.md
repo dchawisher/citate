@@ -108,8 +108,17 @@ Core side:
   Table-of-Authorities marks for eligible Word citations.
 - The feature is controlled by a document-level "Generate table of authorities
   entries" preference.
-- Cases are marked as Word category 1.
-- Book sections are marked as Word category 5.
+- Category defaults are global integration settings seeded as Zotero `case` ->
+  Word category 1, `statute` -> category 2, and `bookSection` -> category 5.
+  CSL aliases such as `legal_case`, `legislation`, and `chapter` are folded into
+  those canonical type keys. Documents can override type mappings and individual
+  cited sources.
+- Document-scoped authority projections let one cited source emit zero, one, or
+  many Word `TA` marks. Custom projections replace the default source entry
+  unless the default is explicitly added back.
+- First/long TOA marks are tracked by canonical authority key rather than Zotero
+  item ID. Same-short-form collisions are surfaced in the Authorities tab, but
+  distinct canonical keys are not merged automatically.
 - The TOA short citation is the generated subsequent citation with no locator.
 - The initial long text is the generated bibliography entry.
 - TOA short citations set the citeproc citation-item position to the style's
@@ -137,11 +146,16 @@ The Windows Word ribbon's large Document Tools button calls the Zotero-side
 `addEditBibliography` integration command, which now opens the combined
 document manager window. The window has Citations, Authorities, and Preferences
 tabs. The Citations tab is the existing Citation Explorer document list and
-hereinafter editing surface. The Authorities tab currently contains the
-document-level Table of Authorities toggle and an Insert Bibliography button,
-which runs the original add/edit bibliography flow after the window is accepted.
-The Preferences tab reuses the Document Preferences settings in a wider
-two-pane layout.
+hereinafter editing surface. The Authorities tab contains the document-level
+Table of Authorities toggle, cited-source authority projections, per-document
+category mappings, a reviewable Split Authorities helper for stored
+statute/regulation section ranges, and collision review. It also keeps the
+Insert Bibliography button, which runs the original add/edit bibliography flow
+after the window is accepted. The Insert Table of Authorities button accepts
+the window, lets Zotero persist any pending document-manager changes and refresh
+TA marks, then opens Word's built-in Insert Table of Authorities dialog. The
+Preferences tab reuses the Document Preferences settings in a wider two-pane
+layout.
 
 The Juris-Lit Abbreviations editor is exposed from Citation Explorer, where it
 can receive the document's cited items and default to document-scoped

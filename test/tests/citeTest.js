@@ -548,6 +548,17 @@ describe("Zotero.Cite", function () {
 			assert.equal(await renderSection("regulation", "r. 10"), "10");
 			assert.equal(await renderSection("regulation", "rule 10"), "10");
 		});
+
+		it("should expand only safe stored legal section ranges for authority drafts", function () {
+			var formatter = Zotero.CiteProc.CSL.Util.LegalSectionFormatter;
+
+			assert.deepEqual(formatter.expand("21, 23"), ["21", "23"]);
+			assert.deepEqual(formatter.expand("21\u201323"), ["21", "22", "23"]);
+			assert.deepEqual(formatter.expand("90-21\u201390-23"), ["90-21", "90-22", "90-23"]);
+			assert.deepEqual(formatter.expand("90-21-23"), ["90-21-23"]);
+			assert.deepEqual(formatter.expand("21A\u201321B"), []);
+			assert.deepEqual(formatter.expand("1\u2013100", 10), []);
+		});
 	});
 	
 	describe("#extraToCSL()", function () {
