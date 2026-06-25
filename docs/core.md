@@ -73,19 +73,18 @@ to switch back to the full local abbreviation list. In scoped mode, saving
 updates only the rows shown in the current category so hidden local
 abbreviations are not pruned.
 
-`hereinafter` is not owned by the abbreviation filter. Juris-Lit stores
-hereinafter values in the integration document data, keyed primarily by cited
-item URI, and injects them into citeproc for the current document. The
-abbreviation cache is only the processor's internal delivery mechanism for the
-CSL `hereinafter` variable; user-editable values belong to the document.
-The current editing surface is the word-processor Citation Explorer, which has
-access to the document's cited sources and can persist changes back into the
-document data. Citation Explorer also inherits Zotero's stock document-citation
-management role: list every citation in the document, highlight the cited
-sources for the selected citation, jump to or edit a citation, show linked
-sources in Zotero, and relink or save embedded sources. Juris-Lit extends that
-surface so document-scoped abbreviation edits mark the affected citations for
-refresh and hereinafter edits are stored in the document data.
+`hereinafter` is document-scoped, not abbreviation-filter data. Juris-Lit stores
+user values in integration document data keyed primarily by cited item URI, then
+syncs the current document map into citeproc's `hereinafter` abbreviation slot;
+the abbreviation cache is delivery plumbing only.
+
+Citation Explorer owns editing because it already has the document citation
+list and can persist back to document data. Its hereinafter control is a
+same-origin HTML iframe rich editor that serializes only Zotero/citeproc title
+markup: literal text plus `<i>` and
+`<span style="font-variant:small-caps;">`. Text is not HTML-escaped in storage;
+XML serialization and item-tree display escaping happen at those output
+boundaries, so values such as `Bronsteen & Fiss` round-trip as text.
 
 ## Legal Section Formatting
 
@@ -450,6 +449,10 @@ Core pieces:
   semantic snapshot, then a generic snapshot, then the sole child note.
   Juris-Lit raw debug HTML attachments are listed normally but are excluded from
   automatic defaults.
+- The layout menu's Item Reader toggle controls the dedicated reading pane. When
+  enabled in stacked layout, the item pane remains split left/right even if the
+  selected item has no readable note or snapshot, so item selection does not
+  resize the whole item pane.
 - When a newly imported Westlaw source is merged into an existing item, the new
   snapshot becomes that parent item's persisted reading document so it replaces
   any older note or snapshot selection.

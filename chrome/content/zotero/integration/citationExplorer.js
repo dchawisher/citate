@@ -39,7 +39,10 @@ let uncitedItemRows = [];
 let _addToTarget;
 let disableCitationActivate;
 let selectedTab = 0;
-let hereinafterInput;
+let hereinafterEditorFrame;
+let hereinafterEditor;
+let activeHereinafterItemID;
+let pendingHereinafterListRefresh;
 
 const citationColumns = [
 	{
@@ -69,6 +72,7 @@ let itemColumns = getColumnDefinitionsByDataKey(['title']);
 itemColumns.push({
 	dataKey: 'documentHereinafter',
 	label: 'Hereinafter',
+	type: 'html',
 	width: 140,
 	flex: 0
 });
@@ -86,8 +90,8 @@ window.ZoteroDocumentCitations = {
 		document.querySelector('#button-show-in-zotero').addEventListener('click', this.onItemActivate.bind(this));
 		document.querySelector('#button-abbreviations').addEventListener('click', this.openAbbreviations.bind(this));
 		document.querySelector('#button-relink-item').addEventListener('click', this.onItemRelink.bind(this));
-		hereinafterInput = document.querySelector('#item-hereinafter');
-		hereinafterInput.addEventListener('input', this.onHereinafterInput.bind(this));
+		hereinafterEditorFrame = document.querySelector('#item-hereinafter-editor');
+		await this._initHereinafterEditor();
 
 		let lastTranslationTarget = Zotero.Prefs.get('documentCitations.lastAddToTarget');
 		if (lastTranslationTarget) {
@@ -166,7 +170,7 @@ window.ZoteroDocumentCitations = {
 				shouldListenForNotifications: false,
 				getExtraField: (item, key) => {
 					if (key === 'documentHereinafter') {
-						return io.getHereinafter(item);
+						return ZoteroDocumentCitations._getHereinafterDisplayHTML(io.getHereinafter(item));
 					}
 				},
 				onSelectionChange: this.onItemSelectionChange.bind(this),
@@ -445,12 +449,34 @@ window.ZoteroDocumentCitations = {
 		await this.refreshItemList();
 	},
 
+	_getSingleSelectedCitedItem: function () {
+		if (selectedTab === 1 || !itemList || itemList.selection.selected.size !== 1) {
+			return false;
+		}
+		let selectedIndex = Array.from(itemList.selection.selected)[0];
+		let row = itemList.getRow(selectedIndex);
+		return row ? row.ref : false;
+	},
+
+	_initHereinafterEditor: async function () {
+		if (!hereinafterEditorFrame.contentWindow?.editor) {
+			await new Promise(resolve => {
+				hereinafterEditorFrame.addEventListener('load', resolve, { once: true });
+			});
+		}
+		hereinafterEditor = hereinafterEditorFrame.contentWindow.editor;
+		hereinafterEditor.onChange = this.onHereinafterInput.bind(this);
+		hereinafterEditor.onFocus = this.onHereinafterFocus.bind(this);
+		hereinafterEditor.onBlur = this.onHereinafterBlur.bind(this);
+		this._setHereinafterEditorEnabled(false);
+	},
+
 	onHereinafterInput: function () {
 		let item = this._getSingleSelectedCitedItem();
 		if (!item) {
 			return;
 		}
-		if (!io.setHereinafter(item, hereinafterInput.value)) {
+		if (!io.setHereinafter(item, hereinafterEditor.getContent())) {
 			return;
 		}
 		let itemID = item.cslItemID || item.id;
@@ -463,30 +489,90 @@ window.ZoteroDocumentCitations = {
 		if (itemList && itemList._rowCache) {
 			delete itemList._rowCache[itemID];
 		}
-		itemList?.tree?.invalidate();
+		pendingHereinafterListRefresh = true;
 	},
 
-	_getSingleSelectedCitedItem: function () {
-		if (selectedTab === 1 || !itemList || itemList.selection.selected.size !== 1) {
-			return false;
+	onHereinafterFocus: function () {
+		if (window.goUpdateGlobalEditMenuItems) {
+			window.goUpdateGlobalEditMenuItems(true);
 		}
-		let selectedIndex = Array.from(itemList.selection.selected)[0];
-		let row = itemList.getRow(selectedIndex);
-		return row ? row.ref : false;
+	},
+
+	onHereinafterBlur: function () {
+		this._refreshHereinafterListIfNeeded();
 	},
 
 	_syncHereinafterInput: function () {
-		if (!hereinafterInput) {
+		if (!hereinafterEditor) {
 			return;
 		}
 		let item = this._getSingleSelectedCitedItem();
 		if (!item) {
-			hereinafterInput.value = "";
-			hereinafterInput.disabled = true;
+			activeHereinafterItemID = undefined;
+			hereinafterEditor.setContent("");
+			this._setHereinafterEditorEnabled(false);
 			return;
 		}
-		hereinafterInput.disabled = false;
-		hereinafterInput.value = io.getHereinafter(item);
+		let itemID = item.cslItemID || item.id;
+		if (activeHereinafterItemID === itemID && hereinafterEditor.hasFocus()) {
+			return;
+		}
+		this._refreshHereinafterListIfNeeded();
+		activeHereinafterItemID = itemID;
+		this._setHereinafterEditorEnabled(true);
+		hereinafterEditor.setContent(io.getHereinafter(item));
+	},
+
+	_refreshHereinafterListIfNeeded: function () {
+		if (!pendingHereinafterListRefresh) {
+			return;
+		}
+		pendingHereinafterListRefresh = false;
+		itemList?.tree?.invalidate();
+	},
+
+	_setHereinafterEditorEnabled: function (enabled) {
+		if (!hereinafterEditor) {
+			return;
+		}
+		hereinafterEditorFrame.classList.toggle('disabled', !enabled);
+		hereinafterEditor.setEnabled(enabled);
+	},
+
+	_getHereinafterDisplayHTML: function (html) {
+		let div = document.createElement('div');
+		Zotero.Utilities.Internal.renderItemTitle(html || "", div);
+		return this._serializeHereinafterNodes(div.childNodes);
+	},
+
+	_serializeHereinafterNodes: function (nodes) {
+		let html = "";
+		for (let node of nodes) {
+			if (node.nodeType === Node.TEXT_NODE) {
+				html += Zotero.Utilities.htmlSpecialChars(node.nodeValue.replace(/\u200B/g, ""));
+				continue;
+			}
+			if (node.nodeType !== Node.ELEMENT_NODE) {
+				continue;
+			}
+
+			let childHTML = this._serializeHereinafterNodes(node.childNodes);
+			let tagName = node.localName.toLowerCase();
+			let style = node.style || {};
+			if (tagName === 'br') {
+				html += " ";
+			}
+			else if (tagName === 'i' || tagName === 'em' || style.fontStyle === 'italic') {
+				html += childHTML ? `<i>${childHTML}</i>` : "";
+			}
+			else if (tagName === 'span' && style.fontVariant === 'small-caps') {
+				html += childHTML ? `<span style="font-variant:small-caps;">${childHTML}</span>` : "";
+			}
+			else {
+				html += childHTML;
+			}
+		}
+		return html.replace(/\s+/g, " ").trim();
 	},
 
 	async addToLibraryAndLink() {

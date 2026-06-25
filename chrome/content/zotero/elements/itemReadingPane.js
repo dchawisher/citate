@@ -29,11 +29,13 @@
 	class ItemReadingPane extends ItemPaneSectionElementBase {
 		content = MozXULElement.parseXULToFragment(`
 			<attachment-preview class="juris-lit-reading-preview" tabindex="0" data-l10n-id="attachment-preview"/>
+			<html:div class="juris-lit-reading-empty" data-l10n-id="attachment-preview-placeholder" hidden="true"/>
 		`);
 
 		init() {
 			this._preview = this.querySelector('attachment-preview');
-			this.hidden = !this._readingItem;
+			this._empty = this.querySelector('.juris-lit-reading-empty');
+			this._syncVisibility();
 		}
 
 		destroy() {
@@ -47,13 +49,31 @@
 
 		set readingItem(item) {
 			this._readingItem = this._isSupportedReadingItem(item) ? item : null;
-			this.hidden = !this._readingItem;
+			this._syncVisibility();
 			if (!this._readingItem) {
 				if (this._preview) {
 					this._preview.item = null;
 				}
 				return;
 			}
+		}
+
+		get showEmptyState() {
+			return this._showEmptyState;
+		}
+
+		set showEmptyState(show) {
+			this._showEmptyState = !!show;
+			this._syncVisibility();
+		}
+
+		get readerEnabled() {
+			return this._readerEnabled !== false;
+		}
+
+		set readerEnabled(enabled) {
+			this._readerEnabled = enabled !== false;
+			this._syncVisibility();
 		}
 
 		get _renderDependencies() {
@@ -86,6 +106,17 @@
 			return item
 				&& !item.deleted
 				&& (item.isNote?.() || item.isSnapshotAttachment?.());
+		}
+
+		_syncVisibility() {
+			let enabled = this._readerEnabled !== false;
+			this.hidden = !enabled || (!this._readingItem && !this._showEmptyState);
+			if (this._preview) {
+				this._preview.hidden = !enabled || !this._readingItem;
+			}
+			if (this._empty) {
+				this._empty.hidden = !enabled || !!this._readingItem || !this._showEmptyState;
+			}
 		}
 	}
 

@@ -31,4 +31,21 @@
 	.search-box {
 		margin: 2px -1px;
 	}
+
+	#item-hereinafter-row {
+		align-items: center;
+		gap: 6px;
+		margin: 6px;
+	}
+
+	#item-hereinafter-editor {
+		border: 1px solid ThreeDShadow;
+		flex: 1;
+		height: 30px;
+		min-width: 0;
+	}
+
+	#item-hereinafter-editor.disabled {
+		opacity: 0.6;
+	}
 }

@@ -81,9 +81,10 @@
 					<div id="item-list-container" class="virtualized-table-container">
 						<div id="item-list"></div>
 					</div>
-					<div class="hbox" style="align-items: center; gap: 6px; margin: 6px;">
-						<label for="item-hereinafter">Hereinafter</label>
-						<input type="text" id="item-hereinafter" class="flex" disabled="true"/>
+					<div id="item-hereinafter-row" class="hbox">
+						<label for="item-hereinafter-editor">Hereinafter</label>
+						<iframe id="item-hereinafter-editor" src="hereinafterEditor.html"
+							type="content" remote="false" maychangeremoteness="false"/>
 					</div>
 					<div class="hbox button-container">
 						<input type="button" id="button-show-in-zotero" value="Show in Zotero"/>

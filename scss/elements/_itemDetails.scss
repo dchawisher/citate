@@ -77,6 +77,20 @@ item-reading-pane {
 		max-width: 100%;
 		--max-height: min(70vh, 720px);
 	}
+
+	.juris-lit-reading-empty {
+		flex: 1 1 auto;
+		display: grid;
+		place-items: center;
+		min-height: 0;
+		padding: 24px;
+		color: var(--fill-secondary);
+		text-align: center;
+
+		&[hidden] {
+			display: none;
+		}
+	}
 }
 
 item-pane.stacked[data-juris-lit-stacked-split] {

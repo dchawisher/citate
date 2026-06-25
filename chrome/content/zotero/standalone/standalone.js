@@ -457,6 +457,10 @@ const ZoteroStandalone = new function () {
 		var mode = Zotero.Prefs.get('layout');
 		this.updateMenuItemCheckmark('view-menuitem-standard', mode != 'stacked');
 		this.updateMenuItemCheckmark('view-menuitem-stacked', mode == 'stacked');
+		this.updateMenuItemCheckmark(
+			'view-menuitem-item-reader',
+			Zotero.Prefs.get('jurisLit.itemReadingPane.enabled')
+		);
 		
 		// Density
 		let density = Zotero.Prefs.get('uiDensity');
@@ -589,6 +593,10 @@ const ZoteroStandalone = new function () {
 			
 			case 'stacked':
 				Zotero.Prefs.set('layout', 'stacked');
+				break;
+
+			case 'item-reader':
+				this.toggleBooleanPref('jurisLit.itemReadingPane.enabled');
 				break;
 			
 			case 'ui-density-comfortable':

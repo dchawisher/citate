@@ -2,10 +2,10 @@ Pick a todo starting from the top, move it to in progress, fix it, and when I co
 
 NOT STARTED:
 
+The item pane should always be divided left/right as long as the reader is enabled. (Should be a setting to enable/disable the reader in the layout menu.) EVEN IF the specific item being highlighted doesn't have an attachment that can be read, the reader pane should still be there. This prevents jarring changes in layout.
+
 Citation macro expansion from the main Word editing surface: detect completed `\...` macro tokens typed directly in Word, send the macro text to Zotero through the Word integration, reuse the citation macro engine to insert the embedded source/citation field, and remove the typed token. Start with conversion on trailing space/Enter rather than globally hijacking the `\` key.
 
-
-Citation macros. (Ask me about this.)
 
 Collection-associated snapshots??
 
@@ -17,9 +17,11 @@ Eventually nice to have: Juris-M-style collapsing for consecutive citations to r
 
 IN PROGRESS:
 
-Per-document hereinafter (ask me about this)
-
 DONE:
+
+Per-document hereinafter.
+
+Citation macros.
 
 legal commentary, regulation icons?
 Statute and regulation metadata should be logically organized similar to how case metadata is. Talk to me before implementing this so I can tell you what goes where.

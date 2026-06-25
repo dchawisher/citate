@@ -252,7 +252,13 @@
 
 			this._notifierID = Zotero.Notifier.registerObserver(
 				this, ['item', 'itempane', 'tab'], 'ItemDetails');
-			this._prefsObserverID = Zotero.Prefs.registerObserver('pinnedPane', this._restorePinnedPane.bind(this));
+			this._prefsObserverIDs = [
+				Zotero.Prefs.registerObserver('pinnedPane', this._restorePinnedPane.bind(this)),
+				Zotero.Prefs.registerObserver(
+					'jurisLit.itemReadingPane.enabled',
+					this._handleJurisLitReadingPaneEnabledChange
+				),
+			];
 
 			this._disableScrollHandler = false;
 			this._pinnedPaneMinScrollHeight = 0;
@@ -281,7 +287,7 @@
 			this._intersectionOb.disconnect();
 
 			Zotero.Notifier.unregisterObserver(this._notifierID);
-			Zotero.Prefs.unregisterObserver(this._prefsObserverID);
+			this._prefsObserverIDs?.forEach(id => Zotero.Prefs.unregisterObserver(id));
 		}
 
 		async render() {
@@ -627,9 +633,26 @@
 			this.sidenav?.updatePaneStatus('juris-lit-reading-pane');
 		};
 
+		_handleJurisLitReadingPaneEnabledChange = () => {
+			if (!this.item) {
+				return;
+			}
+			this._setJurisLitReadingPanePlacement();
+			this._applyJurisLitPaneOrder(this.item);
+			this.sidenav?.updatePaneStatus('juris-lit-reading-pane');
+		};
+
+		_isJurisLitReadingPaneEnabled() {
+			return Zotero.Prefs.get('jurisLit.itemReadingPane.enabled') !== false;
+		}
+
 		_setJurisLitReadingPanePlacement() {
-			let hasReadingPane = !!this._readingPane?.readingItem;
-			let useSplit = hasReadingPane && this._itemPane?.classList.contains('stacked');
+			let readerEnabled = this._isJurisLitReadingPaneEnabled();
+			let useSplit = readerEnabled && this._itemPane?.classList.contains('stacked');
+			if (this._readingPane) {
+				this._readingPane.readerEnabled = readerEnabled;
+				this._readingPane.showEmptyState = useSplit && !this._readingPane.readingItem;
+			}
 			this._container.toggleAttribute('data-juris-lit-stacked-split', useSplit);
 			this._paneParent.toggleAttribute('data-juris-lit-stacked-split', useSplit);
 			this._itemPane?.toggleAttribute('data-juris-lit-stacked-split', useSplit);
