@@ -3,6 +3,7 @@ import {
 	CITATION_MACRO_SEEDED_KEY,
 	CITATION_MACRO_SETTING,
 	DEFAULT_CITATION_MACROS,
+	DEFAULT_LOCATOR_TYPES,
 	NORMALIZERS,
 	looksLikeMacroInput,
 	matchMacroInput,
@@ -20,6 +21,10 @@ export const JurisLitCitationMacros = {
 
 	get normalizers() {
 		return NORMALIZERS;
+	},
+
+	get defaultLocatorTypes() {
+		return DEFAULT_LOCATOR_TYPES;
 	},
 
 	async ensureSeeded() {
@@ -138,8 +143,8 @@ export const JurisLitCitationMacros = {
 		return looksLikeMacroInput(input);
 	},
 
-	async matchInput(input) {
-		return matchMacroInput(await this.getDefinitions({ includeDisabled: false }), input);
+	async matchInput(input, options = {}) {
+		return matchMacroInput(await this.getDefinitions({ includeDisabled: false }), input, options);
 	},
 
 	validateDefinition(definition) {

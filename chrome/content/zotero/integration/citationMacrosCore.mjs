@@ -33,33 +33,59 @@ export const NORMALIZERS = Object.freeze({
 	}
 });
 
+export const DEFAULT_LOCATOR_TYPES = Object.freeze({
+	none: {
+		label: "None",
+		prefix: ""
+	},
+	section: {
+		label: "Section",
+		prefix: "sec."
+	},
+	rule: {
+		label: "Rule",
+		prefix: "r."
+	},
+	paragraph: {
+		label: "Paragraph",
+		prefix: "para."
+	},
+	page: {
+		label: "Page",
+		prefix: "p."
+	}
+});
+
 export const DEFAULT_CITATION_MACROS = Object.freeze([
 	{
 		id: "ncgs",
 		label: "N.C.G.S.",
 		enabled: true,
 		priority: 100,
-		itemType: "legislation",
+		itemType: "statute",
+		type: "legislation",
+		jurisdiction: "us:nc",
+		trigger: "ncgs",
 		examples: ["\\ncgs90-21.11", "\\ncgs 90-21.11"],
-		patterns: [
-			{
-				regex: "^\\\\ncgs\\s*(?<section>.+)$",
-				flags: "i"
-			}
-		],
 		fields: {
+			jurisdiction: { value: "us:nc" },
 			"container-title": { value: "N.C.G.S." },
 			section: {
-				capture: "section",
-				normalizers: ["trim", "strip-leading-labels", "normalize-spaces", "prefix-sec"]
+				capture: "after",
+				defaultLocatorType: "section"
 			}
 		},
 		uri: {
-			template: "juris-lit:macro:ncgs:{section}",
+			template: "juris-lit:macro:ncgs:{jurisdiction}:{section}",
 			fields: {
+				jurisdiction: {
+					value: "us:nc",
+					normalizers: ["lowercase", "uri-component"]
+				},
 				section: {
-					capture: "section",
-					normalizers: ["trim", "strip-leading-labels", "normalize-spaces", "lowercase", "uri-component"]
+					capture: "after",
+					defaultLocatorType: "section",
+					normalizers: ["uri-component"]
 				}
 			}
 		}
@@ -69,35 +95,37 @@ export const DEFAULT_CITATION_MACROS = Object.freeze([
 		label: "U.S.C.",
 		enabled: true,
 		priority: 90,
-		itemType: "legislation",
+		itemType: "statute",
+		type: "legislation",
+		jurisdiction: "us",
+		trigger: "usc",
 		examples: ["\\42usc1983", "\\42 usc 1983"],
-		patterns: [
-			{
-				regex: "^\\\\(?<title>\\d+)\\s*u\\.?s\\.?c\\.?\\s*(?<section>.+)$",
-				flags: "i"
-			}
-		],
 		fields: {
+			jurisdiction: { value: "us" },
 			volume: {
-				capture: "title",
-				normalizers: ["trim", "normalize-spaces"]
+				capture: "before"
 			},
 			"container-title": { value: "U.S.C." },
 			section: {
-				capture: "section",
-				normalizers: ["trim", "strip-leading-labels", "normalize-spaces", "prefix-sec"]
+				capture: "after",
+				defaultLocatorType: "section"
 			}
 		},
 		uri: {
-			template: "juris-lit:macro:usc:{title}:{section}",
+			template: "juris-lit:macro:usc:{jurisdiction}:{title}:{section}",
 			fields: {
+				jurisdiction: {
+					value: "us",
+					normalizers: ["lowercase", "uri-component"]
+				},
 				title: {
-					capture: "title",
-					normalizers: ["trim", "normalize-spaces", "lowercase", "uri-component"]
+					capture: "before",
+					normalizers: ["uri-component"]
 				},
 				section: {
-					capture: "section",
-					normalizers: ["trim", "strip-leading-labels", "normalize-spaces", "lowercase", "uri-component"]
+					capture: "after",
+					defaultLocatorType: "section",
+					normalizers: ["uri-component"]
 				}
 			}
 		}
@@ -127,10 +155,21 @@ export function normalizeMacroDefinition(definition) {
 	normalized.priority = Number(normalized.priority) || 0;
 	normalized.itemType = String(normalized.itemType || normalized.type || "").trim();
 	normalized.type = String(normalized.type || normalized.itemType || "").trim();
+	normalized.jurisdiction = String(normalized.jurisdiction || "").trim();
+	normalized.trigger = String(normalized.trigger || normalized.literalTrigger || normalized.id || "").trim();
 	normalized.examples = Array.isArray(normalized.examples) ? normalized.examples.map(String) : [];
-	normalized.patterns = normalizePatterns(normalized.patterns || normalized.regexPatterns || normalized.regex);
 	normalized.fields = normalized.fields || normalized.fieldTemplate || {};
+	applyKnownMacroDefaults(normalized);
+	normalized.fields = normalizeLegacyCaptureFields(normalized.id, normalized.fields);
+	if (normalized.jurisdiction && !normalized.fields.jurisdiction) {
+		normalized.fields = {
+			...normalized.fields,
+			jurisdiction: { value: normalized.jurisdiction }
+		};
+	}
 	normalized.uri = normalizeURIConfig(normalized.uri || normalized.uriTemplate || normalized.uris);
+	applyKnownMacroURIDefaults(normalized);
+	normalized.uri.fields = normalizeLegacyCaptureFields(normalized.id, normalized.uri.fields || {});
 	return normalized;
 }
 
@@ -153,16 +192,8 @@ export function validateMacroDefinition(definition) {
 	if (!normalized.itemType) {
 		errors.push("itemType is required.");
 	}
-	if (!normalized.patterns.length) {
-		errors.push("At least one regex pattern is required.");
-	}
-	for (let pattern of normalized.patterns) {
-		try {
-			compilePattern(pattern);
-		}
-		catch (e) {
-			errors.push(`Invalid regex pattern '${pattern.regex}': ${e.message}`);
-		}
+	if (!normalized.trigger) {
+		errors.push("Trigger text is required.");
 	}
 	if (!normalized.fields || typeof normalized.fields != "object" || Array.isArray(normalized.fields)) {
 		errors.push("fields must be an object.");
@@ -187,9 +218,9 @@ export function validateMacroDefinition(definition) {
 	return errors;
 }
 
-export function matchMacroInput(definitions, input) {
-	let query = (input || "").trim();
-	if (!looksLikeMacroInput(query)) {
+export function matchMacroInput(definitions, input, { requireComplete = false } = {}) {
+	let parsedInput = parseMacroInput(input, { requireComplete });
+	if (!parsedInput) {
 		return null;
 	}
 
@@ -204,23 +235,17 @@ export function matchMacroInput(definitions, input) {
 		if (!normalized.enabled) {
 			continue;
 		}
-		for (let pattern of normalized.patterns) {
-			let regex;
-			try {
-				regex = compilePattern(pattern);
-			}
-			catch (e) {
-				continue;
-			}
-			let match = regex.exec(query);
-			if (!match) {
-				continue;
-			}
-			return buildMacroCitation(normalized, collectCaptures(match), {
-				rawInput: query,
-				pattern
-			});
+		let trigger = normalized.trigger.toLowerCase();
+		let index = parsedInput.segment.toLowerCase().indexOf(trigger);
+		if (index == -1) {
+			continue;
 		}
+		let before = parsedInput.segment.slice(0, index).trim();
+		let after = parsedInput.segment.slice(index + normalized.trigger.length).trim();
+		return buildMacroCitation(normalized, { before, after }, {
+			rawInput: parsedInput.rawInput,
+			trigger: normalized.trigger
+		});
 	}
 	return null;
 }
@@ -250,7 +275,7 @@ export function buildMacroCitation(definition, captures, matchContext = {}) {
 		uri,
 		captures,
 		rawInput: matchContext.rawInput || "",
-		pattern: matchContext.pattern || null
+		trigger: matchContext.trigger || null
 	};
 }
 
@@ -273,27 +298,6 @@ export function interpolateTemplate(template, values = {}) {
 	});
 }
 
-function normalizePatterns(patterns) {
-	if (!patterns) {
-		return [];
-	}
-	if (typeof patterns == "string") {
-		return [{ regex: patterns, flags: "" }];
-	}
-	if (!Array.isArray(patterns)) {
-		patterns = [patterns];
-	}
-	return patterns.map(pattern => {
-		if (typeof pattern == "string") {
-			return { regex: pattern, flags: "" };
-		}
-		return {
-			regex: String(pattern.regex || pattern.pattern || ""),
-			flags: String(pattern.flags || "")
-		};
-	});
-}
-
 function normalizeURIConfig(uriConfig) {
 	if (typeof uriConfig == "string") {
 		return { template: uriConfig, fields: {} };
@@ -308,6 +312,113 @@ function normalizeURIConfig(uriConfig) {
 		template: String(uriConfig.template || uriConfig.value || ""),
 		fields: uriConfig.fields || {}
 	};
+}
+
+function applyKnownMacroDefaults(definition) {
+	if (definition.id == "ncgs") {
+		definition.itemType = definition.itemType == "legislation" ? "statute" : definition.itemType;
+		definition.type = "legislation";
+		definition.jurisdiction ||= "us:nc";
+		definition.trigger ||= "ncgs";
+		definition.fields.jurisdiction ||= { value: "us:nc" };
+		if (definition.fields.section?.capture == "after") {
+			definition.fields.section.defaultLocatorType ||= "section";
+		}
+	}
+	else if (definition.id == "usc") {
+		definition.itemType = definition.itemType == "legislation" ? "statute" : definition.itemType;
+		definition.type = "legislation";
+		definition.jurisdiction ||= "us";
+		definition.trigger ||= "usc";
+		definition.fields.jurisdiction ||= { value: "us" };
+		if (definition.fields.section?.capture == "after") {
+			definition.fields.section.defaultLocatorType ||= "section";
+		}
+	}
+}
+
+function applyKnownMacroURIDefaults(definition) {
+	if (definition.id == "ncgs") {
+		if (!definition.uri.template || definition.uri.template == "juris-lit:macro:ncgs:{section}") {
+			definition.uri.template = "juris-lit:macro:ncgs:{jurisdiction}:{section}";
+		}
+		definition.uri.fields.jurisdiction ||= {
+			value: "us:nc",
+			normalizers: ["lowercase", "uri-component"]
+		};
+		if (definition.uri.fields.section?.capture == "after") {
+			definition.uri.fields.section.defaultLocatorType ||= "section";
+		}
+	}
+	else if (definition.id == "usc") {
+		if (!definition.uri.template || definition.uri.template == "juris-lit:macro:usc:{title}:{section}") {
+			definition.uri.template = "juris-lit:macro:usc:{jurisdiction}:{title}:{section}";
+		}
+		definition.uri.fields.jurisdiction ||= {
+			value: "us",
+			normalizers: ["lowercase", "uri-component"]
+		};
+		if (definition.uri.fields.section?.capture == "after") {
+			definition.uri.fields.section.defaultLocatorType ||= "section";
+		}
+	}
+}
+
+function normalizeLegacyCaptureFields(id, fields) {
+	if (!fields || typeof fields != "object" || Array.isArray(fields)) {
+		return fields || {};
+	}
+	let normalized = {};
+	for (let [field, spec] of Object.entries(fields)) {
+		normalized[field] = normalizeLegacyCaptureSpec(id, field, spec);
+	}
+	return normalized;
+}
+
+function normalizeLegacyCaptureSpec(id, field, spec) {
+	if (!spec || typeof spec != "object" || Array.isArray(spec) || !("capture" in spec)) {
+		return spec;
+	}
+	spec = normalizeLegacyTemplateSpec(spec);
+	let capture = spec.capture;
+	if (capture == "before" || capture == "after") {
+		return spec;
+	}
+	let mappedCapture = null;
+	if (capture == "value") {
+		mappedCapture = "after";
+	}
+	else if (id == "usc" && capture == "title") {
+		mappedCapture = "before";
+	}
+	else if ((id == "usc" || id == "ncgs") && capture == "section") {
+		mappedCapture = "after";
+	}
+	if (!mappedCapture) {
+		return spec;
+	}
+	return {
+		...spec,
+		capture: mappedCapture
+	};
+}
+
+function normalizeLegacyTemplateSpec(spec) {
+	let normalizers = spec.normalizers;
+	if (!Array.isArray(normalizers) || !normalizers.includes("prefix-sec")) {
+		return spec;
+	}
+	let next = {
+		...spec,
+		defaultLocatorType: spec.defaultLocatorType || "section"
+	};
+	next.normalizers = normalizers.filter(
+		normalizer => !["trim", "strip-leading-labels", "normalize-spaces", "prefix-sec"].includes(normalizer)
+	);
+	if (!next.normalizers.length) {
+		delete next.normalizers;
+	}
+	return next;
 }
 
 function validateTemplateSpec(template, path, errors) {
@@ -337,29 +448,31 @@ function validateTemplateSpec(template, path, errors) {
 			}
 		}
 	}
+	if (template.defaultLocatorType !== undefined && !DEFAULT_LOCATOR_TYPES[template.defaultLocatorType]) {
+		errors.push(`${path}.defaultLocatorType references unknown default type '${template.defaultLocatorType}'.`);
+	}
 }
 
-function compilePattern(pattern) {
-	if (!pattern.regex) {
-		throw new Error("Missing regex text");
+function parseMacroInput(input, { requireComplete = false } = {}) {
+	let rawInput = input || "";
+	if (requireComplete && !/\s$/.test(rawInput)) {
+		return null;
 	}
-	return new RegExp(pattern.regex, pattern.flags || "");
-}
-
-function collectCaptures(match) {
-	let captures = {};
-	for (let i = 1; i < match.length; i++) {
-		captures[String(i)] = match[i];
+	let slashIndex = rawInput.indexOf("\\");
+	if (slashIndex == -1) {
+		return null;
 	}
-	if (match.groups) {
-		Object.assign(captures, match.groups);
+	let segment = rawInput.slice(slashIndex + 1).trim();
+	if (!segment) {
+		return null;
 	}
-	return captures;
+	return { rawInput, segment };
 }
 
 function resolveTemplateSpec(template, captures, defaultCaptureName) {
 	let value;
 	let normalizers = [];
+	let defaultLocatorType = "";
 	if (typeof template == "string") {
 		if (/\{[A-Za-z0-9_.:-]+\}|<[A-Za-z0-9_.:-]+>/.test(template)) {
 			value = interpolateTemplate(template, captures);
@@ -376,6 +489,7 @@ function resolveTemplateSpec(template, captures, defaultCaptureName) {
 	}
 	else if (template && typeof template == "object" && !Array.isArray(template)) {
 		normalizers = template.normalizers || [];
+		defaultLocatorType = template.defaultLocatorType || "";
 		if ("value" in template) {
 			value = template.value;
 		}
@@ -390,6 +504,7 @@ function resolveTemplateSpec(template, captures, defaultCaptureName) {
 	if (value === undefined || value === null) {
 		return value;
 	}
+	value = applyDefaultLocatorType(value, defaultLocatorType);
 	return applyNormalizers(value, normalizers);
 }
 
@@ -399,6 +514,19 @@ function buildURI(uriConfig, captures) {
 		values[name] = resolveTemplateSpec(template, captures, name);
 	}
 	return interpolateTemplate(uriConfig.template, { ...captures, ...values });
+}
+
+function applyDefaultLocatorType(value, defaultLocatorType) {
+	let locatorType = DEFAULT_LOCATOR_TYPES[defaultLocatorType];
+	let result = value == null ? "" : String(value).trim().replace(/\s+/g, " ");
+	if (!locatorType || !locatorType.prefix || !result || hasExplicitLocatorType(result)) {
+		return result;
+	}
+	return `${locatorType.prefix} ${result}`;
+}
+
+function hasExplicitLocatorType(value) {
+	return /^\s*(?:\u00A7{1,2}|secs?\.?|sections?|r\.?|rules?|paras?\.?|paragraphs?|p\.?|pp\.?|pages?)(?=\s|\d|$)/i.test(value);
 }
 
 function clone(value) {

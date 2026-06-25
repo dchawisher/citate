@@ -121,6 +121,13 @@ Implementation:
 - `styles/litigation-indigo.csl` prints statute and regulation code titles as
   stored, rather than requesting `form="short"`, so values such as `N.C.G.S.`
   do not fall through abbreviation-key normalization.
+- `Zotero.Item.prototype.updateDisplayTitle()` uses the same section formatter
+  to synthesize fallback display titles for statute and regulation items with no
+  title/name of act, in the form `codeNumber code rendered-section`. Item-tree
+  titles and citation-dialog bubbles both read this shared display title.
+- `Zotero.Utilities.Item.itemFromCSLJSON()` refreshes the display title after
+  mapping CSL JSON into a `Zotero.Item`, so unsaved embedded citation surrogates
+  get the same fallback in citation-dialog bubbles.
 
 Input rules:
 
@@ -164,8 +171,9 @@ Regression coverage:
 - `test/tests/citeTest.js` has focused Juris-Lit legal-section fixtures covering
   singular hyphenated sections, comma lists, en dash ranges, typed section and
   rule labels, secondary punctuation compaction, no-common-prefix fallback, and
-  the regulation path.
-- Sandbox-safe checks used for this change were JavaScript syntax checks,
+  the regulation path. It also covers fallback display titles for statute and
+  regulation items with no title/name of act.
+- Sandbox-safe checks used for this change family are JavaScript syntax checks,
   `git diff --check`, and a direct Node VM smoke test of
   `CSL.Util.LegalSectionFormatter`.
 - The full focused Zotero cite test is display-bound in the Codex sandbox; the
@@ -182,15 +190,33 @@ library. Macro definitions are stored in SQLite `settings` rows with
 `setting='jurisLitCitationMacro'`; built-in NCGS and USC definitions are seeded
 there so they are visible and editable from Cite preferences.
 
-Definitions are regex-backed JSON objects. They include an ID, label, enabled
-state, examples, regex patterns, item type, CSL field templates, deterministic
-URI template, normalizers, and priority. The macro engine itself is item-type
-agnostic: item type is used only to validate which CSL fields can be written for
-that source. Normalizers are generic reusable transforms and can be applied to
-any captured value before it is written to any configured field. The built-ins
-include whitespace trimming, leading-label stripping, internal-space
-normalization, and `sec. ` prefixing; NCGS and USC use the `sec. ` normalizer
-for their stored `section` fields, while future rule macros can omit it.
+Definitions are literal-trigger objects editable from a structured Cite
+preferences form, with JSON import/export and an advanced JSON drawer retained
+for bulk edits. The form uses the same family/type grouping and jurisdiction
+labels as the item pane. Its CSL field mapping table uses item-pane field labels,
+dropdown value sources, and a default locator type picker for captured text
+instead of free-form JSON fragments. Definitions include an ID, label, enabled
+state, examples, trigger text, item-pane family/type, jurisdiction, CSL field
+templates, deterministic URI template, URI placeholder transforms, and priority.
+The macro engine itself is item-type agnostic: item type is used only to
+validate which CSL fields can be written for that source, while `type` stores
+the CSL type sent to citeproc.
+
+At runtime the citation dialog treats text beginning with `\` as a possible
+macro. When the user completes the segment with a trailing space or Enter, the
+engine searches the segment for the literal trigger text. Text before the
+trigger is exposed as the `before` capture, and text after the trigger is
+exposed as the `after` capture. Macro definitions can map either capture to a
+CSL field or leave it disabled; no trigger regex is maintained.
+
+A top-level `jurisdiction` value is promoted into the CSL `jurisdiction` field,
+so macro definitions can set `us`, `us:nc`, or a court-specific key through the
+same typeahead used elsewhere in the item pane. Captured CSL fields can specify a
+`defaultLocatorType` such as `section`, `rule`, `paragraph`, or `page`; the
+default label is added only when the typed text does not already specify one.
+URI fields keep the template and URI-component escaping controls, because their
+job is deterministic embedded-source identity rather than user-facing field
+content.
 
 The v1 trigger surface is the citation dialog. Typing examples such as
 `\ncgs90-21.11`, `\ncgs 90-21.11`, or `\42usc1983` and pressing Enter creates or
@@ -203,8 +229,8 @@ Built-in source templates:
 
 | Macro | CSL item data |
 | --- | --- |
-| `ncgs` | `type: "legislation"`, `container-title: "N.C.G.S."`, `section: "sec. <section>"` |
-| `usc` | `type: "legislation"`, `volume: "<title>"`, `container-title: "U.S.C."`, `section: "sec. <section>"` |
+| `ncgs` | `itemType: "statute"`, `type: "legislation"`, `trigger: "ncgs"`, `jurisdiction: "us:nc"`, `container-title: "N.C.G.S."`, `after -> section` |
+| `usc` | `itemType: "statute"`, `type: "legislation"`, `trigger: "usc"`, `jurisdiction: "us"`, `before -> volume`, `container-title: "U.S.C."`, `after -> section` |
 
 Embedded macro sources are registered through the integration session's
 embedded-item maps before preview, sort, refresh, and final field serialization.

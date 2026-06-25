@@ -370,6 +370,46 @@ describe("Zotero.Cite", function () {
 				"N.C. Admin. Code 10A NCAC 13B .0101"
 			);
 		});
+
+		it("should synthesize statute display titles from code and formatted section", async function () {
+			var item = new Zotero.Item("statute");
+			item.setField("code", "N.C.G.S.");
+			item.setField("section", "90-21.11");
+			await item.saveTx();
+
+			assert.equal(item.getDisplayTitle(), "N.C.G.S. \u00a7 90-21.11");
+		});
+
+		it("should include code numbers in fallback statute display titles", async function () {
+			var item = new Zotero.Item("statute");
+			item.setField("codeNumber", "42");
+			item.setField("code", "U.S.C.");
+			item.setField("section", "1983");
+			await item.saveTx();
+
+			assert.equal(item.getDisplayTitle(), "42 U.S.C. \u00a7 1983");
+		});
+
+		it("should synthesize regulation display titles from code and formatted rule section", async function () {
+			var item = new Zotero.Item("regulation");
+			item.setField("code", "N.C. Admin. Code");
+			item.setField("section", "r. 10A NCAC 13B .0101");
+			await item.saveTx();
+
+			assert.equal(item.getDisplayTitle(), "N.C. Admin. Code 10A NCAC 13B .0101");
+		});
+
+		it("should synthesize display titles for unsaved legal-source surrogates", function () {
+			var item = new Zotero.Item;
+			Zotero.Utilities.Item.itemFromCSLJSON(item, {
+				id: "juris-lit-unsaved-source-display-title-test",
+				type: "legislation",
+				"container-title": "N.C.G.S.",
+				section: "90-21.11"
+			});
+
+			assert.equal(item.getDisplayTitle(), "N.C.G.S. \u00a7 90-21.11");
+		});
 	});
 
 	describe("Juris-Lit legal sections", function () {

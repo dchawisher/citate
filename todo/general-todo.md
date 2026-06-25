@@ -2,6 +2,7 @@ Pick a todo starting from the top, move it to in progress, fix it, and when I co
 
 NOT STARTED:
 
+Citation macro expansion from the main Word editing surface: detect completed `\...` macro tokens typed directly in Word, send the macro text to Zotero through the Word integration, reuse the citation macro engine to insert the embedded source/citation field, and remove the typed token. Start with conversion on trailing space/Enter rather than globally hijacking the `\` key.
 
 
 Citation macros. (Ask me about this.)
@@ -11,6 +12,8 @@ Collection-associated snapshots??
 Improve abbreviations filter (ask me about this)
 
 Workspaces storage v2: move workspaces from a JSON tree in `settings` into dedicated SQLite tables beside collections, with explicit workspace nodes, ordering, and collection references.
+
+Eventually nice to have: Juris-M-style collapsing for consecutive citations to related statute/regulation sources. Juris-M appears to do this through related-item/`seeAlso` parallel-citation machinery plus CSL-M `parallel-*` style markers, not by automatically merging adjacent unrelated items. For Juris-Lit, investigate restoring related items into citeproc `seeAlso`, adding safe parallel markers to legislation/regulation source groups, and deciding whether related sections should render as comma-separated parallels or as a compact `§§ 90-21.11–21.12` range.
 
 IN PROGRESS:
 

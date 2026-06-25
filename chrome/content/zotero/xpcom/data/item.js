@@ -935,6 +935,49 @@ function getCaseDocumentTitlePrefix(item) {
 	return documentName || documentNumber || "";
 }
 
+function getLegalSectionDisplayText(section) {
+	if (!section) {
+		return "";
+	}
+
+	let formattedSection;
+	let CSL = Zotero.CiteProc && Zotero.CiteProc.CSL;
+	if (CSL && CSL.Util && CSL.Util.LegalSectionFormatter) {
+		formattedSection = CSL.Util.LegalSectionFormatter.format(section);
+	}
+	else {
+		formattedSection = {
+			value: ("" + section)
+				.replace(/^\s*(?:\u00a7{1,2}|(?:secs?|sections?)\.?)\s*/i, "")
+				.trim(),
+			label: "section",
+			plural: /[,\u2013]/.test(section)
+		};
+	}
+
+	let label = "";
+	if (formattedSection.label === "section") {
+		label = formattedSection.plural ? "\u00a7\u00a7" : "\u00a7";
+	}
+	else if (formattedSection.label === "paragraph") {
+		label = formattedSection.plural ? "\u00b6\u00b6" : "\u00b6";
+	}
+	else if (formattedSection.label !== "rule" && CSL && CSL.STATUTE_SUBDIV_STRINGS_REVERSE) {
+		label = CSL.STATUTE_SUBDIV_STRINGS_REVERSE[formattedSection.label] || "";
+	}
+
+	return [label, formattedSection.value].filter(Boolean).join(" ");
+}
+
+function getLegalSourceDisplayTitle(item) {
+	let parts = [
+		item.getField('codeNumber'),
+		item.getField('code'),
+		getLegalSectionDisplayText(item.getField('section'))
+	];
+	return parts.filter(Boolean).join(' ');
+}
+
 
 /**
  * Update the generated display title from the loaded data
@@ -947,6 +990,8 @@ Zotero.Item.prototype.updateDisplayTitle = function () {
 	var itemTypeLetter = Zotero.ItemTypes.getID('letter');
 	var itemTypeInterview = Zotero.ItemTypes.getID('interview');
 	var itemTypeCase = Zotero.ItemTypes.getID('case');
+	let itemTypeStatute = Zotero.ItemTypes.getID('statute');
+	let itemTypeRegulation = Zotero.ItemTypes.getID('regulation');
 	let itemTypeAnnotation = Zotero.ItemTypes.getID('annotation');
 	
 	var creatorTypeAuthor = Zotero.CreatorTypes.getID('author');
@@ -1040,6 +1085,9 @@ Zotero.Item.prototype.updateDisplayTitle = function () {
 			
 			title = '[' + strParts.join(', ') + ']';
 		}
+	}
+	else if (title === "" && (itemTypeID == itemTypeStatute || itemTypeID == itemTypeRegulation)) {
+		title = getLegalSourceDisplayTitle(this);
 	}
 	else if (itemTypeID == itemTypeAnnotation) {
 		// Build annotation title from text and comment

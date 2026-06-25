@@ -330,13 +330,13 @@
 					input.style.width = Utils.getContentWidth(input) + 'px';
 				}
 				input.classList.toggle("empty", input.value.length == 0);
-				Utils.notifyDialog("handle-input", { query: input.value, eventType: "input" });
+				Utils.notifyDialog("handle-input", { query: input.value, eventType: "input", input });
 			});
 			input.addEventListener("keydown", e => this._onInputKeydown(input, e));
 			input.addEventListener("focus", (_) => {
 				// When input is re-focused, tell citationDialog that search can be rerun
 				// without debounce
-				Utils.notifyDialog("handle-input", { query: input.value, eventType: "focus" });
+				Utils.notifyDialog("handle-input", { query: input.value, eventType: "focus", input });
 			});
 			input.addEventListener("blur", async (event) => {
 				// record this input as last focused if it's not empty OR if the focus left bubbleInput altogether

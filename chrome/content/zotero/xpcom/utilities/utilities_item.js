@@ -496,6 +496,10 @@ var Utilities_Item = {
 				}
 			}
 		}
+
+		if (isZoteroItem && item.updateDisplayTitle) {
+			item.updateDisplayTitle();
+		}
 	},
 
 	/**

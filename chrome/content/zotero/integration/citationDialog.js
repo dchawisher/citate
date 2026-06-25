@@ -1150,7 +1150,14 @@ const IOManager = {
 
 	init() {
 		// handle input receiving focus or something being typed
-		doc.addEventListener("handle-input", ({ detail: { query, eventType } }) => this._handleInput({ query, eventType }));
+		doc.addEventListener("handle-input", async ({ detail: { query, eventType, input } }) => {
+			try {
+				await this._handleInput({ query, eventType, input });
+			}
+			catch (e) {
+				Zotero.logError(e);
+			}
+		});
 		// handle input keypress on an input of bubbleInput. It's handled here and not in bubbleInput
 		// because we may need to set a locator or add a pre-selected item to the citation
 		doc.addEventListener("input-enter", async ({ detail: { input } }) => {
@@ -1617,7 +1624,7 @@ const IOManager = {
 		}
 	},
 
-	async _handleMacroInput(input) {
+	async _handleMacroInput(input, { requireComplete = false, consumeUnmatched = true } = {}) {
 		if (!DIALOG_STATE.isCitingItems() || accepted || !input?.value) {
 			return false;
 		}
@@ -1625,9 +1632,9 @@ const IOManager = {
 		if (!looksLikeMacro) {
 			return false;
 		}
-		let match = await JurisLitCitationMacros.matchInput(input.value);
+		let match = await JurisLitCitationMacros.matchInput(input.value, { requireComplete });
 		if (!match) {
-			return true;
+			return consumeUnmatched;
 		}
 
 		let index = _id("bubble-input").getFutureBubbleIndex();
@@ -1702,7 +1709,7 @@ const IOManager = {
 		PopupsHandler.openItemDetails(bubbleItem, Helpers.buildItemDescription(topLevelItem));
 	},
 
-	_handleInput({ query, eventType }) {
+	async _handleInput({ query, eventType, input }) {
 		// Special case: if one types a number after adding a new item, add that
 		// as a page locator to that item.
 		if (this._justAddedBubbles) {
@@ -1716,6 +1723,9 @@ const IOManager = {
 			}
 		}
 		if (DIALOG_STATE.isCitingItems() && JurisLitCitationMacros.looksLikeInput(query)) {
+			if (/\s$/.test(query) && await this._handleMacroInput(input, { requireComplete: true, consumeUnmatched: false })) {
+				return;
+			}
 			query = "";
 			if (query == SearchHandler.searchValue) {
 				return;
