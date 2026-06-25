@@ -550,6 +550,10 @@ Current design:
 - Document Preferences store a per-document override.
 - A blank per-document value means "do not use a style; fall back to Word
   small-caps formatting."
+- URL wrapping inserts zero-width breakpoints in citation URLs. Plain text uses
+  literal U+200B; rich RTF citation text uses `{\uc0\u8203}` so Word does not
+  read the UTF-8 bytes as visible `â€‹` mojibake. RTF URL chunks are also wrapped
+  in `\noproof` so Word's automatic hyphenation does not split inside URLs.
 - Table of Authorities generation is document-level and opt-in.
 - When enabled, cases are marked as Word category 1 and book sections as Word
   category 5.

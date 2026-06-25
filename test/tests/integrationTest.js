@@ -212,6 +212,7 @@ describe("Zotero.Integration", function () {
 		 */
 		setText: function (text, isRich, smallCapsStyleName) {
 			this.text = text;
+			this.isRich = isRich;
 			this.smallCapsStyleName = smallCapsStyleName;
 		},
 		/**
@@ -419,6 +420,50 @@ describe("Zotero.Integration", function () {
 		addEditCitationSpy.restore();
 	});
 	
+	describe('#formatCitationURLs', function () {
+		it('should encode zero-width URL breakpoints for RTF output', function () {
+			let url = 'canons.sog.unc.edu/2019/09/chapter-160d-zoning-legislation.';
+
+			assert.equal(
+				Zotero.Integration.formatCitationURLs(url, 'minimal'),
+				'canons.sog.unc.edu/\u200B2019/\u200B09/\u200Bchapter-160d-zoning-legislation.'
+			);
+
+			let rtfURL = Zotero.Integration.formatCitationURLs(`{\\i ${url}}`, 'minimal', { rtf: true });
+			assert.include(rtfURL, '{\\noproof canons.sog.unc.edu/{\\uc0\\u8203}2019/{\\uc0\\u8203}09/{\\uc0\\u8203}chapter-160d-zoning-legislation}.');
+			assert.notInclude(rtfURL, '\u200B');
+		});
+	});
+
+	describe("Field", function () {
+		describe('#setText', function () {
+			it('should keep URL breakpoints RTF-safe when writing rich text', async function () {
+				let originalSession = Zotero.Integration.currentSession;
+				let docField = new DocumentPluginDummy.Field(new DocumentPluginDummy.Document(), 0);
+				let field = new Zotero.Integration.Field(docField);
+				let text = '{\\i canons.sog.unc.edu/2019/09/chapter-160d-zoning-legislation}';
+				Zotero.Integration.currentSession = {
+					outputFormat: 'rtf',
+					data: {
+						prefs: {
+							urlWrapping: 'minimal'
+						}
+					}
+				};
+
+				try {
+					await field.setText(text);
+					assert.isTrue(docField.isRich);
+					assert.include(docField.text, '{\\noproof canons.sog.unc.edu/{\\uc0\\u8203}2019/{\\uc0\\u8203}09/{\\uc0\\u8203}chapter-160d-zoning-legislation}');
+					assert.notInclude(docField.text, '\u200B');
+				}
+				finally {
+					Zotero.Integration.currentSession = originalSession;
+				}
+			});
+		});
+	});
+
 	describe('Interface', function () {
 		describe('#execCommand', function () {
 			var setDocumentDataSpy;

@@ -248,11 +248,12 @@ Zotero.Integration = new function () {
 		}
 	};
 
-	this.formatCitationURLs = function (text, mode) {
+	this.formatCitationURLs = function (text, mode, options = {}) {
 		if (!text || !URL_WRAPPING_MODES.has(mode)) {
 			return text;
 		}
 
+		let breakPoint = options.rtf ? "{\\uc0\\u8203}" : ZERO_WIDTH_SPACE;
 		const urlPattern = /\b(?:https?:\/\/)?(?:www\.)?[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+(?:\/[^\s<>"{}\\]*)?/gi;
 		return text.replace(urlPattern, (match, offset, fullText) => {
 			let prefix = fullText.slice(Math.max(0, offset - 12), offset).toLowerCase();
@@ -274,10 +275,17 @@ Zotero.Integration = new function () {
 				.replace(/^https?:\/\//i, "")
 				.replace(/^www\./i, "");
 
+			let wrappedURL;
 			if (mode === "aggressive") {
-				return Array.from(url).map(char => char + ZERO_WIDTH_SPACE).join("") + trailing;
+				wrappedURL = Array.from(url).map(char => char + breakPoint).join("");
 			}
-			return url.replace(/([/_])/g, `$1${ZERO_WIDTH_SPACE}`) + trailing;
+			else {
+				wrappedURL = url.replace(/([/_])/g, `$1${breakPoint}`);
+			}
+			if (options.rtf) {
+				wrappedURL = `{\\noproof ${wrappedURL}}`;
+			}
+			return wrappedURL + trailing;
 		});
 	};
 	
@@ -3474,9 +3482,10 @@ Zotero.Integration.Field = class {
 		this._text = null;
 		var isRich = false;
 		let urlWrapping = Zotero.Integration.currentSession.data?.prefs?.[URL_WRAPPING_PREF];
-		text = Zotero.Integration.formatCitationURLs(text, urlWrapping);
+		let isRTFOutput = Zotero.Integration.currentSession.outputFormat == "rtf" && text.includes("\\");
+		text = Zotero.Integration.formatCitationURLs(text, urlWrapping, { rtf: isRTFOutput });
 		// If RTF wrap with RTF tags
-		if (Zotero.Integration.currentSession.outputFormat == "rtf" && text.includes("\\")) {
+		if (isRTFOutput) {
 			if (text.substr(0,5) != "{\\rtf") {
 				text = "{\\rtf "+text+"}";
 			}
