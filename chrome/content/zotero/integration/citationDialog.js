@@ -35,6 +35,7 @@ var Helpers, SearchHandler, PopupsHandler, KeyboardHandler;
 
 const ITEM_LIST_MAX_ITEMS = 50;
 const SEARCH_TIMEOUT = 250;
+const JURIS_LIT_CITATION_FORM_KEY = "juris-lit-form";
 var NUMERIC_LOCATOR_TIMEOUT = 500; // exposed to tests
 
 var { CitationDialogHelpers } = ChromeUtils.importESModule('chrome://zotero/content/integration/citationDialog/helpers.mjs');
@@ -731,7 +732,9 @@ class LibraryLayout extends Layout {
 					this._scrollItemTreeToRow(row.id, rowTopBeforeRefresh);
 					// move focus to bubble-input after virtualized-table steals focus on double-click
 					setTimeout(() => {
-						_id("bubble-input").refocusInput();
+						if (_id("itemDetails").state !== "open") {
+							_id("bubble-input").refocusInput();
+						}
 						doc.querySelector("#item-tree-container").classList.remove("no-focus-ring");
 					}, 5);
 				});
@@ -1288,7 +1291,7 @@ const IOManager = {
 		_id("accept-button").disabled = !CitationDataManager.items.length;
 	},
 
-	async addItemsToCitation(items, { noInputRefocus, index } = { index: null }) {
+	async addItemsToCitation(items, { noInputRefocus, index = null, skipAutoOpenDetails = false } = {}) {
 		Zotero.debug(`Citation Dialog: adding ${items.length} items to the citation`);
 		if (accepted || SearchHandler.searching) return;
 		if (!Array.isArray(items)) {
@@ -1356,7 +1359,10 @@ const IOManager = {
 		this.updateBubbleInput();
 		// Always refresh items list to make sure the opened and selected items are up to date
 		await currentLayout.refreshItemsList();
-		if (!noInputRefocus) {
+		if (DIALOG_STATE.isCitingItems() && !skipAutoOpenDetails && bubbleItems.length == 1) {
+			this._openItemDetailsPopup(bubbleItems[0].dialogReferenceID, { autoOpen: true });
+		}
+		else if (!noInputRefocus) {
 			_id("bubble-input").refocusInput();
 		}
 		dialogNotPristine();
@@ -1649,7 +1655,7 @@ const IOManager = {
 		}
 		this.updateBubbleInput();
 		await currentLayout.refreshItemsList();
-		_id("bubble-input").refocusInput();
+		this._openItemDetailsPopup(bubbleItem.dialogReferenceID, { autoOpen: true });
 		dialogNotPristine();
 		return true;
 	},
@@ -1700,13 +1706,13 @@ const IOManager = {
 		dialogNotPristine();
 	},
 
-	_openItemDetailsPopup(dialogReferenceID) {
+	_openItemDetailsPopup(dialogReferenceID, options = {}) {
 		let bubbleItem = CitationDataManager.getItem({ dialogReferenceID });
 		let topLevelItem = bubbleItem.item;
 		if (DIALOG_STATE.isAddingAnnotations()) {
 			topLevelItem = bubbleItem.item.topLevelItem;
 		}
-		PopupsHandler.openItemDetails(bubbleItem, Helpers.buildItemDescription(topLevelItem));
+		PopupsHandler.openItemDetails(bubbleItem, Helpers.buildItemDescription(topLevelItem), options);
 	},
 
 	async _handleInput({ query, eventType, input }) {
@@ -1955,6 +1961,7 @@ class BubbleItem {
 		this.suffix = citationItem.suffix;
 		this.prefix = citationItem.prefix;
 		this.suppressAuthor = citationItem["suppress-author"];
+		this.citationForm = citationItem[JURIS_LIT_CITATION_FORM_KEY];
 		
 		this.bubbleString = "";
 		this.selected = false;
@@ -1991,6 +1998,9 @@ class BubbleItem {
 		}
 		if (this.suppressAuthor) {
 			citationItem["suppress-author"] = this.suppressAuthor;
+		}
+		if (this.citationForm) {
+			citationItem[JURIS_LIT_CITATION_FORM_KEY] = this.citationForm;
 		}
 		if (this.cslItemData) {
 			citationItem.itemData = this.cslItemData;

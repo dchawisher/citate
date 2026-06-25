@@ -2,9 +2,9 @@ Pick a todo starting from the top, move it to in progress, fix it, and when I co
 
 NOT STARTED:
 
-Need to be able to specify, at cite time, if the full or short form should be used over the id. or short form.
+Spacing of locators, parenthetical locators (§ 90-21.11(a)), and macros re same.
 
-URL in bibliographic form should work exactly like url in in-text citation forms (no proof, zero-width spaces, stripping, etc.)
+Dedupe of macro cites.
 
 Citation macro expansion from the main Word editing surface: detect completed `\...` macro tokens typed directly in Word, send the macro text to Zotero through the Word integration, reuse the citation macro engine to insert the embedded source/citation field, and remove the typed token. Start with conversion on trailing space/Enter rather than globally hijacking the `\` key.
 
@@ -20,6 +20,8 @@ Eventually nice to have: Juris-M-style collapsing for consecutive citations to r
 IN PROGRESS:
 
 DONE:
+
+Need to be able to specify, at cite time, if the full form should be used or the id form should be avoided. A little "form" dropdown that has "default" "use full" and "avoid id." Be attentive to style so it looks like the locator type dropdown. it should be to the right of the omit author checkbox. Also in the cite dialog, when a cite is added to the list, it should be added in UI expanded form and the cursor should go into the locator field. enter or tab to get out of it, then enter again to commit the cite.
 
 Per-document hereinafter.
 

@@ -161,6 +161,22 @@ describe("Zotero.Cite", function () {
 			return output;
 		}
 
+		async function previewLitigationCaseCluster(item, citationItems) {
+			var style = Zotero.Styles.get("http://juris-m.github.io/styles/litigation-indigo");
+			assert.isOk(style);
+
+			var cslEngine = style.getCiteProc("en-US", "text");
+			var citation = {
+				citationItems: citationItems.map(citationItem => Object.assign({ id: item.id }, citationItem)),
+				properties: {
+					noteIndex: 1
+				}
+			};
+			var output = cslEngine.previewCitationCluster(citation, [], [], "text");
+			cslEngine.free();
+			return output;
+		}
+
 		it("should render vendor-neutral cases without a court-date tail", async function () {
 			var item = new Zotero.Item("case");
 			item.setField("caseName", "State v. Example");
@@ -173,6 +189,30 @@ describe("Zotero.Cite", function () {
 			var output = await previewLitigationCase(item);
 
 			assert.equal(output, "State v. Example, 2024 NC 10");
+		});
+
+		it("should honor cite-time full and avoid-id form overrides", async function () {
+			var item = new Zotero.Item("case");
+			item.setField("caseName", "State v. Example");
+			item.setField("shortTitle", "Example Short");
+			item.setField("callNumber", "2024 NC 10");
+			item.setField("jurisdiction", "us:nc");
+			item.setField("court", "supreme.court");
+			item.setField("dateDecided", "2024-01-05");
+			await item.saveTx();
+
+			assert.equal(
+				await previewLitigationCaseCluster(item, [{}, {}]),
+				"State v. Example, 2024 NC 10; Id."
+			);
+			assert.equal(
+				await previewLitigationCaseCluster(item, [{}, { "juris-lit-form": "avoid-id" }]),
+				"State v. Example, 2024 NC 10; Example Short, 2024 NC 10"
+			);
+			assert.equal(
+				await previewLitigationCaseCluster(item, [{}, { "juris-lit-form": "full" }]),
+				"State v. Example, 2024 NC 10; State v. Example, 2024 NC 10"
+			);
 		});
 
 		it("should attach locators to litigation document prefixes", async function () {

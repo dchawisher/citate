@@ -7534,6 +7534,13 @@ CSL.Engine.prototype.processCitationCluster = function (citation, citationsPre, 
                             }
                         }
                     }
+                    if (item[1]["juris-lit-form"] === "full") {
+                        item[1].position = CSL.POSITION_FIRST;
+                        item[1]["near-note"] = false;
+                    } else if (item[1]["juris-lit-form"] === "avoid-id"
+                            && (item[1].position === CSL.POSITION_IBID || item[1].position === CSL.POSITION_IBID_WITH_LOCATOR)) {
+                        item[1].position = CSL.POSITION_SUBSEQUENT;
+                    }
                     if (onecitation.properties.noteIndex) {
                         var note_distance = parseInt(onecitation.properties.noteIndex, 10) - parseInt(last_ref[last_id], 10);
                         if (item[1].position !== CSL.POSITION_FIRST 

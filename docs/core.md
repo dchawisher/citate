@@ -240,6 +240,28 @@ Table-of-Authorities generation canonicalizes CSL item-type aliases to Zotero
 item types for category mapping. For example, CSL `legislation` maps to Zotero
 `statute`, `legal_case` maps to `case`, and `chapter` maps to `bookSection`.
 
+## Cite-Time Form Overrides
+
+Date: 2026-06-25
+
+The citation dialog item-details popup includes a Juris-Lit `Form` dropdown
+beside `Omit Author`. The values serialize on the citation item as
+`juris-lit-form`:
+
+- empty/default: citeproc chooses the normal first, short, or `Id.` form.
+- `full`: force that citation item to render with the full first-citation form.
+- `avoid-id`: keep normal subsequent short-form behavior, but suppress the
+  `Id.`/`Ibid.` position for that cite.
+
+The override is citation-time data only. It is intentionally stored on the
+embedded citation item and preserved by Word field serialization, not on the
+library item.
+
+When a single cite is added in the citation dialog, Juris-Lit opens the real
+item-details popup immediately and focuses the locator field. Pressing Enter or
+Tab from that auto-opened locator field closes the popup and returns focus to
+the citation input, so a second Enter accepts the citation.
+
 ## Litigation Indigo Style Audit
 
 This audit maps each CSL item type in Zotero's schema to the current

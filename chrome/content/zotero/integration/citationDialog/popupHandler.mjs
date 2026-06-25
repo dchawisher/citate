@@ -34,6 +34,8 @@ export class CitationDialogPopupsHandler {
 		this.discardItemDetailsEdits = false;
 		this.itemDetailsWhenOpened = {};
 		this.itemDetailsTimeOpened = null;
+		this.autoOpenedItemDetails = false;
+		this.refocusInputAfterDetailsClose = false;
 
 		this.dialogState = dialogState;
 
@@ -51,6 +53,7 @@ export class CitationDialogPopupsHandler {
 		});
 		// Update bubbles in citation dialog as one makes edits
 		this._getNode("#itemDetails").addEventListener("input", this.handleItemDetailsChange.bind(this));
+		this._getNode("#itemDetails").addEventListener("change", this.handleItemDetailsChange.bind(this));
 
 		this._getNode("#itemDetails").addEventListener("popupshown", this.handleItemDetailsShown.bind(this));
 		this._getNode("#itemDetails").addEventListener("popuphidden", this.handleItemDetailsClosure.bind(this));
@@ -87,8 +90,10 @@ export class CitationDialogPopupsHandler {
 		}, true);
 	}
 
-	openItemDetails(bubbleItem, itemDescription) {
+	openItemDetails(bubbleItem, itemDescription, { autoOpen = false } = {}) {
 		this.bubbleItem = bubbleItem;
+		this.autoOpenedItemDetails = autoOpen;
+		this.refocusInputAfterDetailsClose = false;
 
 		let bubble = this._getNode(`[dialogReferenceID='${this.bubbleItem.dialogReferenceID}']`);
 		let bubbleRect = bubble.getBoundingClientRect();
@@ -123,7 +128,8 @@ export class CitationDialogPopupsHandler {
 			locator: bubbleItem.locator,
 			prefix: bubbleItem.prefix,
 			suffix: bubbleItem.suffix,
-			suppressAuthor: bubbleItem.suppressAuthor
+			suppressAuthor: bubbleItem.suppressAuthor,
+			citationForm: bubbleItem.citationForm
 		};
 		// add locator labels if they don't exist yet
 		if (this._getNode("#label").childElementCount == 0) {
@@ -147,12 +153,13 @@ export class CitationDialogPopupsHandler {
 		this._getNode("#prefix").value = this.bubbleItem.prefix || "";
 		this._getNode("#suffix").value = this.bubbleItem.suffix || "";
 		this._getNode("#suppress-author").checked = !!this.bubbleItem.suppressAuthor;
+		this._getNode("#citation-form").value = this.bubbleItem.citationForm || "";
 	}
 
 	// do not close the popup within 300ms of opening to account for potential double clicking
 	// on the bubble to open the popup
 	handleItemDetailsClosing(event) {
-		if ((new Date()).getTime() - this.itemDetailsTimeOpened < 300) {
+		if (!this.autoOpenedItemDetails && (new Date()).getTime() - this.itemDetailsTimeOpened < 300) {
 			event.preventDefault();
 			// return focus to the locator
 			this.doc.defaultView.setTimeout(() => {
@@ -169,8 +176,9 @@ export class CitationDialogPopupsHandler {
 	// When item details popup is closed, sync it's data to citationItems
 	handleItemDetailsClosure() {
 		let bubble = this._getNode(`[dialogReferenceID='${this.bubbleItem.dialogReferenceID}']`);
-		if (!bubble) return;
-		bubble.classList.remove("showingDetails");
+		if (bubble) {
+			bubble.classList.remove("showingDetails");
+		}
 		// Restore properties to what they were when popup opened
 		if (this.discardItemDetailsEdits) {
 			this.discardItemDetailsEdits = false;
@@ -179,12 +187,28 @@ export class CitationDialogPopupsHandler {
 			this.bubbleItem.prefix = this.itemDetailsWhenOpened.prefix;
 			this.bubbleItem.suffix = this.itemDetailsWhenOpened.suffix;
 			this.bubbleItem.suppressAuthor = this.itemDetailsWhenOpened.suppressAuthor;
+			this.bubbleItem.citationForm = this.itemDetailsWhenOpened.citationForm;
 			this.itemDetailsWhenOpened = {};
 			this.notifyCitationDialogOfChange();
+		}
+		let refocusInput = this.refocusInputAfterDetailsClose;
+		this.autoOpenedItemDetails = false;
+		this.refocusInputAfterDetailsClose = false;
+		if (refocusInput) {
+			this.doc.defaultView.setTimeout(() => {
+				this._getNode("#bubble-input").refocusInput();
+			});
 		}
 	}
 
 	captureItemDetailsKeyDown(event) {
+		if (this.autoOpenedItemDetails && event.target.id == "locator" && ["Enter", "Tab"].includes(event.key)) {
+			this.refocusInputAfterDetailsClose = true;
+			event.stopPropagation();
+			event.preventDefault();
+			this._getNode("#itemDetails").hidePopup();
+			return;
+		}
 		if (event.key == "Escape") {
 			this.discardItemDetailsEdits = true;
 			event.stopPropagation();
@@ -199,6 +223,7 @@ export class CitationDialogPopupsHandler {
 		this.bubbleItem.prefix = this._getNode("#prefix").value;
 		this.bubbleItem.suffix = this._getNode("#suffix").value;
 		this.bubbleItem.suppressAuthor = this._getNode("#suppress-author").checked;
+		this.bubbleItem.citationForm = this._getNode("#citation-form").value || null;
 		this.notifyCitationDialogOfChange();
 	}
 

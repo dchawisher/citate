@@ -699,11 +699,24 @@
 						border: none;
 						box-shadow: 0px 0.5px 2.5px 0px rgba(0, 0, 0, 0.3);
 					}
-					#suppress-author-container {
+					#cite-options-container {
 						// undo input's left margin to align checkbox with inputs
 						margin-left: -3px;
+						align-items: center;
+						gap: 12px;
 					}
-					#label {
+					#suppress-author-container,
+					#citation-form-container {
+						align-items: center;
+					}
+					#citation-form-container {
+						gap: 5px;
+					}
+					#citation-form-container label {
+						white-space: nowrap;
+					}
+					#label,
+					#citation-form {
 						// align <select>'s end with the end of prefix/suffix labels better
 						margin-inline-end: -1px;
 						@media (-moz-platform: macos) {

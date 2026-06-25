@@ -153,9 +153,19 @@
 							
 							<!-- empty div for the left cell, so suppress author appears in the right cell -->
 							<div></div>
-							<div id="suppress-author-container" class="hbox">
-								<input id="suppress-author" type="checkbox"/>
-								<label for="suppress-author" data-l10n-id="integration-citationDialog-details-suppressAuthor"></label>
+							<div id="cite-options-container" class="hbox">
+								<div id="suppress-author-container" class="hbox">
+									<input id="suppress-author" type="checkbox"/>
+									<label for="suppress-author" data-l10n-id="integration-citationDialog-details-suppressAuthor"></label>
+								</div>
+								<div id="citation-form-container" class="hbox">
+									<label for="citation-form" data-l10n-id="integration-citationDialog-details-form">Form</label>
+									<select name="citation-form" id="citation-form" size="0">
+										<option value="" data-l10n-id="integration-citationDialog-details-form-default">Default</option>
+										<option value="full" data-l10n-id="integration-citationDialog-details-form-full">Use full</option>
+										<option value="avoid-id" data-l10n-id="integration-citationDialog-details-form-avoid-id">Avoid Id.</option>
+									</select>
+								</div>
 							</div>
 					</div>
 					<div class="annotation-detail" data-dialog-type="annotations" hidden="true">

@@ -40,6 +40,11 @@ describe("Citation Dialog", function () {
 		while (SearchHandler.searching) {
 			await Zotero.Promise.delay(10);
 		}
+		let itemDetailsPopup = doc.getElementById("itemDetails");
+		if (itemDetailsPopup.state == "open") {
+			itemDetailsPopup.hidePopup();
+			await Zotero.Promise.delay(50);
+		}
 	});
 
 	after(function () {
@@ -171,6 +176,20 @@ describe("Citation Dialog", function () {
 			assert.equal(bubbles.length, 1);
 			assert.equal(bubbles[0].textContent, itemOne.getCreator(0).lastName);
 		});
+
+		it("should open new citation details with focus in the locator field", async function () {
+			await IOManager.addItemsToCitation([itemOne]);
+
+			let popup = dialog.document.getElementById("itemDetails");
+			await Zotero.Promise.delay(50);
+			assert.equal(popup.state, "open");
+			assert.equal(dialog.document.activeElement.id, "locator");
+
+			dialog.document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: "Tab", bubbles: true }));
+			await Zotero.Promise.delay(50);
+			assert.notEqual(popup.state, "open");
+			assert.isTrue(dialog.document.getElementById("bubble-input").contains(dialog.document.activeElement));
+		});
 	
 		it("should remove an item from citation", async function () {
 			await IOManager.addItemsToCitation([itemOne, itemTwo]);
@@ -211,7 +230,7 @@ describe("Citation Dialog", function () {
 			assert.equal(bubbles[0].textContent, surrogateCitedItem.getCreator(0).lastName);
 		});
 	
-		it("should add a locator/suffix/prefix to a bubble", async function () {
+		it("should add a locator/suffix/prefix/form to a bubble", async function () {
 			// add two bubbles for the same item
 			await IOManager.addItemsToCitation([itemOne, itemOne]);
 			assert.equal(CitationDataManager.items.length, 2);
@@ -229,12 +248,15 @@ describe("Citation Dialog", function () {
 			popup.querySelector("#locator").value = "10";
 			popup.querySelector("#suffix").value = "suffix";
 			popup.querySelector("#prefix").value = "prefix";
+			popup.querySelector("#citation-form").value = "avoid-id";
 			popup.querySelector("#prefix").dispatchEvent(new Event('input', { bubbles: true }));
+			popup.querySelector("#citation-form").dispatchEvent(new Event('change', { bubbles: true }));
 	
 			// make sure they are set on the bubbleItem
 			assert.equal(firstBubble.locator, "10");
 			assert.equal(firstBubble.suffix, "suffix");
 			assert.equal(firstBubble.prefix, "prefix");
+			assert.equal(firstBubble.citationForm, "avoid-id");
 			let bubble = dialog.document.querySelector(`.bubble[dialogReferenceID="${firstBubble.dialogReferenceID}"]`);
 			assert.equal(bubble.textContent, "prefix Last_One, p. 10 suffix");
 	
@@ -243,6 +265,7 @@ describe("Citation Dialog", function () {
 			assert.notOk(secondBubble.locator);
 			assert.notOk(secondBubble.suffix);
 			assert.notOk(secondBubble.prefix);
+			assert.notOk(secondBubble.citationForm);
 		});
 	
 		it("should change the order of bubbles", async function () {
@@ -315,6 +338,7 @@ describe("Citation Dialog", function () {
 			bubbleItems[1].suffix = "suffix";
 	
 			bubbleItems[2].suppressAuthor = true;
+			bubbleItems[2].citationForm = "full";
 	
 			// Update io.citation.items and make sure it looks right
 			CitationDataManager.updateCitationObject(true);
@@ -333,7 +357,8 @@ describe("Citation Dialog", function () {
 				},
 				{
 					id: itemTwo.id,
-					"suppress-author": true
+					"suppress-author": true,
+					"juris-lit-form": "full"
 				}
 			];
 			assert.deepEqual(io.citation.citationItems, expected);
