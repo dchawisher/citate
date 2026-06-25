@@ -551,10 +551,13 @@ Current design:
 - Document Preferences store a per-document override.
 - A blank per-document value means "do not use a style; fall back to Word
   small-caps formatting."
-- URL wrapping inserts zero-width breakpoints in citation URLs. Plain text uses
-  literal U+200B; rich RTF citation text uses `{\uc0\u8203}` so Word does not
-  read the UTF-8 bytes as visible `â€‹` mojibake. RTF URL chunks are also wrapped
-  in `\noproof` so Word's automatic hyphenation does not split inside URLs.
+- URL wrapping inserts zero-width breakpoints in citation and bibliography-form
+  URLs. Plain text uses literal U+200B; rich RTF text uses `{\uc0\u8203}` so
+  Word does not read the UTF-8 bytes as visible `â€‹` mojibake. RTF URL chunks
+  are also wrapped in `\noproof` so Word's automatic hyphenation does not split
+  inside URLs. Generated Table-of-Authorities short/long RTF marks use the same
+  formatter, because long marks are generated from bibliography text without
+  passing through the normal field writer.
 - Table of Authorities generation is document-level and opt-in.
 - Category defaults are global integration settings seeded as Zotero `case` ->
   Word category 1, `statute` -> category 2, and `bookSection` -> category 5.

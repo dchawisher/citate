@@ -913,6 +913,55 @@ describe("Zotero.Integration", function () {
 				assert.include(doc.fields[1].toaMarks[0].shortCitation, "385 N.C.");
 			});
 
+			it('should format bibliography-form URLs in Table of Authorities long forms', async function () {
+				var docID = this.test.fullTitle();
+				let webItem = await createDataObject('item', {
+					libraryID: Zotero.Libraries.userLibraryID,
+					itemType: 'webpage',
+					title: 'Chapter 160D Zoning Legislation',
+					websiteTitle: 'Coates Canons',
+					date: '2019-09-01',
+					url: 'https://www.canons.sog.unc.edu/2019/09/chapter-160d_zoning-legislation'
+				});
+				await initDoc(docID, {
+					style: {
+						styleID: "http://juris-m.github.io/styles/litigation-indigo",
+						locale: "en-US",
+						hasBibliography: true,
+						bibliographyStyleHasBeenSet: true
+					},
+					prefs: {
+						noteType: 0,
+						fieldType: "Field",
+						automaticJournalAbbreviations: true,
+						tableOfAuthoritiesEnabled: true,
+						urlWrapping: 'minimal'
+					},
+					authorities: {
+						version: 1,
+						sourceOverrides: {
+							[`uri:${Zotero.URI.getItemURI(webItem)}`]: {
+								category: 5
+							}
+						}
+					}
+				});
+				var doc = applications[docID].doc;
+
+				setAddEditItems(webItem);
+				await execCommand('addEditCitation', docID);
+
+				assert.lengthOf(doc.fields[0].toaMarks, 1);
+				let longCitation = doc.fields[0].toaMarks[0].longCitation;
+				assert.include(
+					longCitation,
+					'{\\noproof canons.sog.unc.edu/{\\uc0\\u8203}2019/{\\uc0\\u8203}09/{\\uc0\\u8203}chapter-160d_{\\uc0\\u8203}zoning-legislation}'
+				);
+				assert.notInclude(longCitation, 'https://');
+				assert.notInclude(longCitation, 'www.');
+				assert.notInclude(longCitation, '\u200B');
+			});
+
 			it('should not add Table of Authorities marks by default', async function () {
 				var docID = this.test.fullTitle();
 				await initDoc(docID);

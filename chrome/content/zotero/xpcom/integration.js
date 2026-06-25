@@ -2924,7 +2924,15 @@ Zotero.Integration.Session.prototype._getTOAShortCitation = function (citationIt
 		properties: {}
 	};
 	Zotero.Cite.getAbbreviation.preloadAbbreviations(this.style, citation);
-	return "{\\rtf " + this.style.makeCitationCluster(citation.citationItems) + "}";
+	return this._formatTOARTFURLs("{\\rtf " + this.style.makeCitationCluster(citation.citationItems) + "}");
+};
+
+Zotero.Integration.Session.prototype._formatTOARTFURLs = function (text) {
+	return Zotero.Integration.formatCitationURLs(
+		text,
+		this.data?.prefs?.[URL_WRAPPING_PREF],
+		{ rtf: true }
+	);
 };
 
 Zotero.Integration.Session.prototype._getTOALongCitation = function (citationItem) {
@@ -2942,7 +2950,7 @@ Zotero.Integration.Session.prototype._getTOALongCitation = function (citationIte
 		cslEngine.updateItems([citationItem.id]);
 		let bibliography = cslEngine.makeBibliography();
 		if (bibliography) {
-			return "{\\rtf " + bibliography[1][0] + "}";
+			return this._formatTOARTFURLs("{\\rtf " + bibliography[1][0] + "}");
 		}
 		let citation = cslEngine.previewCitationCluster(
 			{ citationItems: [{ id: citationItem.id }], properties: {} },
@@ -2950,7 +2958,7 @@ Zotero.Integration.Session.prototype._getTOALongCitation = function (citationIte
 			[],
 			"rtf"
 		);
-		return "{\\rtf " + citation + "}";
+		return this._formatTOARTFURLs("{\\rtf " + citation + "}");
 	}
 	finally {
 		if (cslEngine.free) {
@@ -2962,14 +2970,14 @@ Zotero.Integration.Session.prototype._getTOALongCitation = function (citationIte
 Zotero.Integration.Session.prototype._plainTextToTOARTF = function (text) {
 	text = text == null ? "" : "" + text;
 	if (/^\s*\{\\rtf\b/.test(text)) {
-		return text;
+		return this._formatTOARTFURLs(text);
 	}
 	text = text
 		.replace(/\\/g, "\\\\")
 		.replace(/\{/g, "\\{")
 		.replace(/\}/g, "\\}")
 		.replace(/\r\n|\r|\n/g, "\\line ");
-	return "{\\rtf " + text + "}";
+	return this._formatTOARTFURLs("{\\rtf " + text + "}");
 };
 
 Zotero.Integration.Session.prototype._hashTOAString = function (str) {
