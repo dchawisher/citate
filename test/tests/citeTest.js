@@ -563,6 +563,61 @@ describe("Zotero.Cite", function () {
 		});
 	});
 
+	describe("Juris-Lit citation macros", function () {
+		var {
+			DEFAULT_CITATION_MACROS,
+			buildMacroCitation,
+			matchMacroInput
+		} = ChromeUtils.importESModule("chrome://zotero/content/integration/citationMacrosCore.mjs");
+
+		it("should split compound suffix pinpoints from macro source identity", function () {
+			var match = matchMacroInput(DEFAULT_CITATION_MACROS, "\\ncgs90-21.11(a) ", { requireComplete: true });
+			assert.equal(match.itemData.section, "sec. 90-21.11");
+			assert.equal(match.locator.label, "section");
+			assert.equal(match.locator.locator, "(a)");
+			assert.notInclude(match.uri, "(a)");
+		});
+
+		it("should process matching explicit compound locator labels as pinpoints", function () {
+			var match = matchMacroInput(DEFAULT_CITATION_MACROS, "\\ncgs90-21.11 section (a) ", { requireComplete: true });
+			assert.equal(match.itemData.section, "sec. 90-21.11");
+			assert.equal(match.locator.label, "section");
+			assert.equal(match.locator.locator, "(a)");
+		});
+
+		it("should leave nonmatching explicit locator labels in the source capture", function () {
+			var match = matchMacroInput(DEFAULT_CITATION_MACROS, "\\ncgs90-21.11 paragraph (a) ", { requireComplete: true });
+			assert.isNull(match.locator);
+			assert.equal(match.itemData.section, "sec. 90-21.11 paragraph (a)");
+		});
+
+		it("should recognize explicit compound source labels before applying defaults", function () {
+			var match = buildMacroCitation({
+				id: "article-test",
+				itemType: "statute",
+				type: "legislation",
+				trigger: "art",
+				fields: {
+					section: {
+						capture: "after",
+						defaultLocatorType: "section"
+					}
+				},
+				uri: {
+					template: "juris-lit:macro:article-test:{section}",
+					fields: {
+						section: {
+							capture: "after",
+							defaultLocatorType: "section"
+						}
+					}
+				}
+			}, { before: "", after: "art. 2(a)" });
+			assert.equal(match.itemData.section, "art. 2");
+			assert.equal(match.locator.locator, "(a)");
+		});
+	});
+
 	describe("Juris-Lit legal sections", function () {
 		var styleXML = `<?xml version="1.0" encoding="utf-8"?>
 		<style xmlns="http://purl.org/net/xbiblio/csl" class="note" version="1.1mlz1">

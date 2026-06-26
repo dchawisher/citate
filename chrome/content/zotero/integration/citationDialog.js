@@ -1647,7 +1647,14 @@ const IOManager = {
 		input.remove();
 		let item = await io.createEmbeddedCitationItem(match.itemData, match.uris);
 		let bubbleItem = BubbleItem.fromItem(item);
-		this._justAddedBubbles = [bubbleItem];
+		if (match.locator) {
+			bubbleItem.locator = match.locator.locator;
+			bubbleItem.label = match.locator.label;
+			this._clearJustAddedBubbles();
+		}
+		else {
+			this._justAddedBubbles = [bubbleItem];
+		}
 
 		await CitationDataManager.addItems({ bubbleItems: [bubbleItem], index });
 		if (currentLayout.type == "library") {

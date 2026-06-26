@@ -239,7 +239,11 @@ The v1 trigger surface is the citation dialog. Typing examples such as
 reuses an embedded source keyed by a deterministic Juris-Lit URI, inserts its
 citation bubble, clears the input, and records that bubble as just-added. Later
 locator entry remains the ordinary citation-bubble behavior; macros parse only
-source identity, not later citation locators.
+source identity, not later citation locators. The exception is a trailing
+compound suffix that citeproc would merge with a parent legal subdivision. For
+example, `\ncgs90-21.11(a)` creates the embedded N.C.G.S. source for
+`90-21.11` and attaches `(a)` to the citation bubble as a cite-time locator, so
+the source URI remains independent from the pincite.
 
 Built-in source templates:
 

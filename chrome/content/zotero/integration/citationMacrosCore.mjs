@@ -56,6 +56,20 @@ export const DEFAULT_LOCATOR_TYPES = Object.freeze({
 	}
 });
 
+const COMPOUND_LOCATOR_LABELS = Object.freeze({
+	"article-locator": true,
+	clause: true,
+	paragraph: true,
+	part: true,
+	rule: true,
+	section: true,
+	subparagraph: true,
+	subsection: true
+});
+
+const EXPLICIT_LOCATOR_LABEL_PATTERN = "(?:\\u00A7{1,2}|sections?|secs?\\.?|rules?|r\\.?|paragraphs?|paras?\\.?|articles?|arts?\\.?|clauses?|cls?\\.?|parts?|pts?\\.?|subparagraphs?|subparas?\\.?|subsections?|subsecs?\\.?)";
+const TRAILING_SUFFIX_PATTERN = "(?:(?:\\([^)]*\\)|\\[[^\\]]*\\])\\s*)+";
+
 export const DEFAULT_CITATION_MACROS = Object.freeze([
 	{
 		id: "ncgs",
@@ -252,11 +266,13 @@ export function matchMacroInput(definitions, input, { requireComplete = false } 
 
 export function buildMacroCitation(definition, captures, matchContext = {}) {
 	let normalized = normalizeMacroDefinition(definition);
+	let sourceCaptures = { ...captures };
+	let locator = extractCompoundPincite(normalized, sourceCaptures);
 	let itemData = {
 		type: normalized.type || normalized.itemType
 	};
 	for (let [field, template] of Object.entries(normalized.fields)) {
-		let value = resolveTemplateSpec(template, captures, field);
+		let value = resolveTemplateSpec(template, sourceCaptures, field);
 		if (value === undefined || value === null) {
 			continue;
 		}
@@ -267,13 +283,15 @@ export function buildMacroCitation(definition, captures, matchContext = {}) {
 		itemData[field] = value;
 	}
 
-	let uri = buildURI(normalized.uri, captures);
+	let uri = buildURI(normalized.uri, sourceCaptures);
 	return {
 		definition: normalized,
 		itemData,
 		uris: [uri],
 		uri,
-		captures,
+		captures: sourceCaptures,
+		originalCaptures: captures,
+		locator,
 		rawInput: matchContext.rawInput || "",
 		trigger: matchContext.trigger || null
 	};
@@ -516,6 +534,142 @@ function buildURI(uriConfig, captures) {
 	return interpolateTemplate(uriConfig.template, { ...captures, ...values });
 }
 
+function extractCompoundPincite(definition, captures) {
+	for (let [field, template] of Object.entries(definition.fields || {})) {
+		let captureName = getTemplateCaptureName(template, captures, field);
+		if (!captureName) {
+			continue;
+		}
+		let defaultLocatorType = typeof template == "object" && template && !Array.isArray(template)
+			? template.defaultLocatorType
+			: "";
+		let split = splitCompoundPinciteLocator(captures[captureName], defaultLocatorType || field);
+		if (!split) {
+			continue;
+		}
+		captures[captureName] = split.source;
+		return {
+			label: split.label,
+			locator: split.locator
+		};
+	}
+	return null;
+}
+
+function getTemplateCaptureName(template, captures, defaultCaptureName) {
+	if (typeof template == "string") {
+		if (/\{[A-Za-z0-9_.:-]+\}|<[A-Za-z0-9_.:-]+>/.test(template)) {
+			return "";
+		}
+		if (captures[template] !== undefined) {
+			return template;
+		}
+		return captures[defaultCaptureName] !== undefined ? defaultCaptureName : "";
+	}
+	if (!template || typeof template != "object" || Array.isArray(template) || !template.capture) {
+		return null;
+	}
+	return captures[template.capture] !== undefined ? template.capture : "";
+}
+
+export function splitCompoundPinciteLocator(value, defaultLocatorType = "") {
+	let text = value == null ? "" : String(value).trim().replace(/\s+/g, " ");
+	if (!text) {
+		return null;
+	}
+
+	let explicitLocatorRegex = new RegExp(`^(.+?)\\s+(${EXPLICIT_LOCATOR_LABEL_PATTERN}\\s*${TRAILING_SUFFIX_PATTERN})$`, "i");
+	let explicitLocatorMatch = explicitLocatorRegex.exec(text);
+	if (explicitLocatorMatch) {
+		let source = explicitLocatorMatch[1].trim();
+		let locator = explicitLocatorMatch[2].trim();
+		let sourceLabel = getCompoundSourceLabel(source, defaultLocatorType);
+		let locatorLabel = getExplicitLocatorLabel(locator);
+		if (source && labelsCanCompound(sourceLabel, locatorLabel)) {
+			return {
+				source,
+				label: locatorLabel || sourceLabel,
+				locator: stripExplicitLocatorLabel(locator)
+			};
+		}
+		return null;
+	}
+
+	let suffixRegex = new RegExp(`^(.+?)\\s*(${TRAILING_SUFFIX_PATTERN})$`);
+	let suffixMatch = suffixRegex.exec(text);
+	if (!suffixMatch) {
+		return null;
+	}
+	let source = suffixMatch[1].trim();
+	let locator = suffixMatch[2].trim();
+	let sourceLabel = getCompoundSourceLabel(source, defaultLocatorType);
+	if (!source || !isCompoundLocatorLabel(sourceLabel)) {
+		return null;
+	}
+	return { source, label: sourceLabel, locator };
+}
+
+function getCompoundSourceLabel(value, defaultLocatorType) {
+	return getExplicitLocatorLabel(value) || canonicalLocatorLabel(defaultLocatorType);
+}
+
+function labelsCanCompound(sourceLabel, locatorLabel) {
+	if (!isCompoundLocatorLabel(sourceLabel)) {
+		return false;
+	}
+	return !locatorLabel || sourceLabel == locatorLabel;
+}
+
+function isCompoundLocatorLabel(label) {
+	return !!COMPOUND_LOCATOR_LABELS[canonicalLocatorLabel(label)];
+}
+
+function getExplicitLocatorLabel(value) {
+	let match = new RegExp(`^\\s*(${EXPLICIT_LOCATOR_LABEL_PATTERN})(?=\\s|\\d|[\\(\\[]|$)`, "i").exec(value || "");
+	if (!match) {
+		return "";
+	}
+	return canonicalLocatorLabel(match[1]);
+}
+
+function stripExplicitLocatorLabel(value) {
+	return String(value || "")
+		.replace(new RegExp(`^\\s*${EXPLICIT_LOCATOR_LABEL_PATTERN}\\s*`, "i"), "")
+		.trim();
+}
+
+function canonicalLocatorLabel(label) {
+	label = String(label || "").toLowerCase().replace(/\.$/, "");
+	if (!label) {
+		return "";
+	}
+	if (/^(?:\u00a7{1,2}|secs?|sections?)$/.test(label)) {
+		return "section";
+	}
+	if (/^(?:r|rules?)$/.test(label)) {
+		return "rule";
+	}
+	if (/^(?:paras?|paragraphs?)$/.test(label)) {
+		return "paragraph";
+	}
+	if (/^(?:arts?|articles?)$/.test(label) || label == "article") {
+		return "article-locator";
+	}
+	if (/^(?:cls?|clauses?)$/.test(label)) {
+		return "clause";
+	}
+	if (/^(?:pts?|parts?)$/.test(label)) {
+		return "part";
+	}
+	if (/^(?:subparas?|subparagraphs?)$/.test(label)) {
+		return "subparagraph";
+	}
+	if (/^(?:subsecs?|subsections?)$/.test(label)) {
+		return "subsection";
+	}
+	return label;
+}
+
 function applyDefaultLocatorType(value, defaultLocatorType) {
 	let locatorType = DEFAULT_LOCATOR_TYPES[defaultLocatorType];
 	let result = value == null ? "" : String(value).trim().replace(/\s+/g, " ");
@@ -526,7 +680,7 @@ function applyDefaultLocatorType(value, defaultLocatorType) {
 }
 
 function hasExplicitLocatorType(value) {
-	return /^\s*(?:\u00A7{1,2}|secs?\.?|sections?|r\.?|rules?|paras?\.?|paragraphs?|p\.?|pp\.?|pages?)(?=\s|\d|$)/i.test(value);
+	return new RegExp(`^\\s*(?:${EXPLICIT_LOCATOR_LABEL_PATTERN}|p\\.?|pp\\.?|pages?)(?=\\s|\\d|$)`, "i").test(value);
 }
 
 function clone(value) {
