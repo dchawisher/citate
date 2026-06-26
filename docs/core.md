@@ -127,6 +127,16 @@ Implementation:
 - `Zotero.Utilities.Item.itemFromCSLJSON()` refreshes the display title after
   mapping CSL JSON into a `Zotero.Item`, so unsaved embedded citation surrogates
   get the same fallback in citation-dialog bubbles.
+- `CSL.CompoundLocator` treats article, clause, paragraph, part, rule, section,
+  subparagraph, and subsection locators as compound-capable. Cite-time pinpoints
+  beginning with `(` or `[` are folded into a stored `section` value for rendering,
+  so a statute source plus cite-time `(a)` renders as `§ 90-21.11(a)` rather than
+  `§ 90-21.11 (a)`.
+- The cite-time locator text parser now applies to legal sources as well as
+  ordinary items when the selected locator type is still empty/default `page`.
+  It recognizes full-word compound labels and paragraph symbols, so `par. 2`,
+  `paragraph 2`, and `¶ 2` can all become paragraph locators without changing a
+  dropdown first.
 
 Input rules:
 
@@ -138,6 +148,11 @@ Input rules:
   `secs.`, `section`, and `sections`.
 - Leading rule labels are stripped and rendered label-free in
   `litigation-indigo`: `r.`, `rule`, and `rules`.
+- Leading paragraph labels are recognized in stored legal subdivisions and
+  cite-time locator text:
+  `¶`, `¶¶`, `par.`, `pars.`, `para.`, `paras.`, `paragraph`, and `paragraphs`.
+- Spaces before parenthetical or bracketed suffixes are removed for compound
+  locator labels, including direct cite-time locators such as `section 1 (a)`.
 - If the stored subdivision has neither comma nor en dash after label stripping,
   it is singular.
 
@@ -169,12 +184,14 @@ Regression coverage:
 
 - `test/tests/citeTest.js` has focused Juris-Lit legal-section fixtures covering
   singular hyphenated sections, comma lists, en dash ranges, typed section and
-  rule labels, secondary punctuation compaction, no-common-prefix fallback, and
-  the regulation path. It also covers fallback display titles for statute and
-  regulation items with no title/name of act.
+  rule labels, compound parenthetical cite-time pinpoints, secondary punctuation
+  compaction, no-common-prefix fallback, and the regulation path. It also covers
+  fallback display titles for statute and regulation items with no title/name of
+  act.
 - Sandbox-safe checks used for this change family are JavaScript syntax checks,
   `git diff --check`, and a direct Node VM smoke test of
-  `CSL.Util.LegalSectionFormatter`.
+  `CSL.Util.LegalSectionFormatter`, `CSL.CompoundLocator`, and the typed locator
+  label parser.
 - The full focused Zotero cite test is display-bound in the Codex sandbox; the
   attempted command was
   `CI=1 test/runtests.sh -b -g "Juris-Lit legal sections" citeTest.js`.

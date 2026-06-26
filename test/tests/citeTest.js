@@ -459,6 +459,69 @@ describe("Zotero.Cite", function () {
 			);
 		});
 
+		it("should attach suffix-like cite-time pinpoints to stored compound legal locators", async function () {
+			assert.equal(
+				await previewLitigationSource({
+					id: "juris-lit-ncgs-compound-pinpoint-test",
+					type: "legislation",
+					"container-title": "N.C.G.S.",
+					section: "90-21.11"
+				}, { locator: "(a)", label: "page" }),
+				"N.C.G.S. \u00a7 90-21.11(a)"
+			);
+			assert.equal(
+				await previewLitigationSource({
+					id: "juris-lit-rule-compound-pinpoint-test",
+					type: "regulation",
+					"container-title": "N.C. Admin. Code",
+					section: "r. 10"
+				}, { locator: "(a)", label: "page" }),
+				"N.C. Admin. Code 10(a)"
+			);
+			assert.equal(
+				await previewLitigationSource({
+					id: "juris-lit-ncgs-compound-section-pinpoint-test",
+					type: "legislation",
+					"container-title": "N.C.G.S.",
+					section: "90-21.11"
+				}, { locator: "section (a)", label: "page" }),
+				"N.C.G.S. \u00a7 90-21.11(a)"
+			);
+		});
+
+		it("should keep non-suffix cite-time pinpoints separate from stored legal locators", async function () {
+			assert.equal(
+				await previewLitigationSource({
+					id: "juris-lit-ncgs-paragraph-pinpoint-test",
+					type: "legislation",
+					"container-title": "N.C.G.S.",
+					section: "90-21.11"
+				}, { locator: "2", label: "paragraph" }),
+				"N.C.G.S. \u00a7 90-21.11 \u00b6 2"
+			);
+		});
+
+		it("should parse typed paragraph locator labels on legal sources", async function () {
+			var fixtures = [
+				"par. 2",
+				"paragraph 2",
+				"\u00b6 2"
+			];
+
+			for (var fixture of fixtures) {
+				assert.equal(
+					await previewLitigationSource({
+						id: "juris-lit-ncgs-typed-paragraph-pinpoint-test",
+						type: "legislation",
+						"container-title": "N.C.G.S.",
+						section: "90-21.11"
+					}, { locator: fixture, label: "page" }),
+					"N.C.G.S. \u00a7 90-21.11 \u00b6 2",
+					fixture
+				);
+			}
+		});
+
 		it("should synthesize statute display titles from code and formatted section", async function () {
 			var item = new Zotero.Item("statute");
 			item.setField("code", "N.C.G.S.");
@@ -558,6 +621,62 @@ describe("Zotero.Cite", function () {
 			return output;
 		}
 
+		var locatorStyleXML = `<?xml version="1.0" encoding="utf-8"?>
+		<style xmlns="http://purl.org/net/xbiblio/csl" class="note" version="1.1mlz1">
+		  <info>
+			<title>Juris-Lit Compound Locator Test</title>
+			<id>http://www.zotero.org/styles/juris-lit-compound-locator-test</id>
+			<link href="http://www.zotero.org/styles/juris-lit-compound-locator-test" rel="self"/>
+			<updated>2026-06-26T00:00:00+00:00</updated>
+		  </info>
+		  <locale>
+			<terms>
+			  <term name="article-locator" form="symbol">art.</term>
+			  <term name="clause" form="symbol">cl.</term>
+			  <term name="paragraph" form="symbol">
+				<single>&#182;</single>
+				<multiple>&#182;&#182;</multiple>
+			  </term>
+			  <term name="part" form="symbol">pt.</term>
+			  <term name="rule" form="symbol">
+				<single></single>
+				<multiple></multiple>
+			  </term>
+			  <term name="section" form="symbol">
+				<single>&#167;</single>
+				<multiple>&#167;&#167;</multiple>
+			  </term>
+			  <term name="subsection" form="symbol">subsec.</term>
+			</terms>
+		  </locale>
+		  <citation>
+			<layout>
+			  <group delimiter=" ">
+				<label variable="locator" form="symbol"/>
+				<number variable="locator"/>
+			  </group>
+			</layout>
+		  </citation>
+		</style>`;
+
+		async function renderLocator(label, locator) {
+			var item = new Zotero.Item("book");
+			item.setField("title", "Test Source");
+			await item.saveTx();
+
+			var style = new Zotero.Style(locatorStyleXML);
+			var cslEngine = style.getCiteProc("en-US", "text");
+			var citation = {
+				citationItems: [{ id: item.id, label: label, locator: locator }],
+				properties: {
+					noteIndex: 1
+				}
+			};
+			var output = cslEngine.previewCitationCluster(citation, [], [], "text");
+			cslEngine.free();
+			return output;
+		}
+
 		it("should format stored statute sections without treating ASCII hyphens as ranges", async function () {
 			var fixtures = [
 				["90-21.11", "\u00a7 90-21.11"],
@@ -587,6 +706,23 @@ describe("Zotero.Cite", function () {
 		it("should render stored rule subdivisions without a section symbol", async function () {
 			assert.equal(await renderSection("regulation", "r. 10"), "10");
 			assert.equal(await renderSection("regulation", "rule 10"), "10");
+		});
+
+		it("should compact suffixes inside compound cite-time locator kinds", async function () {
+			var fixtures = [
+				["section", "1 (a)", "\u00a7 1(a)"],
+				["paragraph", "4 [2]", "\u00b6 4[2]"],
+				["rule", "10 (a)", "10(a)"],
+				["article-locator", "2 (a)", "art. 2(a)"],
+				["part", "3 (b)", "pt. 3(b)"],
+				["clause", "5 [a]", "cl. 5[a]"],
+				["subsection", "7 (c)", "subsec. 7(c)"],
+				["page", "paragraph 4 [2]", "\u00b6 4[2]"]
+			];
+
+			for (var fixture of fixtures) {
+				assert.equal(await renderLocator(fixture[0], fixture[1]), fixture[2], fixture[0]);
+			}
 		});
 
 		it("should expand only safe stored legal section ranges for authority drafts", function () {

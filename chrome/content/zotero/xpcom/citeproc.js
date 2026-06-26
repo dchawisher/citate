@@ -96,10 +96,11 @@ var CSL = {
         return str;
     },
 
-    LOCATOR_LABELS_REGEXP: new RegExp("^((vrs|sv|subpara|op|subch|add|amend|annot|app|art|bibliog|bk|ch|cl|col|cmt|dec|dept|div|ex|fig|fld|fol|n|hypo|illus|intro|l|no|p|pp|para|pt|pmbl|princ|pub|r|rn|sched|sec|ser|subdiv|subsec|supp|tbl|tit|vol)\\.)\\s+(.*)"),
+    LOCATOR_LABELS_REGEXP: new RegExp("^((vrs|sv|subpara|op|subch|add|amend|annot|app|art|bibliog|bk|ch|cl|col|cmt|dec|dept|div|ex|fig|fld|fol|n|hypo|illus|intro|l|no|p|pp|par|pars|para|paras|pt|pmbl|princ|pub|r|rn|sched|sec|ser|subdiv|subsec|supp|tbl|tit|vol)\\.)\\s+(.*)"),
+    LOCATOR_FULL_LABELS_REGEXP: /^\s*((?:\u00b6{1,2})|(?:articles?|clauses?|paragraphs?|parts?|rules?|sections?|subparagraphs?|subsections?))\.?\s+(.*)/i,
 
-    STATUTE_SUBDIV_PLAIN_REGEX: /(?:(?:^| )(?:vrs|sv|subpara|op|subch|add|amend|annot|app|art|bibliog|bk|ch|cl|col|cmt|dec|dept|div|ex|fig|fld|fol|n|hypo|illus|intro|l|no|p|pp|para|pt|pmbl|princ|pub|r|rn|sched|sec|ser|subdiv|subsec|supp|tbl|tit|vol)\. *)/,
-    STATUTE_SUBDIV_PLAIN_REGEX_FRONT: /(?:^\s*[.,;]*\s*(?:vrs|sv|subpara|op|subch|add|amend|annot|app|art|bibliog|bk|ch|cl|col|cmt|dec|dept|div|ex|fig|fld|fol|n|hypo|illus|intro|l|no|p|pp|para|pt|pmbl|princ|pub|r|rn|sched|sec|ser|subdiv|subsec|supp|tbl|tit|vol)\. *)/,
+    STATUTE_SUBDIV_PLAIN_REGEX: /(?:(?:^| )(?:vrs|sv|subpara|op|subch|add|amend|annot|app|art|bibliog|bk|ch|cl|col|cmt|dec|dept|div|ex|fig|fld|fol|n|hypo|illus|intro|l|no|p|pp|par|pars|para|paras|pt|pmbl|princ|pub|r|rn|sched|sec|ser|subdiv|subsec|supp|tbl|tit|vol)\. *)/,
+    STATUTE_SUBDIV_PLAIN_REGEX_FRONT: /(?:^\s*[.,;]*\s*(?:vrs|sv|subpara|op|subch|add|amend|annot|app|art|bibliog|bk|ch|cl|col|cmt|dec|dept|div|ex|fig|fld|fol|n|hypo|illus|intro|l|no|p|pp|par|pars|para|paras|pt|pmbl|princ|pub|r|rn|sched|sec|ser|subdiv|subsec|supp|tbl|tit|vol)\. *)/,
  
     STATUTE_SUBDIV_STRINGS: {
         "vrs.": "verse",
@@ -132,7 +133,10 @@ var CSL = {
         "no.": "issue",
         "p.": "page",
         "pp.": "page",
+        "par.": "paragraph",
+        "pars.": "paragraph",
         "para.": "paragraph",
+        "paras.": "paragraph",
         "pt.": "part",
         "pmbl.": "preamble",
         "princ.": "principle",
@@ -231,7 +235,10 @@ var CSL = {
         "no": "issue",
         "p": "page",
         "pp": "page",
+        "par": "paragraph",
+        "pars": "paragraph",
         "para": "paragraph",
+        "paras": "paragraph",
         "pt": "part",
         "pmbl": "preamble",
         "princ": "principle",
@@ -247,6 +254,26 @@ var CSL = {
         "tbl": "table",
         "tit": "title-locator",
         "vol": "volume"
+    },
+    LOCATOR_FULL_LABELS_MAP: {
+        "\u00b6": "paragraph",
+        "\u00b6\u00b6": "paragraph",
+        "article": "article-locator",
+        "articles": "article-locator",
+        "clause": "clause",
+        "clauses": "clause",
+        "paragraph": "paragraph",
+        "paragraphs": "paragraph",
+        "part": "part",
+        "parts": "part",
+        "rule": "rule",
+        "rules": "rule",
+        "section": "section",
+        "sections": "section",
+        "subparagraph": "subparagraph",
+        "subparagraphs": "subparagraph",
+        "subsection": "subsection",
+        "subsections": "subsection"
     },
     MODULE_MACROS: {
         "juris-pretitle": true,
@@ -1546,6 +1573,101 @@ var CSL = {
         }
         return false;
     }
+};
+
+CSL.COMPOUND_LOCATOR_VARIABLE_PREFIX = "juris-lit-compound-";
+CSL.COMPOUND_LOCATOR_FOLDED_KEY = "juris-lit-locator-folded";
+
+CSL.CompoundLocator = {
+    labels: {
+        "article": true,
+        "article-locator": true,
+        "clause": true,
+        "paragraph": true,
+        "part": true,
+        "rule": true,
+        "section": true,
+        "subparagraph": true,
+        "subsection": true
+    },
+
+    canonicalLabel: function (label) {
+        if (!label) {
+            return "";
+        }
+        if (CSL.STATUTE_SUBDIV_STRINGS[label]) {
+            return CSL.STATUTE_SUBDIV_STRINGS[label];
+        }
+        if (label === "article") {
+            return "article-locator";
+        }
+        return label;
+    },
+
+    isCompoundLabel: function (label) {
+        return !!this.labels[this.canonicalLabel(label)];
+    },
+
+    matchesBaseLabel: function (baseLabel, locatorLabel) {
+        if (!locatorLabel || locatorLabel === "page") {
+            return true;
+        }
+        return this.canonicalLabel(baseLabel) === this.canonicalLabel(locatorLabel);
+    },
+
+    isSuffixLocator: function (locator) {
+        return /^\s*[\(\[]/.test("" + locator);
+    },
+
+    normalizeValue: function (label, value) {
+        value = "" + value;
+        if (!this.isCompoundLabel(label)) {
+            return value;
+        }
+        return value.replace(/\s+([\(\[])/g, "$1");
+    },
+
+    appendSuffix: function (base, suffix) {
+        return ("" + base).replace(/\s+$/, "") + ("" + suffix).replace(/^\s+/, "");
+    }
+};
+
+CSL.getCitationVariableObject = function (Item, item, variable) {
+    if (item) {
+        var compoundValue = item[CSL.COMPOUND_LOCATOR_VARIABLE_PREFIX + variable];
+        if (compoundValue) {
+            var ret = {};
+            for (var key in Item) {
+                ret[key] = Item[key];
+            }
+            ret[variable] = compoundValue;
+            return ret;
+        }
+    }
+    return Item;
+};
+
+CSL.parseLocatorLabel = function (state, locator) {
+    var match = CSL.LOCATOR_LABELS_REGEXP.exec(locator);
+    var parsedLocator;
+    var tryLabel;
+    if (match) {
+        tryLabel = CSL.LOCATOR_LABELS_MAP[match[2]];
+        parsedLocator = match[3];
+    } else {
+        match = CSL.LOCATOR_FULL_LABELS_REGEXP.exec(locator);
+        if (match) {
+            tryLabel = CSL.LOCATOR_FULL_LABELS_MAP[match[1].toLowerCase()];
+            parsedLocator = match[2];
+        }
+    }
+    if (tryLabel && state.getTerm(tryLabel)) {
+        return {
+            label: tryLabel,
+            locator: parsedLocator
+        };
+    }
+    return false;
 };
 
 /**
@@ -4496,9 +4618,16 @@ CSL.Engine.prototype.remapSectionVariable = function (inputList) {
         var Item = inputList[i][0];
         var item = inputList[i][1];
 
-        if (["bill","gazette","legislation","regulation","treaty"].indexOf(Item.type) > -1) {
-            if (item.locator) {
-                item.locator = item.locator.trim();
+        if (item.locator) {
+            item.locator = item.locator.trim();
+        }
+
+        if (Item.section && item.locator && CSL.CompoundLocator.isSuffixLocator(item.locator)) {
+            var labelInfo = CSL.Util.LegalSectionFormatter.getLabelInfo(Item.section);
+            if (CSL.CompoundLocator.isCompoundLabel(labelInfo.label)
+                && CSL.CompoundLocator.matchesBaseLabel(labelInfo.label, item.label)) {
+                item[CSL.COMPOUND_LOCATOR_VARIABLE_PREFIX + "section"] = CSL.CompoundLocator.appendSuffix(Item.section, item.locator);
+                item[CSL.COMPOUND_LOCATOR_FOLDED_KEY] = true;
             }
         }
     }
@@ -7006,20 +7135,17 @@ CSL.Engine.prototype.processCitationCluster = function (citation, citationsPre, 
             this.transform.loadAbbreviation("default", "hereinafter", Item.id, Item.language);
         }
         item = CSL.parseLocator.call(this, item);
-        if (this.opt.development_extensions.consolidate_legal_items) {
-            this.remapSectionVariable([[Item,item]]);
-        }
         if (this.opt.development_extensions.locator_label_parse) {
-            if (item.locator && ["bill","gazette","legislation","regulation","treaty"].indexOf(Item.type) === -1 && (!item.label || item.label === 'page')) {
-                var m = CSL.LOCATOR_LABELS_REGEXP.exec(item.locator);
-                if (m) {
-                    var tryLabel = CSL.LOCATOR_LABELS_MAP[m[2]];
-                    if (this.getTerm(tryLabel)) {
-                        item.label = tryLabel;
-                        item.locator = m[3];
-                    }
+            if (item.locator && (!item.label || item.label === "page")) {
+                var parsedLocator = CSL.parseLocatorLabel(this, item.locator);
+                if (parsedLocator) {
+                    item.label = parsedLocator.label;
+                    item.locator = parsedLocator.locator;
                 }
             }
+        }
+        if (this.opt.development_extensions.consolidate_legal_items) {
+            this.remapSectionVariable([[Item,item]]);
         }
         var newitem = [Item, item];
         sortedItems.push(newitem);
@@ -7764,27 +7890,23 @@ CSL.Engine.prototype.makeCitationCluster = function (rawList) {
             item[key] = rawList[pos][key];
         }
         Item = this.retrieveItem("" + item.id);
-        // Code block is copied from processCitationCluster() above
-        if (this.opt.development_extensions.locator_label_parse) {
-            if (item.locator && ["bill","gazette","legislation","regulation","treaty"].indexOf(Item.type) === -1 && (!item.label || item.label === 'page')) {
-                var m = CSL.LOCATOR_LABELS_REGEXP.exec(item.locator);
-                if (m) {
-                    var tryLabel = CSL.LOCATOR_LABELS_MAP[m[2]];
-                    if (this.getTerm(tryLabel)) {
-                        item.label = tryLabel;
-                        item.locator = m[3];
-                    }
-                }
-            }
-        }
         if (item.locator) {
             item.locator = ("" + item.locator).replace(/\s+$/, '');
         }
+        if (this.opt.development_extensions.locator_label_parse) {
+            if (item.locator && (!item.label || item.label === "page")) {
+                var parsedLocator = CSL.parseLocatorLabel(this, item.locator);
+                if (parsedLocator) {
+                    item.label = parsedLocator.label;
+                    item.locator = parsedLocator.locator;
+                }
+            }
+        }
+        if (this.opt.development_extensions.consolidate_legal_items) {
+            this.remapSectionVariable([[Item, item]]);
+        }
         newitem = [Item, item];
         inputList.push(newitem);
-    }
-    if (this.opt.development_extensions.consolidate_legal_items) {
-        this.remapSectionVariable(inputList);
     }
     if (inputList && inputList.length > 1 && this.citation_sort.tokens.length > 0) {
         len = inputList.length;
@@ -14586,6 +14708,9 @@ CSL.PublisherOutput.prototype.clearVars = function () {
 CSL.evaluateLabel = function (node, state, Item, item) {
     var myterm;
     if ("locator" === node.strings.term) {
+        if (item && item[CSL.COMPOUND_LOCATOR_FOLDED_KEY]) {
+            return "";
+        }
         if (item && item.label) {
             if (item.label === "sub verbo") {
                 myterm = "sub-verbo";
@@ -14604,7 +14729,7 @@ CSL.evaluateLabel = function (node, state, Item, item) {
     var plural = node.strings.plural;
     if ("number" !== typeof plural) {
         // (node, ItemObject, variable, type)
-        var theItem = (item && node.strings.term === "locator") ? item : Item;
+        var theItem = (item && node.strings.term === "locator") ? item : CSL.getCitationVariableObject(Item, item, node.strings.term);
         if (theItem[node.strings.term]) {
             state.processNumber(false, theItem, node.strings.term, Item.type);
             plural = state.tmp.shadow_numbers[node.strings.term].plural;
@@ -15087,7 +15212,11 @@ CSL.Node.number = {
             if ("undefined" === typeof item) {
                 var item = {};
             }
+            var itemObject = item;
             if (["locator", "locator-extra"].indexOf(varname) > -1) {
+                if (varname === "locator" && item[CSL.COMPOUND_LOCATOR_FOLDED_KEY]) {
+                    return;
+                }
                 if (state.tmp.just_looking) {
                     return;
                 }
@@ -15095,7 +15224,8 @@ CSL.Node.number = {
                     return;
                 }
             } else {
-                if (!Item[varname]) {
+                itemObject = CSL.getCitationVariableObject(Item, item, varname);
+                if (!itemObject[varname]) {
                     return;
                 }
             }
@@ -15138,15 +15268,15 @@ CSL.Node.number = {
                 // amazing that we reach this. should abort sooner if no content?
                 state.processNumber.call(state, node, item, varname, Item.type);
             } else {
-                if (!state.tmp.group_context.tip.condition && Item[varname]) {
-                    state.tmp.just_did_number = ("" + Item[varname]).match(/[0-9]$/);
+                if (!state.tmp.group_context.tip.condition && itemObject[varname]) {
+                    state.tmp.just_did_number = ("" + itemObject[varname]).match(/[0-9]$/);
                 }
                 // UPDATE_GROUP_CONTEXT_CONDITION is run by processNumber
-                state.processNumber.call(state, node, Item, varname, Item.type);
+                state.processNumber.call(state, node, itemObject, varname, Item.type);
             }
 
             if (this.substring) {
-                var val = Item[varname].slice(this.substring);
+                var val = itemObject[varname].slice(this.substring);
                 state.output.append(val, node);
             } else {
                 CSL.Util.outputNumericField(state, varname, Item.id);
@@ -15869,6 +15999,9 @@ CSL.Attributes["@locator"] = function (state, arg) {
             trylabel = "title-locator";
         }
         return function(Item, item) {
+            if (item && item[CSL.COMPOUND_LOCATOR_FOLDED_KEY]) {
+                return false;
+            }
             var label;
             state.processNumber(false, item, "locator");
             label = state.tmp.shadow_numbers.locator.label;
@@ -16092,7 +16225,7 @@ CSL.Attributes["@variable"] = function (state, arg) {
                         }
                     }
                 } else if ("locator" === variable) {
-                    if (item && item.locator) {
+                    if (item && item.locator && !item[CSL.COMPOUND_LOCATOR_FOLDED_KEY]) {
                         output = true;
                     }
                     break;
@@ -20103,10 +20236,34 @@ CSL.Util.LegalSectionFormatter = {
             };
         }
 
+        match = str.match(/^\s*(\u00b6{1,2})\s*(.*)$/);
+        if (match) {
+            return {
+                label: "paragraph",
+                value: match[2]
+            };
+        }
+
+        match = str.match(CSL.LOCATOR_FULL_LABELS_REGEXP);
+        if (match) {
+            return {
+                label: CSL.LOCATOR_FULL_LABELS_MAP[match[1].toLowerCase()],
+                value: match[2]
+            };
+        }
+
         match = str.match(/^\s*((?:secs?|sections?)\.?)\s+(.*)$/i);
         if (match) {
             return {
                 label: "section",
+                value: match[2]
+            };
+        }
+
+        match = str.match(/^\s*((?:pars?|paras?|paragraphs?)\.?)\s+(.*)$/i);
+        if (match) {
+            return {
+                label: "paragraph",
                 value: match[2]
             };
         }
@@ -20196,6 +20353,7 @@ CSL.Util.LegalSectionFormatter = {
     format: function (str) {
         var labelInfo = this.getLabelInfo(str);
         str = labelInfo.value;
+        str = CSL.CompoundLocator.normalizeValue(labelInfo.label, str);
         str = str.replace(/\s*,\s*/g, ", ");
         str = str.replace(/\s*\u2013\s*/g, "\u2013");
         str = str.replace(/\s+/g, " ").trim();
@@ -20940,6 +21098,13 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
 
     if (val && realVariable === "number" && ItemObject.type === "legal_case") {
         val = val.replace(/[\\]*-/g, "\\-");
+    }
+
+    if ("undefined" !== typeof val
+        && val !== null
+        && ("string" === typeof val || "number" === typeof val)) {
+        val = "" + val;
+        val = CSL.CompoundLocator.normalizeValue(ItemObject.label || variable, val);
     }
 
     if ("undefined" !== typeof val
