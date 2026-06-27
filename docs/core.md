@@ -116,7 +116,9 @@ Implementation:
   `<label variable="section" form="symbol"/>` plus `<number variable="section"/>`,
   so citeproc decides whether the label is `§`, `§§`, or a typed subdivision
   label. The style defines the `rule` symbol as empty, so rule-based codes render
-  without a prefix.
+  without a prefix. Legal label-to-number joins use U+00A0 non-breaking spaces;
+  surrounding joins, such as `N.C.G.S.` to `§` or `at` to a page number, remain
+  ordinary spaces.
 - `styles/litigation-indigo.csl` prints statute and regulation code titles as
   stored, rather than requesting `form="short"`, so values such as `N.C.G.S.`
   do not fall through abbreviation-key normalization.
@@ -130,8 +132,8 @@ Implementation:
 - `CSL.CompoundLocator` treats article, clause, paragraph, part, rule, section,
   subparagraph, and subsection locators as compound-capable. Cite-time pinpoints
   beginning with `(` or `[` are folded into a stored `section` value for rendering,
-  so a statute source plus cite-time `(a)` renders as `§ 90-21.11(a)` rather than
-  `§ 90-21.11 (a)`.
+  so a statute source plus cite-time `(a)` renders as `§ 90-21.11(a)` rather than
+  `§ 90-21.11 (a)`.
 - The cite-time locator text parser now applies to legal sources as well as
   ordinary items when the selected locator type is still empty/default `page`.
   It recognizes full-word compound labels and paragraph symbols, so `par. 2`,
@@ -143,6 +145,11 @@ Input rules:
 - ASCII hyphen is literal inside stored legal section numbers. It is not a range
   marker for the stored `section` field.
 - Unicode en dash is the explicit range marker.
+- The word `to`, with or without surrounding spaces, is normalized to an en dash
+  when it sits between legal section endpoints, so `90-21.11to12` and
+  `90-21.11 to 12` are treated like `90-21.11–12`.
+- U+00A0 non-breaking spaces in imported stored subdivisions and cite-time
+  locators are normalized to ordinary spaces before legal label/range parsing.
 - Comma is the explicit multiple-section marker.
 - Leading section labels are stripped before formatting: `§`, `§§`, `sec.`,
   `secs.`, `section`, and `sections`.
@@ -158,16 +165,19 @@ Input rules:
 
 Output examples:
 
+The rendered section examples below use U+00A0 between the legal label and the
+section value.
+
 | Stored section | Rendered section |
 | --- | --- |
-| `90-21.11` | `§ 90-21.11` |
-| `160A-105` | `§ 160A-105` |
-| `90-21.11–90-21.12` | `§§ 90-21.11–21.12` |
-| `90-21.11, 90-21.12` | `§§ 90-21.11, -21.12` |
-| `160A-105–160A-106` | `§§ 160A-105–106` |
-| `160A-105, 160A-106` | `§§ 160A-105, -106` |
-| `21.11, 21.12` | `§§ 21.11, .12` |
-| `90-21.11, 131E-79` | `§§ 90-21.11, 131E-79` |
+| `90-21.11` | `§ 90-21.11` |
+| `160A-105` | `§ 160A-105` |
+| `90-21.11–90-21.12` | `§§ 90-21.11–21.12` |
+| `90-21.11, 90-21.12` | `§§ 90-21.11, -21.12` |
+| `160A-105–160A-106` | `§§ 160A-105–106` |
+| `160A-105, 160A-106` | `§§ 160A-105, -106` |
+| `21.11, 21.12` | `§§ 21.11, .12` |
+| `90-21.11, 131E-79` | `§§ 90-21.11, 131E-79` |
 | `r. 10A NCAC 13B .0101` | `10A NCAC 13B .0101` |
 
 Compaction rules:
@@ -184,7 +194,8 @@ Regression coverage:
 
 - `test/tests/citeTest.js` has focused Juris-Lit legal-section fixtures covering
   singular hyphenated sections, comma lists, en dash ranges, typed section and
-  rule labels, compound parenthetical cite-time pinpoints, secondary punctuation
+  rule labels, non-breaking legal label joins, imported non-breaking-space
+  normalization, compound parenthetical cite-time pinpoints, secondary punctuation
   compaction, no-common-prefix fallback, and the regulation path. It also covers
   fallback display titles for statute and regulation items with no title/name of
   act.
@@ -235,7 +246,8 @@ job is deterministic embedded-source identity rather than user-facing field
 content.
 
 The v1 trigger surface is the citation dialog. Typing examples such as
-`\ncgs90-21.11`, `\ncgs 90-21.11`, or `\42usc1983` and pressing Enter creates or
+`\ncgs90-21.11`, `\ncgs 90-21.11`, `\ncgs90-21.11to12`, or
+`\42usc1983` and pressing Enter creates or
 reuses an embedded source keyed by a deterministic Juris-Lit URI, inserts its
 citation bubble, clears the input, and records that bubble as just-added. Later
 locator entry remains the ordinary citation-bubble behavior; macros parse only

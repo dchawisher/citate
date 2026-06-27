@@ -2,7 +2,7 @@ Pick a todo starting from the top, move it to in progress, fix it, and when I co
 
 NOT STARTED:
 
-Spacing of locators, parenthetical locators (§ 90-21.11(a)), and macros re same.
+
 
 Dedupe of macro cites.
 
@@ -20,6 +20,8 @@ Eventually nice to have: Juris-M-style collapsing for consecutive citations to r
 IN PROGRESS:
 
 DONE:
+
+Spacing of locators, parenthetical locators (§ 90-21.11(a)), and macros re same.
 
 Need to be able to specify, at cite time, if the full form should be used or the id form should be avoided. A little "form" dropdown that has "default" "use full" and "avoid id." Be attentive to style so it looks like the locator type dropdown. it should be to the right of the omit author checkbox. Also in the cite dialog, when a cite is added to the list, it should be added in UI expanded form and the cursor should go into the locator field. enter or tab to get out of it, then enter again to commit the cite.
 

@@ -4,6 +4,25 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 src="$repo_root/app/staging/Zotero_win-x64"
 profiles_root="${ZOTERO_PROFILES_DIR:-$HOME/.zotero/zotero}"
+debugger=0
+
+while [[ $# -gt 0 ]]; do
+	case "$1" in
+		-d)
+			debugger=1
+			;;
+		-h|--help)
+			echo "Usage: $0 [-d]"
+			exit 0
+			;;
+		*)
+			echo "Unknown option: $1" >&2
+			echo "Usage: $0 [-d]" >&2
+			exit 2
+			;;
+	esac
+	shift
+done
 
 if [[ ! -x "$src/zotero.exe" ]]; then
 	echo "Could not find Windows Zotero build at $src/zotero.exe" >&2
@@ -198,7 +217,8 @@ param(
 	[string] $SourceDataDir,
 	[string] $WinProfileDir = "",
 	[string] $WinDataDir = "",
-	[string] $WorkspacePref = ""
+	[string] $WorkspacePref = "",
+	[switch] $Debugger
 )
 
 $ErrorActionPreference = 'Stop'
@@ -261,9 +281,14 @@ Copy-Item -Recurse -Force $src $dst
 Write-Host "Mirroring Zotero data to native Windows directory: $dataDir"
 Mirror-Directory $sourceDataDir $dataDir
 
+$zoteroArgs = @('-profile', $profile, '-datadir', $dataDir, '-ZoteroDebugText', '-purgecaches')
+if ($Debugger) {
+	$zoteroArgs += @('-jsdebugger', '-JurisLitRawHTMLAttachments')
+}
+
 $proc = Start-Process `
 	-FilePath $zoteroExe `
-	-ArgumentList @('-profile', $profile, '-datadir', $dataDir, '-ZoteroDebugText', '-purgecaches') `
+	-ArgumentList $zoteroArgs `
 	-PassThru
 $proc.WaitForExit()
 while (Get-JurisLitZoteroProcess) {
@@ -290,6 +315,9 @@ if [[ -n "$win_data_dir" ]]; then
 fi
 if [[ -n "$workspace_pref" ]]; then
 	ps_args+=(-WorkspacePref "$workspace_pref")
+fi
+if [[ "$debugger" -eq 1 ]]; then
+	ps_args+=(-Debugger)
 fi
 
 powershell.exe "${ps_args[@]}"

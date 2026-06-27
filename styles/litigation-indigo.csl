@@ -88,7 +88,7 @@
   </macro>
 
   <macro name="pinpoint">
-    <group delimiter=" ">
+    <group delimiter="&#160;">
       <choose>
         <if locator="page"/>
         <else>
@@ -100,17 +100,20 @@
   </macro>
 
   <macro name="pinpoint-at">
-    <group delimiter=" ">
-      <choose>
-        <if locator="page">
+    <choose>
+      <if locator="page">
+        <group delimiter=" ">
           <text value="at"/>
-        </if>
-        <else>
+          <number variable="locator"/>
+        </group>
+      </if>
+      <else>
+        <group delimiter="&#160;">
           <label variable="locator" form="symbol"/>
-        </else>
-      </choose>
-      <number variable="locator"/>
-    </group>
+          <number variable="locator"/>
+        </group>
+      </else>
+    </choose>
   </macro>
 
   <macro name="page-first">
@@ -651,7 +654,7 @@
           <text variable="container-title"/>
           <choose>
             <if variable="section">
-              <group delimiter=" ">
+              <group delimiter="&#160;">
                 <label variable="section" form="symbol"/>
                 <number variable="section"/>
               </group>
@@ -666,7 +669,7 @@
           <text variable="container-title"/>
           <choose>
             <if variable="section">
-              <group delimiter=" ">
+              <group delimiter="&#160;">
                 <label variable="section" form="symbol"/>
                 <number variable="section"/>
               </group>

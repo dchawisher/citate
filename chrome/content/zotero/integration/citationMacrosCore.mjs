@@ -267,6 +267,7 @@ export function matchMacroInput(definitions, input, { requireComplete = false } 
 export function buildMacroCitation(definition, captures, matchContext = {}) {
 	let normalized = normalizeMacroDefinition(definition);
 	let sourceCaptures = { ...captures };
+	normalizeCaptureRangeSeparators(sourceCaptures);
 	let locator = extractCompoundPincite(normalized, sourceCaptures);
 	let itemData = {
 		type: normalized.type || normalized.itemType
@@ -330,6 +331,21 @@ function normalizeURIConfig(uriConfig) {
 		template: String(uriConfig.template || uriConfig.value || ""),
 		fields: uriConfig.fields || {}
 	};
+}
+
+function normalizeCaptureRangeSeparators(captures) {
+	for (let capture of ["before", "after"]) {
+		if (captures[capture] !== undefined && captures[capture] !== null) {
+			captures[capture] = normalizeLegalRangeSeparators(captures[capture]);
+		}
+	}
+}
+
+function normalizeLegalRangeSeparators(value) {
+	return String(value)
+		.replace(/\u00a0/g, " ")
+		.replace(/(\d[0-9A-Za-z().\-\[\]]*)\s+to\s+(?=[0-9A-Za-z.\(\[])/gi, "$1\u2013")
+		.replace(/([0-9)\]])to(?=[0-9.\(\[])/gi, "$1\u2013");
 }
 
 function applyKnownMacroDefaults(definition) {

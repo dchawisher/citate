@@ -443,7 +443,7 @@ describe("Zotero.Cite", function () {
 					"container-title": "N.C.G.S.",
 					section: "90-21.11"
 				}),
-				"N.C.G.S. \u00a7 90-21.11"
+				"N.C.G.S. \u00a7\u00a090-21.11"
 			);
 		});
 
@@ -457,6 +457,15 @@ describe("Zotero.Cite", function () {
 				}),
 				"N.C. Admin. Code 10A NCAC 13B .0101"
 			);
+			assert.equal(
+				await previewLitigationSource({
+					id: "juris-lit-rules-source-test",
+					type: "regulation",
+					"container-title": "N.C.R. Civ. P.",
+					section: "r. 9(j)"
+				}),
+				"N.C.R. Civ. P. 9(j)"
+			);
 		});
 
 		it("should attach suffix-like cite-time pinpoints to stored compound legal locators", async function () {
@@ -467,7 +476,7 @@ describe("Zotero.Cite", function () {
 					"container-title": "N.C.G.S.",
 					section: "90-21.11"
 				}, { locator: "(a)", label: "page" }),
-				"N.C.G.S. \u00a7 90-21.11(a)"
+				"N.C.G.S. \u00a7\u00a090-21.11(a)"
 			);
 			assert.equal(
 				await previewLitigationSource({
@@ -485,7 +494,7 @@ describe("Zotero.Cite", function () {
 					"container-title": "N.C.G.S.",
 					section: "90-21.11"
 				}, { locator: "section (a)", label: "page" }),
-				"N.C.G.S. \u00a7 90-21.11(a)"
+				"N.C.G.S. \u00a7\u00a090-21.11(a)"
 			);
 		});
 
@@ -497,7 +506,7 @@ describe("Zotero.Cite", function () {
 					"container-title": "N.C.G.S.",
 					section: "90-21.11"
 				}, { locator: "2", label: "paragraph" }),
-				"N.C.G.S. \u00a7 90-21.11 \u00b6 2"
+				"N.C.G.S. \u00a7\u00a090-21.11 \u00b6\u00a02"
 			);
 		});
 
@@ -505,7 +514,8 @@ describe("Zotero.Cite", function () {
 			var fixtures = [
 				"par. 2",
 				"paragraph 2",
-				"\u00b6 2"
+				"\u00b6 2",
+				"\u00b6\u00a02"
 			];
 
 			for (var fixture of fixtures) {
@@ -516,7 +526,7 @@ describe("Zotero.Cite", function () {
 						"container-title": "N.C.G.S.",
 						section: "90-21.11"
 					}, { locator: fixture, label: "page" }),
-					"N.C.G.S. \u00a7 90-21.11 \u00b6 2",
+					"N.C.G.S. \u00a7\u00a090-21.11 \u00b6\u00a02",
 					fixture
 				);
 			}
@@ -528,7 +538,7 @@ describe("Zotero.Cite", function () {
 			item.setField("section", "90-21.11");
 			await item.saveTx();
 
-			assert.equal(item.getDisplayTitle(), "N.C.G.S. \u00a7 90-21.11");
+			assert.equal(item.getDisplayTitle(), "N.C.G.S. \u00a7\u00a090-21.11");
 		});
 
 		it("should include code numbers in fallback statute display titles", async function () {
@@ -538,7 +548,7 @@ describe("Zotero.Cite", function () {
 			item.setField("section", "1983");
 			await item.saveTx();
 
-			assert.equal(item.getDisplayTitle(), "42 U.S.C. \u00a7 1983");
+			assert.equal(item.getDisplayTitle(), "42 U.S.C. \u00a7\u00a01983");
 		});
 
 		it("should synthesize regulation display titles from code and formatted rule section", async function () {
@@ -559,7 +569,33 @@ describe("Zotero.Cite", function () {
 				section: "90-21.11"
 			});
 
-			assert.equal(item.getDisplayTitle(), "N.C.G.S. \u00a7 90-21.11");
+			assert.equal(item.getDisplayTitle(), "N.C.G.S. \u00a7\u00a090-21.11");
+		});
+
+		it("should normalize legal range words from imported CSL sections", function () {
+			var item = new Zotero.Item;
+			Zotero.Utilities.Item.itemFromCSLJSON(item, {
+				id: "juris-lit-imported-source-range-test",
+				type: "legislation",
+				"container-title": "N.C.G.S.",
+				section: "90-21.11to12"
+			});
+
+			assert.equal(item.getField("section"), "90-21.11\u201312");
+			assert.equal(item.getDisplayTitle(), "N.C.G.S. \u00a7\u00a7\u00a090-21.11\u201312");
+		});
+
+		it("should normalize nonbreaking spaces from imported CSL sections", function () {
+			var item = new Zotero.Item;
+			Zotero.Utilities.Item.itemFromCSLJSON(item, {
+				id: "juris-lit-imported-source-nbsp-test",
+				type: "legislation",
+				"container-title": "N.C.G.S.",
+				section: "\u00a7\u00a090-21.11"
+			});
+
+			assert.equal(item.getField("section"), "\u00a7 90-21.11");
+			assert.equal(item.getDisplayTitle(), "N.C.G.S. \u00a7\u00a090-21.11");
 		});
 	});
 
@@ -576,6 +612,17 @@ describe("Zotero.Cite", function () {
 			assert.equal(match.locator.label, "section");
 			assert.equal(match.locator.locator, "(a)");
 			assert.notInclude(match.uri, "(a)");
+		});
+
+		it("should interpret to in macro captures as a legal range separator", function () {
+			var enDashMatch = matchMacroInput(DEFAULT_CITATION_MACROS, "\\ncgs90-21.11\u201312 ", { requireComplete: true });
+			var toMatch = matchMacroInput(DEFAULT_CITATION_MACROS, "\\ncgs90-21.11to12 ", { requireComplete: true });
+			assert.equal(toMatch.itemData.section, enDashMatch.itemData.section);
+			assert.equal(toMatch.uri, enDashMatch.uri);
+
+			var spacedMatch = matchMacroInput(DEFAULT_CITATION_MACROS, "\\ncgs90-21.11 to 12 ", { requireComplete: true });
+			assert.equal(spacedMatch.itemData.section, enDashMatch.itemData.section);
+			assert.equal(spacedMatch.uri, enDashMatch.uri);
 		});
 
 		it("should process matching explicit compound locator labels as pinpoints", function () {
@@ -639,16 +686,16 @@ describe("Zotero.Cite", function () {
 			  </term>
 			</terms>
 		  </locale>
-		  <citation>
-			<layout>
-			  <choose>
-				<if variable="section">
-				  <group delimiter=" ">
-					<label variable="section" form="symbol"/>
-					<number variable="section"/>
-				  </group>
-				</if>
-			  </choose>
+			  <citation>
+				<layout>
+				  <choose>
+					<if variable="section">
+					  <group delimiter="&#160;">
+						<label variable="section" form="symbol"/>
+						<number variable="section"/>
+					  </group>
+					</if>
+				  </choose>
 			</layout>
 		  </citation>
 		</style>`;
@@ -706,7 +753,7 @@ describe("Zotero.Cite", function () {
 		  </locale>
 		  <citation>
 			<layout>
-			  <group delimiter=" ">
+			  <group delimiter="&#160;">
 				<label variable="locator" form="symbol"/>
 				<number variable="locator"/>
 			  </group>
@@ -734,16 +781,18 @@ describe("Zotero.Cite", function () {
 
 		it("should format stored statute sections without treating ASCII hyphens as ranges", async function () {
 			var fixtures = [
-				["90-21.11", "\u00a7 90-21.11"],
-				["160A-105", "\u00a7 160A-105"],
-				["90-21.11\u201390-21.12", "\u00a7\u00a7 90-21.11\u201321.12"],
-				["90-21.11, 90-21.12", "\u00a7\u00a7 90-21.11, -21.12"],
-				["160A-105, 160A-106", "\u00a7\u00a7 160A-105, -106"],
-				["\u00a7\u00a7 90-21.11, 90-21.12", "\u00a7\u00a7 90-21.11, -21.12"],
-				["secs. 160A-105", "\u00a7 160A-105"],
-				["21.11, 21.12", "\u00a7\u00a7 21.11, .12"],
-				["90-21.11, 131E-79", "\u00a7\u00a7 90-21.11, 131E-79"],
-				["sec. 90-21.11", "\u00a7 90-21.11"]
+				["90-21.11", "\u00a7\u00a090-21.11"],
+				["160A-105", "\u00a7\u00a0160A-105"],
+				["90-21.11to12", "\u00a7\u00a7\u00a090-21.11\u201312"],
+				["90-21.11 to 12", "\u00a7\u00a7\u00a090-21.11\u201312"],
+				["90-21.11\u201390-21.12", "\u00a7\u00a7\u00a090-21.11\u201321.12"],
+				["90-21.11, 90-21.12", "\u00a7\u00a7\u00a090-21.11, -21.12"],
+				["160A-105, 160A-106", "\u00a7\u00a7\u00a0160A-105, -106"],
+				["\u00a7\u00a7 90-21.11, 90-21.12", "\u00a7\u00a7\u00a090-21.11, -21.12"],
+				["secs. 160A-105", "\u00a7\u00a0160A-105"],
+				["21.11, 21.12", "\u00a7\u00a7\u00a021.11, .12"],
+				["90-21.11, 131E-79", "\u00a7\u00a7\u00a090-21.11, 131E-79"],
+				["sec. 90-21.11", "\u00a7\u00a090-21.11"]
 			];
 
 			for (var fixture of fixtures) {
@@ -765,14 +814,14 @@ describe("Zotero.Cite", function () {
 
 		it("should compact suffixes inside compound cite-time locator kinds", async function () {
 			var fixtures = [
-				["section", "1 (a)", "\u00a7 1(a)"],
-				["paragraph", "4 [2]", "\u00b6 4[2]"],
+				["section", "1 (a)", "\u00a7\u00a01(a)"],
+				["paragraph", "4 [2]", "\u00b6\u00a04[2]"],
 				["rule", "10 (a)", "10(a)"],
-				["article-locator", "2 (a)", "art. 2(a)"],
-				["part", "3 (b)", "pt. 3(b)"],
-				["clause", "5 [a]", "cl. 5[a]"],
-				["subsection", "7 (c)", "subsec. 7(c)"],
-				["page", "paragraph 4 [2]", "\u00b6 4[2]"]
+				["article-locator", "2 (a)", "art.\u00a02(a)"],
+				["part", "3 (b)", "pt.\u00a03(b)"],
+				["clause", "5 [a]", "cl.\u00a05[a]"],
+				["subsection", "7 (c)", "subsec.\u00a07(c)"],
+				["page", "paragraph 4 [2]", "\u00b6\u00a04[2]"]
 			];
 
 			for (var fixture of fixtures) {
@@ -785,6 +834,7 @@ describe("Zotero.Cite", function () {
 
 			assert.deepEqual(formatter.expand("21, 23"), ["21", "23"]);
 			assert.deepEqual(formatter.expand("21\u201323"), ["21", "22", "23"]);
+			assert.deepEqual(formatter.expand("21to23"), ["21", "22", "23"]);
 			assert.deepEqual(formatter.expand("90-21\u201390-23"), ["90-21", "90-22", "90-23"]);
 			assert.deepEqual(formatter.expand("90-21-23"), ["90-21-23"]);
 			assert.deepEqual(formatter.expand("21A\u201321B"), []);

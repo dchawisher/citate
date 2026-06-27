@@ -948,6 +948,7 @@ function getLegalSectionDisplayText(section) {
 	else {
 		formattedSection = {
 			value: ("" + section)
+				.replace(/\u00a0/g, " ")
 				.replace(/^\s*(?:\u00a7{1,2}|(?:secs?|sections?)\.?)\s*/i, "")
 				.trim(),
 			label: "section",
@@ -966,7 +967,7 @@ function getLegalSectionDisplayText(section) {
 		label = CSL.STATUTE_SUBDIV_STRINGS_REVERSE[formattedSection.label] || "";
 	}
 
-	return [label, formattedSection.value].filter(Boolean).join(" ");
+	return [label, formattedSection.value].filter(Boolean).join("\u00a0");
 }
 
 function getLegalSourceDisplayTitle(item) {

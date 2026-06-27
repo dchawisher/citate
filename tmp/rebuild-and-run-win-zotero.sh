@@ -1,8 +1,26 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-configuration="${1:-Release}"
-platform="${2:-x64}"
+debugger=0
+positional=()
+while [[ $# -gt 0 ]]; do
+	case "$1" in
+		-d)
+			debugger=1
+			;;
+		-h|--help)
+			echo "Usage: $0 [-d] [Release|Debug] [x64|Win32|ARM64]"
+			exit 0
+			;;
+		*)
+			positional+=("$1")
+			;;
+	esac
+	shift
+done
+
+configuration="${positional[0]:-Release}"
+platform="${positional[1]:-x64}"
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -24,4 +42,8 @@ cp "$repo_root/app/modules/zotero-word-for-windows-integration/install/Zotero.do
 	"$repo_root/app/staging/Zotero_win-x64/integration/word-for-windows/Zotero.dotm"
 
 echo "==> Launching local Windows Zotero"
-"$repo_root/tmp/run-win-zotero-local.sh"
+run_args=()
+if [[ "$debugger" -eq 1 ]]; then
+	run_args+=("-d")
+fi
+"$repo_root/tmp/run-win-zotero-local.sh" "${run_args[@]}"

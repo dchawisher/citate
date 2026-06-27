@@ -435,6 +435,7 @@ var CSL = {
             // Break out locator elements if necessary
             if (item.locator) {
                 item.locator = "" + item.locator;
+                item.locator = CSL.Util.LegalSectionFormatter.normalizeSpaces(item.locator);
                 var idx = item.locator.indexOf("|");
                 if (idx > -1) {
                     var raw_locator = item.locator;
@@ -450,7 +451,7 @@ var CSL = {
             }
         }
         if (item.locator) {
-            item.locator = ("" + item.locator).replace(/\s+$/, '');
+            item.locator = CSL.Util.LegalSectionFormatter.normalizeSpaces(item.locator).replace(/\s+$/, '');
         }
         return item;
     },
@@ -20226,8 +20227,19 @@ CSL.Util.Suffixator.prototype.format = function (N) {
 };
 
 CSL.Util.LegalSectionFormatter = {
+    normalizeSpaces: function (str) {
+        return ("" + str).replace(/\u00a0/g, " ");
+    },
+
+    normalizeRangeSeparators: function (str) {
+        str = this.normalizeSpaces(str);
+        str = str.replace(/(\d[0-9A-Za-z().\-\[\]]*)\s+to\s+(?=[0-9A-Za-z.\(\[])/gi, "$1\u2013");
+        str = str.replace(/([0-9)\]])to(?=[0-9.\(\[])/gi, "$1\u2013");
+        return str;
+    },
+
     getLabelInfo: function (str) {
-        str = ("" + str).trim();
+        str = this.normalizeSpaces(str).trim();
         var match = str.match(/^\s*(\u00a7{1,2})\s*(.*)$/);
         if (match) {
             return {
@@ -20353,6 +20365,7 @@ CSL.Util.LegalSectionFormatter = {
     format: function (str) {
         var labelInfo = this.getLabelInfo(str);
         str = labelInfo.value;
+        str = this.normalizeRangeSeparators(str);
         str = CSL.CompoundLocator.normalizeValue(labelInfo.label, str);
         str = str.replace(/\s*,\s*/g, ", ");
         str = str.replace(/\s*\u2013\s*/g, "\u2013");
@@ -20380,6 +20393,7 @@ CSL.Util.LegalSectionFormatter = {
             labelPrefix = CSL.STATUTE_SUBDIV_STRINGS_REVERSE[labelInfo.label] || labelInfo.label;
         }
         str = labelInfo.value;
+        str = this.normalizeRangeSeparators(str);
         str = str.replace(/\s*,\s*/g, ", ");
         str = str.replace(/\s*\u2013\s*/g, "\u2013");
         str = str.replace(/\s+/g, " ").trim();

@@ -366,6 +366,15 @@ var Utilities_Item = {
 								cslItem.jurisdiction
 							);
 						}
+						else if (variable == 'section'
+							&& ['legislation', 'regulation'].includes(cslItem.type)
+							&& Zotero.CiteProc
+							&& Zotero.CiteProc.CSL
+							&& Zotero.CiteProc.CSL.Util
+							&& Zotero.CiteProc.CSL.Util.LegalSectionFormatter) {
+							let formatter = Zotero.CiteProc.CSL.Util.LegalSectionFormatter;
+							value = formatter.normalizeRangeSeparators(formatter.normalizeSpaces(cslItem[variable]));
+						}
 						else {
 							value = cslItem[variable];
 						}
