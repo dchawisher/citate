@@ -326,7 +326,7 @@ Important Things:
 
 | CSL type | First citation | Subsequent or near-note citation | Bibliography |
 | --- | --- | --- | --- |
-| `legal_commentary` | Small-caps title, first page, locator. No author and no tail. | Same concise form. | Same content with no hereinafter bracket. |
+| `legal_commentary` | Volume if present, small-caps publication name, and section. No title, page, author, or tail. | Same concise form. | Same content. |
 | `book` | Author, small-caps title, locator, edition/editor/publisher/year tail. | Small-caps short title, locator. | Same full content with author on its own line and no hereinafter bracket. |
 | `classic` | Same as `book`. | Same as `book`. | Same as `book`. |
 | `standard` | Same as `book`; treated as a durable authority whose title is the Important Thing. | Same as `book`. | Same as `book`. |

@@ -532,6 +532,34 @@ describe("Zotero.Cite", function () {
 			}
 		});
 
+		it("should render legal commentary as volume, publication name, and section only", async function () {
+			assert.equal(
+				await previewLitigationSource({
+					id: "juris-lit-legal-commentary-source-test",
+					type: "legal_commentary",
+					title: "Section title should not render",
+					"container-title": "Dobbs Law of Remedies",
+					volume: "2",
+					page: "100",
+					section: "6.1",
+					issued: {
+						"date-parts": [[2024]]
+					}
+				}),
+				"2 Dobbs Law of Remedies \u00a7\u00a06.1"
+			);
+			assert.equal(
+				await previewLitigationSource({
+					id: "juris-lit-legal-commentary-source-no-volume-test",
+					type: "legal_commentary",
+					title: "Section title should not render",
+					"container-title": "Restatement (Second) of Torts",
+					section: "402A"
+				}),
+				"Restatement (Second) of Torts \u00a7\u00a0402A"
+			);
+		});
+
 		it("should synthesize statute display titles from code and formatted section", async function () {
 			var item = new Zotero.Item("statute");
 			item.setField("code", "N.C.G.S.");

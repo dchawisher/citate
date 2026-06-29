@@ -21124,7 +21124,7 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
     if ("undefined" !== typeof val
         && val !== null
         && realVariable === "section"
-        && ["legislation", "regulation"].indexOf(ItemObject.type) > -1) {
+        && ["legislation", "regulation", "legal_commentary"].indexOf(ItemObject.type) > -1) {
         val = "" + val;
         var formattedSection = CSL.Util.LegalSectionFormatter.format(val);
         var label = CSL.STATUTE_SUBDIV_STRINGS_REVERSE[formattedSection.label] || "sec.";

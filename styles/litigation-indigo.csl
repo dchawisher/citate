@@ -849,6 +849,21 @@
     </group>
   </macro>
 
+  <macro name="legal-commentary-source">
+    <group delimiter=" ">
+      <number variable="volume"/>
+      <text variable="container-title" form="short" font-variant="small-caps"/>
+      <choose>
+        <if variable="section">
+          <group delimiter="&#160;">
+            <label variable="section" form="symbol"/>
+            <number variable="section"/>
+          </group>
+        </if>
+      </choose>
+    </group>
+  </macro>
+
   <macro name="thing-page-and-pinpoint">
     <group delimiter=", ">
       <text macro="page-first"/>
@@ -897,19 +912,11 @@
   </macro>
 
   <macro name="legal-commentary-full">
-    <group delimiter=", ">
-      <text macro="important-thing-title"/>
-      <text macro="page-first"/>
-      <text macro="pinpoint"/>
-    </group>
+    <text macro="legal-commentary-source"/>
   </macro>
 
   <macro name="legal-commentary-bibliography">
-    <group delimiter=", ">
-      <text macro="important-thing-title-no-hereinafter"/>
-      <text macro="page-first"/>
-      <text macro="pinpoint"/>
-    </group>
+    <text macro="legal-commentary-source"/>
   </macro>
 
   <macro name="important-thing-short">
