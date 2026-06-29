@@ -1185,6 +1185,112 @@ Zotero.Fulltext = Zotero.FullText = new function () {
 		return found;
 	};
 	
+	this.ensureAnnotatedSnapshotTextCache = async function (libraryID) {
+		let sql = "SELECT DISTINCT ATT.itemID "
+			+ "FROM itemAnnotations IA "
+			+ "JOIN itemAttachments ATT ON ATT.itemID=IA.parentItemID "
+			+ "JOIN items I ON I.itemID=IA.parentItemID "
+			+ "LEFT JOIN jurisLitAnnotatedSnapshotText JST ON JST.itemID=ATT.itemID "
+			+ "WHERE ATT.contentType='text/html' AND JST.itemID IS NULL";
+		let params = [];
+		if (libraryID !== null && libraryID !== undefined) {
+			sql += " AND I.libraryID=?";
+			params.push(libraryID);
+		}
+
+		let itemIDs = await Zotero.DB.columnQueryAsync(sql, params);
+		for (let itemID of itemIDs) {
+			await this.rebuildAnnotatedSnapshotTextCache(itemID);
+		}
+	};
+
+	this.clearAnnotatedSnapshotTextCache = async function (itemID) {
+		await Zotero.DB.queryAsync("DELETE FROM jurisLitAnnotatedSnapshotText WHERE itemID=?", itemID);
+	};
+
+	this.rebuildAnnotatedSnapshotTextCache = async function (itemID) {
+		let item = await Zotero.Items.getAsync(itemID);
+		if (!item || item.attachmentReaderType != 'snapshot' || item.attachmentContentType != 'text/html') {
+			await this.clearAnnotatedSnapshotTextCache(itemID);
+			return;
+		}
+
+		let rows = await Zotero.DB.queryAsync(
+			"SELECT position FROM itemAnnotations WHERE parentItemID=?",
+			itemID
+		);
+		if (!rows.length) {
+			await this.clearAnnotatedSnapshotTextCache(itemID);
+			return;
+		}
+
+		let path = await item.getFilePathAsync();
+		if (!path) {
+			await this.clearAnnotatedSnapshotTextCache(itemID);
+			return;
+		}
+
+		let content;
+		try {
+			content = await Zotero.File.getContentsAsync(path, item.attachmentCharset || 'utf-8');
+		}
+		catch (e) {
+			Zotero.logError(e);
+			await this.clearAnnotatedSnapshotTextCache(itemID);
+			return;
+		}
+
+		let doc = new DOMParser().parseFromString(content, 'text/html');
+		let blocks = new Set();
+		for (let row of rows) {
+			if (!row.position) {
+				continue;
+			}
+
+			let parsed;
+			try {
+				parsed = JSON.parse(row.position);
+			}
+			catch (e) {
+				continue;
+			}
+			if (!parsed || parsed.type != 'CssSelector' || !parsed.value) {
+				continue;
+			}
+
+			let target;
+			try {
+				target = doc.querySelector(parsed.value);
+			}
+			catch (e) {
+				Zotero.debug(`Invalid snapshot annotation selector '${parsed.value}'`, 2);
+				continue;
+			}
+			let block = getAnnotatedSnapshotBlock(target);
+			if (block && !block.closest?.('.documentHeader')) {
+				blocks.add(block);
+			}
+		}
+
+		let text = Array.from(blocks)
+			.map(block => block.textContent.replace(/\s+/g, ' ').trim())
+			.filter(Boolean)
+			.join('\n');
+		await Zotero.DB.queryAsync(
+			"REPLACE INTO jurisLitAnnotatedSnapshotText (itemID, text) VALUES (?, ?)",
+			[itemID, text]
+		);
+	};
+
+	function getAnnotatedSnapshotBlock(node) {
+		if (!node) {
+			return null;
+		}
+		return node.closest?.('p, blockquote, li, h1, h2, h3, h4, h5, h6, .footnote')
+			|| node.closest?.('.document > *, .opinion > *')
+			|| node;
+	}
+
 	
 	this.transferItemIndex = async function (fromItem, toItem) {
 		await this.clearItemWords(toItem.id);

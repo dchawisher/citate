@@ -1,4 +1,4 @@
--- 125
+-- 126
 
 -- Copyright (c) 2009 Center for History and New Media
 --                    George Mason University, Fairfax, Virginia, USA
@@ -239,6 +239,12 @@ CREATE TABLE itemAnnotations (
     FOREIGN KEY (parentItemID) REFERENCES itemAttachments(itemID)
 );
 CREATE INDEX itemAnnotations_parentItemID ON itemAnnotations(parentItemID);
+
+CREATE TABLE jurisLitAnnotatedSnapshotText (
+    itemID INTEGER PRIMARY KEY,
+    text TEXT,
+    FOREIGN KEY (itemID) REFERENCES itemAttachments(itemID) ON DELETE CASCADE
+);
 
 CREATE TABLE tags (
     tagID INTEGER PRIMARY KEY,

@@ -3588,6 +3588,10 @@ Zotero.Schema = new function () {
 				await Zotero.DB.queryAsync("UPDATE groups SET version = 0");
 			}
 
+			else if (i == 126) {
+				await Zotero.DB.queryAsync("CREATE TABLE jurisLitAnnotatedSnapshotText (\n    itemID INTEGER PRIMARY KEY,\n    text TEXT,\n    FOREIGN KEY (itemID) REFERENCES itemAttachments(itemID) ON DELETE CASCADE\n)");
+			}
+
 			// If breaking compatibility or doing anything dangerous, clear minorUpdateFrom
 		}
 		

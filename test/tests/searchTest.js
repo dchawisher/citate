@@ -684,6 +684,76 @@ describe("Zotero.Search", function () {
 						var matches = await s.search();
 						assert.sameMembers(matches, [annotation.id]);
 					});
+
+					it("should match only annotated snapshot blocks", async function () {
+						let path = PathUtils.join(await getTempDirectory(), 'juris-lit-annotated-snapshot.html');
+						await Zotero.File.putContentsAsync(path, `
+							<!DOCTYPE html>
+							<html>
+								<body class="westlaw-snapshot">
+									<div class="document">
+										<p id="annotated">Annotated block has targetneedle <span id="wl-annotation-1">highlighted text</span>.</p>
+										<p id="plain">Plain block has outsideonly text.</p>
+									</div>
+								</body>
+							</html>
+						`);
+						let attachment = await Zotero.Attachments.importSnapshotFromFile({
+							title: 'Juris-Lit annotated snapshot search',
+							url: 'http://example.com/juris-lit-search',
+							file: Zotero.File.pathToFile(path),
+							contentType: 'text/html',
+							charset: 'utf-8'
+						});
+						let annotation = await createAnnotation('highlight', attachment);
+						annotation.annotationPosition = JSON.stringify({
+							type: 'CssSelector',
+							value: '#wl-annotation-1'
+						});
+						await annotation.saveTx({ skipEditCheck: true });
+
+						let s = new Zotero.Search();
+						s.libraryID = userLibraryID;
+						s.addCondition('quicksearch-fields', 'contains', 'targetneedle');
+						let matches = await s.search();
+						assert.include(matches, attachment.id);
+
+						s = new Zotero.Search();
+						s.libraryID = userLibraryID;
+						s.addCondition('quicksearch-fields', 'contains', 'outsideonly');
+						matches = await s.search();
+						assert.notInclude(matches, attachment.id);
+
+						let cacheText = await Zotero.DB.valueQueryAsync(
+							"SELECT text FROM jurisLitAnnotatedSnapshotText WHERE itemID=?",
+							attachment.id
+						);
+						assert.include(cacheText, 'targetneedle');
+						assert.notInclude(cacheText, 'outsideonly');
+
+						annotation.annotationPosition = JSON.stringify({
+							type: 'CssSelector',
+							value: '#plain'
+						});
+						await annotation.saveTx({ skipEditCheck: true });
+						assert.isFalse(await Zotero.DB.valueQueryAsync(
+							"SELECT text FROM jurisLitAnnotatedSnapshotText WHERE itemID=?",
+							attachment.id
+						));
+
+						s = new Zotero.Search();
+						s.libraryID = userLibraryID;
+						s.addCondition('quicksearch-fields', 'contains', 'outsideonly');
+						matches = await s.search();
+						assert.include(matches, attachment.id);
+
+						cacheText = await Zotero.DB.valueQueryAsync(
+							"SELECT text FROM jurisLitAnnotatedSnapshotText WHERE itemID=?",
+							attachment.id
+						);
+						assert.notInclude(cacheText, 'targetneedle');
+						assert.include(cacheText, 'outsideonly');
+					});
 				})
 				
 				describe("Everything", function () {

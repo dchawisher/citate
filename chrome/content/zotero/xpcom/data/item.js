@@ -2148,6 +2148,9 @@ Zotero.Item.prototype._saveData = async function (env) {
 		
 		// Clear cached child items of the parent attachment
 		reloadParentChildItems[parentItemID] = true;
+		if (parentItem.attachmentReaderType == 'snapshot') {
+			await Zotero.Fulltext.clearAnnotatedSnapshotTextCache(parentItemID);
+		}
 
 		// Reload display title of annotations
 		if (this.isAnnotation()) {
@@ -5398,6 +5401,9 @@ Zotero.Item.prototype._eraseData = async function (env) {
 	}
 	// Delete cached file for image and ink annotations
 	else if (this.isAnnotation()) {
+		if (this.parentID) {
+			await Zotero.Fulltext.clearAnnotatedSnapshotTextCache(this.parentID);
+		}
 		if (this.isAnnotationSupportingImage()) {
 			await Zotero.Annotations.removeCacheImage(this);
 		}
@@ -5437,6 +5443,7 @@ Zotero.Item.prototype._eraseData = async function (env) {
 	// Clear fulltext cache
 	if (this.isAttachment()) {
 		await Zotero.Fulltext.clearItemWords(this.id);
+		await Zotero.Fulltext.clearAnnotatedSnapshotTextCache(this.id);
 		//Zotero.Fulltext.clearItemContent(this.id);
 	}
 	
