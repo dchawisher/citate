@@ -41,7 +41,7 @@
 				label: 'Code',
 				layout: 'code',
 				defaultType: 'statute',
-				types: ['bill', 'statute', 'regulation']
+				types: ['bill', 'statute', 'regulation', 'legalCommentary']
 			},
 			{
 				id: 'article',
@@ -64,7 +64,7 @@
 				label: 'Major Text',
 				layout: 'majorText',
 				defaultType: 'book',
-				types: ['book', 'classic', 'legalCommentary', 'standard', 'treaty']
+				types: ['book', 'classic', 'standard', 'treaty']
 			},
 			{
 				id: 'document',

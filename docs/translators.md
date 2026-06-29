@@ -62,6 +62,18 @@ Important translator changes from stock Zotero:
   contains "unpublished".
 - The translator sets `hasNegativeHistory: true` in `Extra` when a
   KeyCite/citator flag node reports a red flag or negative history/treatment.
+- Westlaw's NCGS-hosted rules are parsed as North Carolina rule codes, not as
+  ordinary N.C.G.S. sections: Rules of Civil Procedure use `N.C.R. Civ. P.`,
+  Rules of Evidence use `N.C.R. Evid.`, General Rules of Practice use
+  `N.C. Gen. R. Prac.`, and Rules of Appellate Procedure use
+  `N.C. R. App. P.` with `section` values such as `r. 6`.
+- Federal Register documents import as `gazette` items with `code: Federal
+  Register`, the Federal Register volume in `codeNumber`, and the FR page span
+  in `pages`; the issue date comes from the document-header date line.
+- Treatise and Restatement section pages import as `legalCommentary` items with
+  a real `section` value. Westlaw dictionary pages such as Black's Law
+  Dictionary import as `dictionaryEntry` without treating the dictionary title
+  as an author.
 - Westlaw `co_hl` colors are converted into stock note-editor highlight spans:
   ordinary spans with `style="background-color: #..."`.
 - Do not emit legacy `span.highlight.yellow` or similar class-based highlights

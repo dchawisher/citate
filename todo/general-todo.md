@@ -2,8 +2,6 @@ Pick a todo starting from the top, move it to in progress, fix it, and when I co
 
 NOT STARTED:
 
-
-
 Dedupe of macro cites.
 
 Citation macro expansion from the main Word editing surface: detect completed `\...` macro tokens typed directly in Word, send the macro text to Zotero through the Word integration, reuse the citation macro engine to insert the embedded source/citation field, and remove the typed token. Start with conversion on trailing space/Enter rather than globally hijacking the `\` key.

@@ -128,6 +128,26 @@
 			{ type: 'field', field: 'url' },
 			{ type: 'otherFields' }
 		],
+		legalCommentary: [
+			{ type: 'field', field: 'title' },
+			{ type: 'creators' },
+			{ type: 'field', field: 'edition' },
+			{ type: 'field', field: 'date' },
+			{ type: 'separator' },
+			{
+				type: 'compound',
+				labelField: 'bookTitle',
+				fields: ['volume', 'bookTitle', 'section'],
+				labelText: 'Source',
+				placeholders: {
+					volume: 'Vol.',
+					bookTitle: 'Work',
+					section: 'Section'
+				},
+				classList: ['juris-lit-code-field']
+			},
+			{ type: 'otherFields' }
+		],
 		document: [
 			{ type: 'field', field: 'title' },
 			{ type: 'field', field: 'shortTitle' },
@@ -993,6 +1013,10 @@
 			if (this.mode == 'fieldmerge') {
 				return null;
 			}
+			let itemTypeName = Zotero.ItemTypes.getName(this.item.itemTypeID);
+			if (JURIS_LIT_INFO_LAYOUTS[itemTypeName]) {
+				return JURIS_LIT_INFO_LAYOUTS[itemTypeName];
+			}
 			let layoutKey = Zotero.JurisLitItemTypeFamilies.getLayoutForType(this.item.itemTypeID);
 			return JURIS_LIT_INFO_LAYOUTS[layoutKey] || null;
 		}
@@ -1038,6 +1062,7 @@
 						}
 						setCreatorAnchor(this.addCompoundFieldRow(labelField || fieldNames[0], fieldNames, {
 							labelText: row.labelText,
+							placeholders: row.placeholders || {},
 							classList: row.classList || []
 						}));
 						break;
@@ -1443,7 +1468,7 @@
 			return row;
 		}
 
-		addCompoundFieldRow(labelField, fieldNames, { labelText, classList = [] } = {}) {
+		addCompoundFieldRow(labelField, fieldNames, { labelText, placeholders = {}, classList = [] } = {}) {
 			labelField = this.resolveJurisLitFieldName(labelField);
 			fieldNames = fieldNames
 				.map(fieldName => this.resolveJurisLitFieldName(fieldName))
@@ -1476,7 +1501,7 @@
 				valueElement.classList.add('juris-lit-compound-field-part');
 				valueElement.classList.add(`juris-lit-compound-field-${fieldName}`);
 				valueElement.setAttribute('aria-labelledby', label.id);
-				valueElement.placeholder = this.getCompoundFieldPlaceholder(fieldName);
+				valueElement.placeholder = placeholders[fieldName] || this.getCompoundFieldPlaceholder(fieldName);
 				rowData.appendChild(valueElement);
 			}
 

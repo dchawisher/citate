@@ -416,7 +416,13 @@ instead of treating them as invalid base-field names.
 
 ### Real Schema Changes
 
-None yet.
+- Global schema version 55 adds the existing `section` field to
+  `legalCommentary`, placed immediately after `pages` in the item-pane field
+  order to match the lower citation-data placement used by statute and
+  regulation items.
+- The item pane treats `legalCommentary` as code-like UI, not major-text UI:
+  the primary metadata layout keeps volume, source/work title, and section on a
+  single `Source` row above `Other fields`.
 
 ## Duplicate Handling
 

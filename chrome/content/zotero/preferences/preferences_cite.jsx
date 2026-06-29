@@ -49,6 +49,9 @@ const CITATION_MACRO_ABOVE_LINE_FIELDS = {
 	majorText: [
 		"title", "shortTitle", "edition", "date", "volume", "publicationTitle", "number", "authority", "url"
 	],
+	legalCommentary: [
+		"title", "edition", "date", "volume", "publicationTitle", "section"
+	],
 	document: [
 		"title", "shortTitle", "date", "type", "publisher", "place", "versionNumber", "url"
 	],
@@ -1103,8 +1106,11 @@ Zotero_Preferences.Cite = {
 		let order = new Map();
 		let visibleFields = [];
 		if (itemTypeID && Zotero.JurisLitItemTypeFamilies) {
+			let itemTypeName = Zotero.ItemTypes.getName(itemTypeID);
 			let familyID = Zotero.JurisLitItemTypeFamilies.getFamilyIDForType(itemTypeID);
-			visibleFields = CITATION_MACRO_ABOVE_LINE_FIELDS[familyID] || [];
+			visibleFields = CITATION_MACRO_ABOVE_LINE_FIELDS[itemTypeName]
+				|| CITATION_MACRO_ABOVE_LINE_FIELDS[familyID]
+				|| [];
 			for (let i = 0; i < visibleFields.length; i++) {
 				let resolved = this._resolveCitationMacroFieldName(visibleFields[i], itemTypeID);
 				if (resolved) {
