@@ -103,6 +103,13 @@ width, then begins scaling below that threshold. This makes better use of the
 item-pane width without applying the behavior to generic SingleFile snapshots,
 where fixed layout is often part of the saved page's fidelity.
 
+Westlaw snapshot CSS sizes the document body with
+`--juris-lit-note-font-size`, which the reader sets from Zotero's note font-size
+preference. Footnotes, headings, and source/citation metadata use `em` sizing so
+they scale from the snapshot body instead of the iframe root. The core reader
+also injects the footnote `em` rule for existing saved semantic snapshots whose
+stored CSS still used `rem`.
+
 Code and rule snapshots preserve Westlaw's explicit `co_indentLeftN` classes
 and subsection/list depth as paragraph indentation. The item-pane condensed
 preview uses that indentation to keep parent-rule context around highlighted

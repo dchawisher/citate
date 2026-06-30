@@ -47,6 +47,9 @@ class ReaderInstance {
 	static SEMANTIC_SNAPSHOT_CSS = `
 	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) {
 		font-size: var(--juris-lit-note-font-size, 14px) !important;
+	}
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .footnote {
+		font-size: .9em !important;
 	}`;
 
 	constructor(options) {
@@ -2420,7 +2423,7 @@ class ReaderPreview extends ReaderInstance {
 			color: #8a7d6c;
 			cursor: pointer;
 			font: inherit;
-			font-size: .9rem;
+			font-size: .9em;
 			line-height: 1.2;
 			pointer-events: auto !important;
 			text-align: center;
