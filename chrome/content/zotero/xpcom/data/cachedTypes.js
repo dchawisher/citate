@@ -452,7 +452,6 @@ Zotero.ItemTypes = new function () {
 		}
 
 		let isDark = Zotero.getMainWindow()?.matchMedia('(prefers-color-scheme: dark)').matches;
-		
 		switch (itemType) {
 			// Use treeitem.png
 			case 'attachmentFile':
@@ -483,14 +482,13 @@ Zotero.ItemTypes = new function () {
 			case 'encyclopediaArticle':
 			case 'film':
 			case 'forumPost':
+			case 'gazette':
 			case 'hearing':
 			case 'instantMessage':
 			case 'interview':
 			case 'journalArticle':
 			case 'letter':
 			case 'legalCommentary':
-				itemType = 'bookSection';
-				// falls through
 			case 'magazineArticle':
 			case 'manuscript':
 			case 'map':
@@ -506,6 +504,7 @@ Zotero.ItemTypes = new function () {
 			case 'standard':
 			case 'statute':
 			case 'thesis':
+			case 'treaty':
 			case 'tvBroadcast':
 			case 'videoRecording':
 			case 'webpage':

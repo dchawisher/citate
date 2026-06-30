@@ -67,6 +67,9 @@ Important translator changes from stock Zotero:
   Rules of Evidence use `N.C.R. Evid.`, General Rules of Practice use
   `N.C. Gen. R. Prac.`, and Rules of Appellate Procedure use
   `N.C. R. App. P.` with `section` values such as `r. 6`.
+- Westlaw's Federal Rules of Civil Procedure pages import as `statute` items
+  with `code: Fed. R. Civ. P.` and rule-number `section` values such as
+  `r. 8`, rather than generic statute items with `section: FRCP Rule 8`.
 - Federal Register documents import as `gazette` items with `code: Federal
   Register`, the Federal Register volume in `codeNumber`, and the FR page span
   in `pages`; the issue date comes from the document-header date line.
@@ -99,6 +102,11 @@ keeps `scale = 100%` while it can reflow the document down to 50% of its default
 width, then begins scaling below that threshold. This makes better use of the
 item-pane width without applying the behavior to generic SingleFile snapshots,
 where fixed layout is often part of the saved page's fidelity.
+
+Code and rule snapshots preserve Westlaw's explicit `co_indentLeftN` classes
+and subsection/list depth as paragraph indentation. The item-pane condensed
+preview uses that indentation to keep parent-rule context around highlighted
+paragraphs.
 
 Watch future legal-source semantic snapshot work for annotation range drift,
 changed line breaks around highlights, and page-image fidelity tradeoffs.

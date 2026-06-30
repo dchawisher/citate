@@ -3029,7 +3029,9 @@ class ReaderPreview extends ReaderInstance {
 		this._snapshotPreviewContentBounds = this._getSnapshotPreviewContentBounds(win);
 		this._snapshotPreviewDefaultWidth = this._snapshotPreviewContentBounds.width;
 
+		let blocks = this._getSnapshotCondensedBlocks(doc);
 		let keptBlocks = new Set(annotatedBlocks);
+		this._addSnapshotIndentAncestorBlocks(annotatedBlocks, keptBlocks, blocks);
 		let includedOpinions = new Set(
 			Array.from(annotatedBlocks)
 				.map(block => block.closest?.('.opinion'))
@@ -3044,7 +3046,6 @@ class ReaderPreview extends ReaderInstance {
 			keptBlocks.add(this._snapshotCondensedBlock(head));
 		}
 
-		let blocks = this._getSnapshotCondensedBlocks(doc);
 		if (!blocks.length || blocks.every(block => keptBlocks.has(block))) {
 			return;
 		}
@@ -3140,6 +3141,60 @@ class ReaderPreview extends ReaderInstance {
 		)).filter(block => !block.closest('.documentHeader, .juris-lit-snapshot-omission'));
 		this._snapshotPreviewCondensedBlocksDocument = doc;
 		return this._snapshotPreviewCondensedBlocks;
+	}
+
+	_addSnapshotIndentAncestorBlocks(annotatedBlocks, keptBlocks, blocks) {
+		let blockIndexes = new Map(blocks.map((block, index) => [block, index]));
+		for (let block of annotatedBlocks) {
+			let index = blockIndexes.get(block);
+			if (index === undefined || !this._snapshotBlockCanHaveIndentAncestors(block)) {
+				continue;
+			}
+			let scope = this._snapshotIndentScope(block);
+			let currentIndent = this._snapshotBlockIndent(block);
+			for (let i = index - 1; i >= 0 && currentIndent > 0; i--) {
+				let candidate = blocks[i];
+				if (this._snapshotIndentScope(candidate) !== scope) {
+					break;
+				}
+				if (!this._snapshotBlockCanHaveIndentAncestors(candidate)) {
+					continue;
+				}
+				let indent = this._snapshotBlockIndent(candidate);
+				if (indent < currentIndent - 4) {
+					keptBlocks.add(candidate);
+					currentIndent = indent;
+				}
+			}
+		}
+	}
+
+	_snapshotBlockCanHaveIndentAncestors(block) {
+		return !!block && /^(P|LI|BLOCKQUOTE)$/.test(block.tagName);
+	}
+
+	_snapshotIndentScope(block) {
+		return block.closest?.('.opinion') || block.closest?.('.document') || block.parentElement;
+	}
+
+	_snapshotBlockIndent(block) {
+		let win = block.ownerDocument?.defaultView;
+		let style = win?.getComputedStyle(block);
+		let listDepth = 0;
+		for (let parent = block.parentElement; parent; parent = parent.parentElement) {
+			if (parent.tagName === 'UL' || parent.tagName === 'OL') {
+				listDepth++;
+			}
+		}
+		return listDepth * 24
+			+ this._snapshotCSSLength(style?.marginLeft)
+			+ this._snapshotCSSLength(style?.paddingLeft)
+			+ Math.max(0, this._snapshotCSSLength(style?.textIndent));
+	}
+
+	_snapshotCSSLength(value) {
+		let length = parseFloat(value);
+		return Number.isFinite(length) ? length : 0;
 	}
 
 	_insertSnapshotOmissionMarkers(doc, blocks, keptBlocks) {

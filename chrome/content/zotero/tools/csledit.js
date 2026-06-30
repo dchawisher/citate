@@ -60,6 +60,7 @@ var Zotero_CSL_Editor = new function () {
 		}
 		
 		pageList.selectedIndex = 0;
+		document.getElementById('preview-automatic-abbreviations').checked = Zotero.Prefs.get("cite.automaticJournalAbbreviations");
 
 		let editorWin = document.getElementById("zotero-csl-editor-iframe").contentWindow;
 		let { monaco: _monaco, editor: _editor } = await editorWin.loadMonaco({
@@ -201,10 +202,12 @@ var Zotero_CSL_Editor = new function () {
 		}
 		
 		var selectedLocale = document.getElementById("locale-menu").value;
+		var automaticJournalAbbreviations = document.getElementById("preview-automatic-abbreviations").checked;
+		Zotero.Prefs.set("cite.automaticJournalAbbreviations", automaticJournalAbbreviations);
 		var styleEngine;
 		try {
 			styleEngine = style.getCiteProc(style.locale || selectedLocale, 'html', {
-				automaticJournalAbbreviations: true
+				automaticJournalAbbreviations
 			});
 		}
 		catch (e) {
@@ -223,43 +226,53 @@ var Zotero_CSL_Editor = new function () {
 			citation.citationItems.push({ id: itemIds[i] });
 		}
 		
-		Zotero.Cite.getAbbreviation.preloadAbbreviations(styleEngine, citation);
+		if (automaticJournalAbbreviations) {
+			Zotero.Cite.getAbbreviation.preloadAbbreviations(styleEngine, citation);
+		}
 		styleEngine.updateItems(itemIds);
 
-		// Generate single citations
+		// Generate citations for each citation position
 		var author = document.getElementById("preview-suppress-author").checked;
 		var search = document.getElementById('preview-pages');
 		var loc = document.getElementById('zotero-csl-page-type');
-		var pos = document.getElementById('zotero-ref-position').selectedItem.value;
-		var citations = '<h3>' + Zotero.getString('styles.editor.output.individualCitations') + '</h3>';
 		for (let i = 0; i < citation.citationItems.length; i++) {
 			citation.citationItems[i]['suppress-author'] = author;
 			if (search.value !== '') {
 				citation.citationItems[i].locator = search.value;
 				citation.citationItems[i].label = loc.selectedItem.value;
 			}
-			if (pos == 4) {
-				//near note is a subsequent citation with near note set to true;
-				citation.citationItems[i].position = 1;
-				citation.citationItems[i]["near-note"] = true;
-			}
-			else {
-				citation.citationItems[i].position = parseInt(pos);
-			}
-			var subcitation = [citation.citationItems[i]];
-			citations += styleEngine.makeCitationCluster(subcitation) + '<br />';
 		}
 		
 		try {
-			var multCitations = '<hr><h3>' + Zotero.getString('styles.editor.output.singleCitation') + '</h3>'
-				+ styleEngine.previewCitationCluster(citation, [], [], "html");
+			var positionPreviews = [
+				{ label: "First", position: 0 },
+				{ label: "Subsequent", position: 1 },
+				{ label: "Ibid", position: 2 },
+				{ label: "ibid-with-locator", position: 3 },
+				{ label: "near-note", position: 1, nearNote: true }
+			];
+			var citations = positionPreviews.map((preview) => {
+				var positionCitation = {
+					citationItems: citation.citationItems.map((citationItem) => {
+						var item = Object.assign({}, citationItem);
+						item.position = preview.position;
+						if (preview.nearNote) {
+							item["near-note"] = true;
+						}
+						return item;
+					}),
+					properties: Object.assign({}, citation.properties)
+				};
+				return '<h3>' + preview.label + '</h3>'
+					+ styleEngine.makeCitationCluster(positionCitation.citationItems);
+			}).join('<hr/>');
 
 			// Generate bibliography
 			styleEngine.updateItems(itemIds);
 			var bibliography = '<hr/><h3>' + Zotero.getString('styles.bibliography') + '</h3>'
 				+ Zotero.Cite.makeFormattedBibliography(styleEngine, "html");
 			
-			this.updateIframe(citations + multCitations + bibliography);
+			this.updateIframe(citations + bibliography);
 		}
 		catch (e) {
 			this.updateIframe(Zotero.getString('styles.editor.warning.renderError') + '<div>' + e + '</div>', 'error');

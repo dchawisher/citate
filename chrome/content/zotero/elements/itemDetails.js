@@ -453,10 +453,7 @@
 		notify = async (action, type, ids, _extraData) => {
 			if (type == 'item' && this.item && ['add', 'modify', 'refresh', 'delete', 'trash'].includes(action)) {
 				let item = this.item;
-				let childIDs = item.isRegularItem?.()
-					? item.getAttachments(true).concat(item.getNotes())
-					: [];
-				if (ids.some(id => id === item.id || childIDs.includes(id))) {
+				if (this._isCurrentItemOrChildNotification(item, ids)) {
 					this._lastScrollTop = this._paneParent.scrollTop;
 					await this.render();
 				}
@@ -475,6 +472,34 @@
 				this._handleTabSelect(ids);
 			}
 		};
+
+		_isCurrentItemOrChildNotification(item, ids) {
+			if (!Array.isArray(ids)) {
+				ids = [ids];
+			}
+			if (ids.includes(item.id)) {
+				return true;
+			}
+			if (!item.isRegularItem?.()) {
+				return false;
+			}
+
+			let childIDs = item.getAttachments(true).concat(item.getNotes());
+			if (ids.some(id => childIDs.includes(id))) {
+				return true;
+			}
+
+			// Fresh translator imports can notify about a child before the selected parent's
+			// cached child list reflects it. Check the notified item's parent directly.
+			return ids.some(id => {
+				try {
+					return Zotero.Items.get(id)?.parentID == item.id;
+				}
+				catch {
+					return false;
+				}
+			});
+		}
 
 		getPane(id) {
 			return this._container.querySelector(`:scope .zotero-view-item > [data-pane="${CSS.escape(id)}"], :scope .juris-lit-stacked-primary-host > [data-pane="${CSS.escape(id)}"]`);

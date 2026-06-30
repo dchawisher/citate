@@ -17,8 +17,9 @@ var ZOTERO_TYPE_SCHEMA = {
 				1,
 				2,
 				3,
+				4,
 				5,
-				4
+				16
 			],
 			[
 				110,
@@ -49,6 +50,8 @@ var ZOTERO_TYPE_SCHEMA = {
 				62,
 				18,
 				2,
+				150,
+				109,
 				22
 			],
 			{
@@ -61,11 +64,12 @@ var ZOTERO_TYPE_SCHEMA = {
 			"Book Section",
 			[
 				1,
-				29,
 				2,
 				3,
+				29,
+				4,
 				5,
-				4
+				16
 			],
 			[
 				110,
@@ -97,11 +101,14 @@ var ZOTERO_TYPE_SCHEMA = {
 				62,
 				18,
 				2,
+				151,
+				150,
 				22
 			],
 			{
 				"115": 12,
-				"130": 109
+				"130": 109,
+				"151": 25
 			},
 			"book-section@2x.svg"
 		],
@@ -112,8 +119,8 @@ var ZOTERO_TYPE_SCHEMA = {
 				1,
 				2,
 				3,
-				27,
-				4
+				4,
+				27
 			],
 			[
 				110,
@@ -146,6 +153,8 @@ var ZOTERO_TYPE_SCHEMA = {
 				62,
 				18,
 				2,
+				131,
+				146,
 				22
 			],
 			{},
@@ -157,8 +166,8 @@ var ZOTERO_TYPE_SCHEMA = {
 			[
 				1,
 				2,
-				27,
-				4
+				4,
+				27
 			],
 			[
 				110,
@@ -193,8 +202,8 @@ var ZOTERO_TYPE_SCHEMA = {
 			[
 				1,
 				2,
-				27,
-				4
+				4,
+				27
 			],
 			[
 				110,
@@ -220,6 +229,9 @@ var ZOTERO_TYPE_SCHEMA = {
 				62,
 				18,
 				2,
+				146,
+				44,
+				161,
 				22
 			],
 			{},
@@ -268,8 +280,8 @@ var ZOTERO_TYPE_SCHEMA = {
 			"Letter",
 			[
 				1,
-				2,
 				16,
+				2,
 				4
 			],
 			[
@@ -371,14 +383,14 @@ var ZOTERO_TYPE_SCHEMA = {
 			"Film",
 			[
 				8,
-				11,
-				2,
-				25,
-				31,
-				32,
 				10,
 				9,
-				4
+				11,
+				31,
+				25,
+				32,
+				4,
+				2
 			],
 			[
 				110,
@@ -434,10 +446,12 @@ var ZOTERO_TYPE_SCHEMA = {
 				62,
 				18,
 				2,
+				91,
 				22
 			],
 			{
-				"59": 109
+				"59": 109,
+				"91": 12
 			},
 			"artwork@2x.svg"
 		],
@@ -491,10 +505,10 @@ var ZOTERO_TYPE_SCHEMA = {
 			"Report",
 			[
 				1,
-				2,
 				3,
-				5,
-				4
+				2,
+				4,
+				5
 			],
 			[
 				110,
@@ -520,12 +534,20 @@ var ZOTERO_TYPE_SCHEMA = {
 				62,
 				18,
 				2,
+				131,
+				115,
+				109,
+				46,
+				148,
+				146,
+				8,
 				22
 			],
 			{
 				"31": 8,
 				"32": 108,
-				"92": 60
+				"92": 60,
+				"115": 12
 			},
 			"report@2x.svg"
 		],
@@ -534,8 +556,9 @@ var ZOTERO_TYPE_SCHEMA = {
 			"Bill",
 			[
 				12,
+				28,
 				2,
-				28
+				4
 			],
 			[
 				110,
@@ -556,13 +579,22 @@ var ZOTERO_TYPE_SCHEMA = {
 				116,
 				87,
 				2,
+				146,
+				147,
+				148,
+				149,
+				19,
+				43,
 				22
 			],
 			{
 				"41": 127,
+				"43": 12,
 				"93": 60,
 				"94": 4,
-				"95": 10
+				"95": 10,
+				"148": 30,
+				"149": 108
 			},
 			"bill@2x.svg"
 		],
@@ -571,8 +603,10 @@ var ZOTERO_TYPE_SCHEMA = {
 			"Case",
 			[
 				1,
+				13,
 				2,
-				13
+				23,
+				4
 			],
 			[
 				111,
@@ -591,6 +625,22 @@ var ZOTERO_TYPE_SCHEMA = {
 				116,
 				87,
 				2,
+				152,
+				146,
+				153,
+				154,
+				99,
+				155,
+				123,
+				19,
+				156,
+				8,
+				157,
+				5,
+				121,
+				7,
+				158,
+				18,
 				22
 			],
 			{
@@ -607,7 +657,9 @@ var ZOTERO_TYPE_SCHEMA = {
 			"hearing",
 			"Hearing",
 			[
-				2
+				2,
+				38,
+				4
 			],
 			[
 				110,
@@ -629,11 +681,22 @@ var ZOTERO_TYPE_SCHEMA = {
 				116,
 				87,
 				2,
+				146,
+				160,
+				147,
+				148,
+				149,
+				19,
+				43,
+				75,
+				4,
 				22
 			],
 			{
 				"41": 127,
-				"99": 60
+				"43": 12,
+				"99": 60,
+				"149": 108
 			},
 			"hearing@2x.svg"
 		],
@@ -643,7 +706,8 @@ var ZOTERO_TYPE_SCHEMA = {
 			[
 				14,
 				15,
-				2
+				2,
+				16
 			],
 			[
 				110,
@@ -668,6 +732,10 @@ var ZOTERO_TYPE_SCHEMA = {
 				116,
 				87,
 				2,
+				146,
+				122,
+				162,
+				157,
 				22
 			],
 			{
@@ -684,7 +752,8 @@ var ZOTERO_TYPE_SCHEMA = {
 			"Statute",
 			[
 				1,
-				2
+				2,
+				4
 			],
 			[
 				112,
@@ -704,6 +773,14 @@ var ZOTERO_TYPE_SCHEMA = {
 				116,
 				87,
 				2,
+				164,
+				146,
+				165,
+				134,
+				156,
+				166,
+				8,
+				157,
 				22
 			],
 			{
@@ -718,9 +795,9 @@ var ZOTERO_TYPE_SCHEMA = {
 			"E-mail",
 			[
 				1,
+				4,
 				2,
-				16,
-				4
+				16
 			],
 			[
 				113,
@@ -782,9 +859,9 @@ var ZOTERO_TYPE_SCHEMA = {
 			"Blog Post",
 			[
 				1,
+				4,
 				23,
-				2,
-				4
+				2
 			],
 			[
 				110,
@@ -865,11 +942,11 @@ var ZOTERO_TYPE_SCHEMA = {
 			"Audio Recording",
 			[
 				17,
-				18,
-				2,
 				30,
+				18,
+				19,
 				4,
-				19
+				2
 			],
 			[
 				110,
@@ -894,11 +971,17 @@ var ZOTERO_TYPE_SCHEMA = {
 				62,
 				18,
 				2,
+				143,
+				144,
+				145,
+				134,
 				22
 			],
 			{
 				"71": 109,
-				"72": 8
+				"72": 8,
+				"143": 12,
+				"144": 6
 			},
 			"audio-recording@2x.svg"
 		],
@@ -908,8 +991,8 @@ var ZOTERO_TYPE_SCHEMA = {
 			[
 				24,
 				35,
-				2,
 				36,
+				2,
 				4
 			],
 			[
@@ -928,6 +1011,9 @@ var ZOTERO_TYPE_SCHEMA = {
 				116,
 				87,
 				2,
+				163,
+				19,
+				123,
 				22
 			],
 			{
@@ -941,16 +1027,16 @@ var ZOTERO_TYPE_SCHEMA = {
 			"Video Recording",
 			[
 				37,
-				11,
-				2,
 				8,
-				33,
-				25,
-				31,
-				32,
 				10,
 				9,
-				4
+				33,
+				11,
+				31,
+				25,
+				32,
+				4,
+				2
 			],
 			[
 				110,
@@ -975,11 +1061,13 @@ var ZOTERO_TYPE_SCHEMA = {
 				62,
 				18,
 				2,
+				91,
 				22
 			],
 			{
 				"63": 109,
-				"76": 8
+				"76": 8,
+				"91": 12
 			},
 			"video-recording@2x.svg"
 		],
@@ -988,16 +1076,16 @@ var ZOTERO_TYPE_SCHEMA = {
 			"TV Broadcast",
 			[
 				8,
-				11,
-				2,
-				33,
-				25,
-				31,
-				32,
 				10,
-				9,
+				33,
 				34,
-				4
+				9,
+				11,
+				31,
+				25,
+				32,
+				4,
+				2
 			],
 			[
 				110,
@@ -1035,16 +1123,16 @@ var ZOTERO_TYPE_SCHEMA = {
 			"Radio Broadcast",
 			[
 				37,
-				11,
-				2,
-				8,
-				33,
-				25,
 				31,
+				25,
 				10,
-				9,
+				33,
 				34,
-				4
+				8,
+				9,
+				11,
+				4,
+				2
 			],
 			[
 				110,
@@ -1082,15 +1170,15 @@ var ZOTERO_TYPE_SCHEMA = {
 			"Podcast",
 			[
 				26,
-				11,
-				2,
-				8,
-				33,
 				25,
 				10,
-				9,
+				33,
 				34,
-				4
+				8,
+				9,
+				11,
+				4,
+				2
 			],
 			[
 				110,
@@ -1159,8 +1247,8 @@ var ZOTERO_TYPE_SCHEMA = {
 				1,
 				2,
 				3,
-				5,
-				4
+				4,
+				5
 			],
 			[
 				110,
@@ -1190,6 +1278,8 @@ var ZOTERO_TYPE_SCHEMA = {
 				62,
 				18,
 				2,
+				159,
+				31,
 				22
 			],
 			{
@@ -1204,8 +1294,8 @@ var ZOTERO_TYPE_SCHEMA = {
 				1,
 				2,
 				3,
-				27,
-				4
+				4,
+				27
 			],
 			[
 				110,
@@ -1225,6 +1315,7 @@ var ZOTERO_TYPE_SCHEMA = {
 				62,
 				18,
 				2,
+				81,
 				22
 			],
 			{},
@@ -1237,8 +1328,8 @@ var ZOTERO_TYPE_SCHEMA = {
 				1,
 				2,
 				3,
-				5,
-				4
+				4,
+				5
 			],
 			[
 				110,
@@ -1279,8 +1370,8 @@ var ZOTERO_TYPE_SCHEMA = {
 				1,
 				2,
 				3,
-				5,
-				4
+				4,
+				5
 			],
 			[
 				110,
@@ -1331,8 +1422,8 @@ var ZOTERO_TYPE_SCHEMA = {
 				1,
 				2,
 				3,
-				27,
-				4
+				4,
+				27
 			],
 			[
 				110,
@@ -1407,8 +1498,10 @@ var ZOTERO_TYPE_SCHEMA = {
 			"Standard",
 			[
 				1,
+				3,
 				2,
-				3
+				27,
+				4
 			],
 			[
 				110,
@@ -1438,12 +1531,214 @@ var ZOTERO_TYPE_SCHEMA = {
 				62,
 				18,
 				2,
+				146,
 				22
 			],
 			{
 				"132": 127
 			},
 			"standard@2x.svg"
+		],
+		"41": [
+			"classic",
+			"Classic",
+			[
+				1,
+				2,
+				4
+			],
+			[
+				110,
+				90,
+				4,
+				14,
+				118,
+				87,
+				116,
+				1,
+				27,
+				123,
+				19,
+				62,
+				18,
+				66,
+				7,
+				2,
+				22
+			],
+			{
+				"66": 108
+			},
+			"classic@2x.svg"
+		],
+		"42": [
+			"gazette",
+			"Gazette",
+			[
+				1,
+				2,
+				4
+			],
+			[
+				112,
+				90,
+				146,
+				116,
+				101,
+				36,
+				55,
+				10,
+				100,
+				15,
+				156,
+				166,
+				8,
+				157,
+				87,
+				1,
+				27,
+				40,
+				42,
+				2,
+				22
+			],
+			{
+				"100": 14,
+				"101": 60,
+				"112": 110
+			},
+			"gazette@2x.svg"
+		],
+		"43": [
+			"legalCommentary",
+			"Legal Commentary",
+			[
+				1,
+				2,
+				3,
+				29,
+				4,
+				5,
+				16
+			],
+			[
+				110,
+				90,
+				115,
+				151,
+				3,
+				30,
+				4,
+				150,
+				45,
+				6,
+				81,
+				7,
+				8,
+				14,
+				10,
+				15,
+				87,
+				11,
+				116,
+				1,
+				27,
+				123,
+				19,
+				62,
+				18,
+				2,
+				22
+			],
+			{
+				"115": 12,
+				"151": 25
+			},
+			"legal-commentary@2x.svg"
+		],
+		"44": [
+			"regulation",
+			"Regulation",
+			[
+				1,
+				2,
+				4
+			],
+			[
+				112,
+				116,
+				164,
+				90,
+				146,
+				167,
+				168,
+				101,
+				36,
+				55,
+				10,
+				100,
+				15,
+				8,
+				157,
+				87,
+				1,
+				27,
+				40,
+				42,
+				2,
+				22
+			],
+			{
+				"100": 14,
+				"101": 60,
+				"112": 110,
+				"167": 127,
+				"168": 108
+			},
+			"regulation@2x.svg"
+		],
+		"45": [
+			"treaty",
+			"Treaty",
+			[
+				1,
+				2,
+				3,
+				4,
+				27
+			],
+			[
+				110,
+				90,
+				116,
+				43,
+				169,
+				4,
+				10,
+				170,
+				158,
+				171,
+				172,
+				173,
+				14,
+				15,
+				87,
+				1,
+				27,
+				123,
+				19,
+				62,
+				18,
+				8,
+				2,
+				22,
+				81
+			],
+			{
+				"43": 12,
+				"169": 60
+			},
+			"treaty@2x.svg"
 		],
 		"10001": [
 			"nsfReviewer",
@@ -1622,52 +1917,56 @@ var ZOTERO_TYPE_SCHEMA = {
 		"37": [
 			"creator",
 			"Creator"
+		],
+		"38": [
+			"testimonyBy",
+			"Testimony By"
 		]
 	},
 	"fields": {
 		"1": [
 			"url",
-			"url",
+			"URL",
 			true
 		],
 		"2": [
 			"rights",
-			"rights",
+			"License",
 			true
 		],
 		"3": [
 			"series",
-			"series",
+			"Series",
 			true
 		],
 		"4": [
 			"volume",
-			"volume",
+			"Volume",
 			true
 		],
 		"5": [
 			"issue",
-			"issue",
+			"Issue",
 			true
 		],
 		"6": [
 			"edition",
-			"edition",
+			"Edition",
 			true
 		],
 		"7": [
 			"place",
-			"place",
+			"Place",
 			true
 		],
 		"8": [
 			"publisher",
-			"publisher",
+			"Publisher",
 			true
 		],
 		"10": [
 			"pages",
-			"pages",
+			"Pages",
 			true
 		],
 		"11": [
@@ -1677,7 +1976,7 @@ var ZOTERO_TYPE_SCHEMA = {
 		],
 		"12": [
 			"publicationTitle",
-			"publicationTitle",
+			"Publication",
 			true
 		],
 		"13": [
@@ -1687,37 +1986,37 @@ var ZOTERO_TYPE_SCHEMA = {
 		],
 		"14": [
 			"date",
-			"date",
+			"Date",
 			true
 		],
 		"15": [
 			"section",
-			"section",
+			"Section",
 			true
 		],
 		"18": [
 			"callNumber",
-			"callNumber",
+			"Call Number",
 			true
 		],
 		"19": [
 			"archiveLocation",
-			"archiveLocation",
+			"Loc. in Archive",
 			true
 		],
 		"21": [
 			"distributor",
-			"distributor",
+			"Distributor",
 			false
 		],
 		"22": [
 			"extra",
-			"extra",
+			"Extra",
 			true
 		],
 		"25": [
 			"journalAbbreviation",
-			"journalAbbreviation",
+			"Journal Abbr",
 			true
 		],
 		"26": [
@@ -1727,497 +2026,497 @@ var ZOTERO_TYPE_SCHEMA = {
 		],
 		"27": [
 			"accessDate",
-			"accessDate",
+			"Accessed",
 			true
 		],
 		"28": [
 			"seriesTitle",
-			"seriesTitle",
+			"Series Title",
 			true
 		],
 		"29": [
 			"seriesText",
-			"seriesText",
+			"Series Text",
 			true
 		],
 		"30": [
 			"seriesNumber",
-			"seriesNumber",
+			"Series Number",
 			true
 		],
 		"31": [
 			"institution",
-			"institution",
+			"Institution",
 			false
 		],
 		"32": [
 			"reportType",
-			"reportType",
+			"Report Type",
 			false
 		],
 		"36": [
 			"code",
-			"code",
+			"Code",
 			true
 		],
 		"40": [
 			"session",
-			"session",
+			"Session",
 			true
 		],
 		"41": [
 			"legislativeBody",
-			"legislativeBody",
+			"Legislative Body",
 			false
 		],
 		"42": [
 			"history",
-			"history",
+			"History",
 			true
 		],
 		"43": [
 			"reporter",
-			"reporter",
-			true
+			"Reporter",
+			false
 		],
 		"44": [
 			"court",
-			"court",
+			"Court",
 			false
 		],
 		"45": [
 			"numberOfVolumes",
-			"numberOfVolumes",
+			"# of Volumes",
 			true
 		],
 		"46": [
 			"committee",
-			"committee",
+			"Committee",
 			true
 		],
 		"48": [
 			"assignee",
-			"assignee",
+			"Assignee",
 			true
 		],
 		"50": [
 			"patentNumber",
-			"patentNumber",
+			"Patent Number",
 			false
 		],
 		"51": [
 			"priorityNumbers",
-			"priorityNumbers",
+			"Priority Numbers",
 			true
 		],
 		"52": [
 			"issueDate",
-			"issueDate",
+			"Issue Date",
 			false
 		],
 		"53": [
 			"references",
-			"references",
+			"References",
 			true
 		],
 		"54": [
 			"legalStatus",
-			"legalStatus",
+			"Legal Status",
 			false
 		],
 		"55": [
 			"codeNumber",
-			"codeNumber",
+			"Code Number",
 			true
 		],
 		"59": [
 			"artworkMedium",
-			"artworkMedium",
+			"Medium",
 			false
 		],
 		"60": [
 			"number",
-			"number",
+			"Number",
 			true
 		],
 		"61": [
 			"artworkSize",
-			"artworkSize",
+			"Artwork Size",
 			true
 		],
 		"62": [
 			"libraryCatalog",
-			"libraryCatalog",
+			"Library Catalog",
 			true
 		],
 		"63": [
 			"videoRecordingFormat",
-			"videoRecordingFormat",
+			"Format",
 			false
 		],
 		"64": [
 			"interviewMedium",
-			"interviewMedium",
+			"Medium",
 			false
 		],
 		"65": [
 			"letterType",
-			"letterType",
+			"Type",
 			false
 		],
 		"66": [
 			"manuscriptType",
-			"manuscriptType",
+			"Type",
 			false
 		],
 		"67": [
 			"mapType",
-			"mapType",
+			"Type",
 			false
 		],
 		"68": [
 			"scale",
-			"scale",
+			"Scale",
 			true
 		],
 		"69": [
 			"thesisType",
-			"thesisType",
+			"Type",
 			false
 		],
 		"70": [
 			"websiteType",
-			"websiteType",
+			"Website Type",
 			false
 		],
 		"71": [
 			"audioRecordingFormat",
-			"audioRecordingFormat",
+			"Format",
 			false
 		],
 		"72": [
 			"label",
-			"label",
+			"Label",
 			false
 		],
 		"74": [
 			"presentationType",
-			"presentationType",
+			"Type",
 			false
 		],
 		"75": [
 			"meetingName",
-			"meetingName",
+			"Meeting Name",
 			true
 		],
 		"76": [
 			"studio",
-			"studio",
+			"Studio",
 			false
 		],
 		"77": [
 			"runningTime",
-			"runningTime",
+			"Running Time",
 			true
 		],
 		"78": [
 			"network",
-			"network",
+			"Network",
 			false
 		],
 		"79": [
 			"postType",
-			"postType",
+			"Post Type",
 			false
 		],
 		"80": [
 			"audioFileType",
-			"audioFileType",
+			"File Type",
 			false
 		],
 		"81": [
 			"versionNumber",
-			"versionNumber",
+			"Version",
 			true
 		],
 		"82": [
 			"system",
-			"system",
+			"System",
 			true
 		],
 		"83": [
 			"company",
-			"company",
+			"Company",
 			false
 		],
 		"84": [
 			"conferenceName",
-			"conferenceName",
+			"Conference Name",
 			true
 		],
 		"85": [
 			"encyclopediaTitle",
-			"encyclopediaTitle",
+			"Encyclopedia Title",
 			false
 		],
 		"86": [
 			"dictionaryTitle",
-			"dictionaryTitle",
+			"Dictionary Title",
 			false
 		],
 		"87": [
 			"language",
-			"language",
+			"Language",
 			true
 		],
 		"88": [
 			"programmingLanguage",
-			"programmingLanguage",
+			"Prog. Language",
 			true
 		],
 		"89": [
 			"university",
-			"university",
+			"University",
 			false
 		],
 		"90": [
 			"abstractNote",
-			"abstractNote",
+			"Abstract",
 			true
 		],
 		"91": [
 			"websiteTitle",
-			"websiteTitle",
+			"Website Title",
 			false
 		],
 		"92": [
 			"reportNumber",
-			"reportNumber",
+			"Report Number",
 			false
 		],
 		"93": [
 			"billNumber",
-			"billNumber",
+			"Bill Number",
 			false
 		],
 		"94": [
 			"codeVolume",
-			"codeVolume",
+			"Code Volume",
 			false
 		],
 		"95": [
 			"codePages",
-			"codePages",
+			"Code Pages",
 			false
 		],
 		"96": [
 			"dateDecided",
-			"dateDecided",
+			"Date Decided",
 			false
 		],
 		"97": [
 			"reporterVolume",
-			"reporterVolume",
+			"Reporter Volume",
 			false
 		],
 		"98": [
 			"firstPage",
-			"firstPage",
+			"First Page",
 			false
 		],
 		"99": [
 			"documentNumber",
-			"documentNumber",
+			"Document Number",
 			false
 		],
 		"100": [
 			"dateEnacted",
-			"dateEnacted",
+			"Date Enacted",
 			false
 		],
 		"101": [
 			"publicLawNumber",
-			"publicLawNumber",
+			"Public Law Number",
 			false
 		],
 		"102": [
 			"country",
-			"country",
+			"Country",
 			true
 		],
 		"103": [
 			"applicationNumber",
-			"applicationNumber",
+			"Application Number",
 			true
 		],
 		"104": [
 			"forumTitle",
-			"forumTitle",
+			"Forum/Listserv Title",
 			false
 		],
 		"105": [
 			"episodeNumber",
-			"episodeNumber",
+			"Episode Number",
 			false
 		],
 		"107": [
 			"blogTitle",
-			"blogTitle",
+			"Blog Title",
 			false
 		],
 		"108": [
 			"type",
-			"type",
+			"Type",
 			true
 		],
 		"109": [
 			"medium",
-			"medium",
+			"Medium",
 			true
 		],
 		"110": [
 			"title",
-			"title",
+			"Title",
 			true
 		],
 		"111": [
 			"caseName",
-			"caseName",
+			"Case Name",
 			false
 		],
 		"112": [
 			"nameOfAct",
-			"nameOfAct",
+			"Name of Act",
 			false
 		],
 		"113": [
 			"subject",
-			"subject",
+			"Subject",
 			false
 		],
 		"114": [
 			"proceedingsTitle",
-			"proceedingsTitle",
+			"Proceedings Title",
 			false
 		],
 		"115": [
 			"bookTitle",
-			"bookTitle",
+			"Book Title",
 			false
 		],
 		"116": [
 			"shortTitle",
-			"shortTitle",
+			"Short Title",
 			true
 		],
 		"117": [
 			"docketNumber",
-			"docketNumber",
+			"Docket Number",
 			false
 		],
 		"118": [
 			"numPages",
-			"numPages",
+			"# of Pages",
 			true
 		],
 		"119": [
 			"programTitle",
-			"programTitle",
+			"Program Title",
 			false
 		],
 		"120": [
 			"issuingAuthority",
-			"issuingAuthority",
+			"Issuing Authority",
 			false
 		],
 		"121": [
 			"filingDate",
-			"filingDate",
+			"Filing Date",
 			true
 		],
 		"122": [
 			"genre",
-			"genre",
+			"Genre",
 			false
 		],
 		"123": [
 			"archive",
-			"archive",
+			"Archive",
 			true
 		],
 		"124": [
 			"repository",
-			"repository",
+			"Repository",
 			false
 		],
 		"125": [
 			"archiveID",
-			"archiveID",
+			"Archive ID",
 			false
 		],
 		"126": [
 			"citationKey",
-			"citationKey",
+			"Citation Key",
 			true
 		],
 		"127": [
 			"authority",
-			"authority",
+			"Authority",
 			true
 		],
 		"128": [
 			"identifier",
-			"identifier",
+			"Identifier",
 			false
 		],
 		"129": [
 			"repositoryLocation",
-			"repositoryLocation",
+			"Repo. Location",
 			false
 		],
 		"130": [
 			"format",
-			"format",
+			"Format",
 			false
 		],
 		"131": [
 			"status",
-			"status",
+			"Status",
 			true
 		],
 		"132": [
 			"organization",
-			"organization",
+			"Organization",
 			false
 		],
 		"133": [
 			"eventPlace",
-			"eventPlace",
+			"Event Place",
 			true
 		],
 		"134": [
 			"originalDate",
-			"originalDate",
+			"Original Date",
 			true
 		],
 		"135": [
 			"originalPublisher",
-			"originalPublisher",
+			"Original Publisher",
 			true
 		],
 		"136": [
 			"originalPlace",
-			"originalPlace",
+			"Original Place",
 			true
 		],
 		"137": [
 			"partNumber",
-			"partNumber",
+			"Part Number",
 			true
 		],
 		"138": [
 			"partTitle",
-			"partTitle",
+			"Part Title",
 			true
 		],
 		"139": [
@@ -2232,13 +2531,168 @@ var ZOTERO_TYPE_SCHEMA = {
 		],
 		"141": [
 			"priorityDate",
-			"priorityDate",
+			"Priority Date",
 			false
 		],
 		"142": [
 			"sessionTitle",
-			"sessionTitle",
+			"Session Title",
 			false
+		],
+		"143": [
+			"album",
+			"Album",
+			false
+		],
+		"144": [
+			"release",
+			"Release",
+			false
+		],
+		"145": [
+			"opus",
+			"Opus No.",
+			true
+		],
+		"146": [
+			"jurisdiction",
+			"Jurisdiction",
+			true
+		],
+		"147": [
+			"resolutionLabel",
+			"Resol. Label",
+			true
+		],
+		"148": [
+			"assemblyNumber",
+			"Assy. No.",
+			false
+		],
+		"149": [
+			"sessionType",
+			"Session Type",
+			false
+		],
+		"150": [
+			"volumeTitle",
+			"Volume Title",
+			true
+		],
+		"151": [
+			"bookAbbreviation",
+			"Book Abbr",
+			false
+		],
+		"152": [
+			"adminFlag",
+			"Admin Flag",
+			true
+		],
+		"153": [
+			"division",
+			"Division",
+			true
+		],
+		"154": [
+			"documentName",
+			"Document Name",
+			true
+		],
+		"155": [
+			"yearAsVolume",
+			"Year As Vol.",
+			true
+		],
+		"156": [
+			"reign",
+			"Case Type",
+			true
+		],
+		"157": [
+			"publicationDate",
+			"Date Published",
+			true
+		],
+		"158": [
+			"supplementName",
+			"Supp. Name",
+			true
+		],
+		"159": [
+			"conferenceDate",
+			"Conf. Date",
+			true
+		],
+		"160": [
+			"meetingNumber",
+			"Meeting No.",
+			true
+		],
+		"161": [
+			"newsCaseDate",
+			"Case Date",
+			true
+		],
+		"162": [
+			"publicationNumber",
+			"Publication No.",
+			true
+		],
+		"163": [
+			"archiveCollection",
+			"Archive Coll.",
+			true
+		],
+		"164": [
+			"gazetteFlag",
+			"Gazette Ref",
+			true
+		],
+		"165": [
+			"dateAmended",
+			"Date Amended",
+			true
+		],
+		"166": [
+			"regnalYear",
+			"Regnal Year",
+			true
+		],
+		"167": [
+			"regulatoryBody",
+			"Authority",
+			false
+		],
+		"168": [
+			"regulationType",
+			"Type",
+			false
+		],
+		"169": [
+			"treatyNumber",
+			"Treaty Number",
+			false
+		],
+		"170": [
+			"parentTreaty",
+			"Parent Treaty",
+			true
+		],
+		"171": [
+			"openingDate",
+			"Date Opened",
+			true
+		],
+		"172": [
+			"adoptionDate",
+			"Date Adopted",
+			true
+		],
+		"173": [
+			"signingDate",
+			"Date Signed",
+			true
 		],
 		"10001": [
 			"name",

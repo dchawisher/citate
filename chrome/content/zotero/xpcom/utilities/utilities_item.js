@@ -131,6 +131,9 @@ var Utilities_Item = {
 					else if (field == 'court') {
 						value = Zotero.Utilities.Item.normalizeCourt(value, zoteroItem.jurisdiction);
 					}
+					else if (variable == 'edition') {
+						value = Zotero.Utilities.Item.normalizeEdition(value);
+					}
 
 					// Strip enclosing quotes
 					if(value.charAt(0) == '"' && value.indexOf('"', 1) == value.length - 1) {
@@ -1048,6 +1051,19 @@ var Utilities_Item = {
 			Zotero.debug(`Unable to normalize court value '${original}'`, 2);
 		}
 		return original;
+	},
+
+	normalizeEdition: function (value) {
+		if (!value || typeof value != 'string') {
+			return value;
+		}
+
+		let match = value.trim().match(/^(\d+)(?:st|nd|rd|th)?\.?(?:\s+(?:ed|edition)s?\.?)?$/i);
+		if (!match) {
+			return value;
+		}
+
+		return match[1];
 	},
 
 	searchCourts: function (query, jurisdictionID, options = {}) {

@@ -1,13 +1,9 @@
 Pick a todo starting from the top, move it to in progress, fix it, and when I confirm it's fixed, move it to done.
 
 NOT STARTED:
-Can we normalize "edition" values? "12th ed." in a dictionary edition field is rendered as "12th Ed ed." for reasons that are opaque to me.
-Parenthetical locators are being stripped out selectively. So section (or rule) xxx + cite-time (b) is rendered correctly as xxx(b). But for a dictionary citation, (b) is rendered just as b, and 1(b) or (1)(b) is rendered as 1b.
-Snapshot indentation for rules etc. is not quite correct. (debug: rule 8)
-Snapshot snippet display, parents etc., based on indentation
-    also: restatement rules, I think.
 Snapshot footnote scaling is different from main text scaling (use windows example)
 Translator normalize dictionary word names
+
 locator type parsing at cite-time
 the citation preview at cite-time is bad.
 non-reflowing snapshots that are too wide for the reader pane
@@ -28,8 +24,11 @@ Workspaces storage v2: move workspaces from a JSON tree in `settings` into dedic
 Eventually nice to have: Juris-M-style collapsing for consecutive citations to related statute/regulation sources. Juris-M appears to do this through related-item/`seeAlso` parallel-citation machinery plus CSL-M `parallel-*` style markers, not by automatically merging adjacent unrelated items. For Juris-Lit, investigate restoring related items into citeproc `seeAlso`, adding safe parallel markers to legislation/regulation source groups, and deciding whether related sections should render as comma-separated parallels or as a compact `§§ 90-21.11–21.12` range.
 
 IN PROGRESS:
+Parenthetical locators are being stripped out selectively. So section (or rule) xxx + cite-time (b) is rendered correctly as xxx(b). But for a dictionary citation, (b) is rendered just as b, and 1(b) or (1)(b) is rendered as 1b.
 
 DONE:
+Snapshot indentation and collapsed snippet parent display for rules etc. (debug: rule 8; also restatement rules, I think)
+
 Legal commentary citation style should be volume (if present) pub name section, that's it.
 
 Spacing of locators, parenthetical locators (§ 90-21.11(a)), and macros re same.

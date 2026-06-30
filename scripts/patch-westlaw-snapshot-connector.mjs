@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -38,8 +38,28 @@ const connectorPath = path.join(connectorDir, 'connector.js');
 const itemSaverPath = path.join(connectorDir, 'itemSaver.js');
 const itemSaverBackgroundPath = path.join(connectorDir, 'itemSaver_background.js');
 const pageSavingPath = path.join(connectorDir, 'inject', 'pageSaving.js');
+const connectorSchemaPath = path.join(connectorDir, 'utilities', 'resource', 'zoteroTypeSchemaData.js');
+const jurisLitConnectorSchemaPath = path.join(
+	repoRoot,
+	'chrome',
+	'content',
+	'zotero',
+	'xpcom',
+	'translate',
+	'modules',
+	'utilities',
+	'resource',
+	'zoteroTypeSchemaData.js'
+);
 const contentScriptName = 'juris-lit-westlaw-snapshot.js';
 const contentScriptPath = path.join(connectorDir, contentScriptName);
+const LEGAL_ITEM_TYPE_ICON_ALIASES = {
+	classic: 'book',
+	gazette: 'newspaperArticle',
+	legalCommentary: 'bookSection',
+	regulation: 'statute',
+	treaty: 'standard'
+};
 
 if (!existsSync(manifestPath)) {
 	console.error(`Connector manifest not found: ${manifestPath}`);
@@ -79,6 +99,7 @@ await patchConnector();
 await patchItemSaver();
 await patchItemSaverBackground();
 await patchPageSaving();
+await patchLegalItemTypeIcons();
 
 console.log('Patched dev connector with Juris-Lit debugging helpers');
 
@@ -461,6 +482,40 @@ async function patchPageSaving() {
 	if (patched !== source) {
 		await writeFile(pageSavingPath, patched, 'utf8');
 		console.log(`Patched dev connector to save raw HTML for webpage saves: ${pageSavingPath}`);
+	}
+}
+
+async function patchLegalItemTypeIcons() {
+	if (!existsSync(connectorSchemaPath)) {
+		console.warn(`Connector schema not found, skipping legal item-type schema patch: ${connectorSchemaPath}`);
+		return;
+	}
+	if (!existsSync(jurisLitConnectorSchemaPath)) {
+		console.warn(`Juris-Lit connector schema not found, skipping legal item-type schema patch: ${jurisLitConnectorSchemaPath}`);
+		return;
+	}
+
+	let source = await readFile(jurisLitConnectorSchemaPath, 'utf8');
+	let current = await readFile(connectorSchemaPath, 'utf8');
+	if (source !== current) {
+		await writeFile(connectorSchemaPath, source, 'utf8');
+		console.log(`Patched dev connector with Juris-Lit item type schema: ${connectorSchemaPath}`);
+	}
+
+	let imagesDir = path.join(connectorDir, 'images');
+	for (let [itemType, sourceType] of Object.entries(LEGAL_ITEM_TYPE_ICON_ALIASES)) {
+		for (let suffix of ['', '@2x']) {
+			let sourcePath = path.join(imagesDir, `treeitem-${sourceType}${suffix}.png`);
+			let targetPath = path.join(imagesDir, `treeitem-${itemType}${suffix}.png`);
+			if (!existsSync(sourcePath)) {
+				if (suffix) {
+					continue;
+				}
+				console.warn(`Connector source icon not found for ${itemType}: ${sourcePath}`);
+				continue;
+			}
+			await copyFile(sourcePath, targetPath);
+		}
 	}
 }
 

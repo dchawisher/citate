@@ -560,6 +560,22 @@ describe("Zotero.Cite", function () {
 			);
 		});
 
+		it("should normalize numeric dictionary edition labels before rendering", async function () {
+			assert.equal(
+				await previewLitigationSource({
+					id: "juris-lit-dictionary-edition-normalization-test",
+					type: "entry-dictionary",
+					title: "Abandonment",
+					"container-title": "Black's Law Dictionary",
+					edition: "12th ed.",
+					issued: {
+						"date-parts": [[2024]]
+					}
+				}),
+				"Abandonment, Black's Law Dictionary (12th ed. 2024)"
+			);
+		});
+
 		it("should synthesize statute display titles from code and formatted section", async function () {
 			var item = new Zotero.Item("statute");
 			item.setField("code", "N.C.G.S.");

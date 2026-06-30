@@ -139,11 +139,6 @@
 				labelField: 'bookTitle',
 				fields: ['volume', 'bookTitle', 'section'],
 				labelText: 'Source',
-				placeholders: {
-					volume: 'Vol.',
-					bookTitle: 'Work',
-					section: 'Section'
-				},
 				classList: ['juris-lit-code-field']
 			},
 			{ type: 'otherFields' }
@@ -1477,6 +1472,7 @@
 				return null;
 			}
 			labelField ||= fieldNames[0];
+			let valueElements = [];
 
 			let rowLabel = document.createElement("div");
 			rowLabel.className = "meta-label";
@@ -1501,26 +1497,72 @@
 				valueElement.classList.add('juris-lit-compound-field-part');
 				valueElement.classList.add(`juris-lit-compound-field-${fieldName}`);
 				valueElement.setAttribute('aria-labelledby', label.id);
+				valueElement.noWrap = true;
 				valueElement.placeholder = placeholders[fieldName] || this.getCompoundFieldPlaceholder(fieldName);
+				let tooltipText = this.getCompoundFieldTooltip(fieldName);
+				if (tooltipText) {
+					valueElement.tooltipText = tooltipText;
+				}
+				valueElement.addEventListener('input', () => this.sizeCompoundField(valueElement));
+				valueElement.addEventListener('blur', () => this.sizeCompoundField(valueElement));
 				rowData.appendChild(valueElement);
+				valueElements.push(valueElement);
 			}
 
-			return this.addDynamicRow(rowLabel, rowData);
+			let row = this.addDynamicRow(rowLabel, rowData);
+			for (let valueElement of valueElements) {
+				this.sizeCompoundField(valueElement);
+			}
+			return row;
 		}
 
 		getCompoundFieldPlaceholder(fieldName) {
 			switch (fieldName) {
+				case 'volume':
 				case 'reporterVolume':
-					return 'Volume';
 				case 'codeNumber':
-					return 'Number';
+				case 'firstPage':
+				case 'pages':
+				case 'archiveLocation':
 				case 'section':
-					return 'Locator';
 				case 'yearAsVolume':
-					return 'Year';
+					return '##';
+				case 'publicationTitle':
+				case 'bookTitle':
+				case 'code':
+				case 'reporter':
+				case 'archive':
+					return 'name';
 				default:
 					return Zotero.ItemFields.getLocalizedString(fieldName);
 			}
+		}
+
+		getCompoundFieldTooltip(fieldName) {
+			switch (fieldName) {
+				case 'publicationTitle':
+					return 'Publication';
+				case 'bookTitle':
+					return 'Work';
+				case 'firstPage':
+				case 'pages':
+				case 'archiveLocation':
+					return 'Page';
+				case 'codeNumber':
+				case 'reporterVolume':
+					return 'Volume';
+				case 'section':
+					return 'Section';
+				case 'yearAsVolume':
+					return 'Volume as Year';
+				default:
+					return Zotero.ItemFields.getLocalizedString(fieldName);
+			}
+		}
+
+		sizeCompoundField(valueElement) {
+			valueElement.sizeToContent();
+			valueElement.style.flexBasis = valueElement.style.maxWidth;
 		}
 
 		addSeparatorRow({ label, collapsed = true, onToggle, classList = [] } = {}) {

@@ -295,6 +295,7 @@ $-itemTypesIcons: (
 	epub,
 	film,
 	forum-post,
+	gazette,
 	hearing,
 	instant-message,
 	interview,
@@ -316,14 +317,14 @@ $-itemTypesIcons: (
 	standard,
 	statute,
 	thesis,
+	treaty,
 	tv-broadcast,
 	video-recording,
 	webpage
 );
 
 $-itemTypesMap: (
-	"attachment-file": "document",
-	"legal-commentary": "book-section"
+	"attachment-file": "document"
 );
 
 $-attachmentIcons: (

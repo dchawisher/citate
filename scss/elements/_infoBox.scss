@@ -24,85 +24,17 @@ info-box {
 			min-width: 0;
 
 			editable-text {
-				flex: 1 1 0;
-				min-width: 3em;
+				flex: 0 1 auto;
+				min-width: calc(3ch + 2 * var(--editable-text-padding-inline) + 2px);
 			}
 
-			editable-text[fieldname="jurisdiction"],
-			editable-text[fieldname="reporterVolume"],
-			editable-text[fieldname="yearAsVolume"],
-			editable-text[fieldname="firstPage"] {
-				flex-grow: 0.8;
-			}
-
-			editable-text[fieldname="court"],
-			editable-text[fieldname="reporter"],
-			editable-text[fieldname="archive"] {
-				flex-grow: 1.8;
-			}
-		}
-
-		.juris-lit-citation-field {
-			editable-text {
+			editable-text input {
 				min-width: 0;
-			}
-
-			.juris-lit-compound-field-reporterVolume,
-			.juris-lit-compound-field-yearAsVolume {
-				flex: 0 0 6ch;
-			}
-
-			.juris-lit-compound-field-reporter,
-			.juris-lit-compound-field-archive {
-				flex: 0 0 10ch;
-			}
-
-			.juris-lit-compound-field-firstPage,
-			.juris-lit-compound-field-archiveLocation {
-				flex: 1 1 auto;
-				min-width: 8ch;
-			}
-		}
-
-		.juris-lit-code-field {
-			editable-text {
-				min-width: 0;
-			}
-
-			.juris-lit-compound-field-codeNumber {
-				flex: 0 0 9ch;
-			}
-
-			.juris-lit-compound-field-code {
-				flex: 0 0 12ch;
-			}
-
-			.juris-lit-compound-field-section {
-				flex: 1 1 auto;
-				min-width: 8ch;
-			}
-		}
-
-		.juris-lit-article-publication-field {
-			editable-text {
-				min-width: 0;
-			}
-
-			.juris-lit-compound-field-volume,
-			.juris-lit-compound-field-issue {
-				flex: 0 0 6ch;
-			}
-
-			.juris-lit-compound-field-publicationTitle {
-				flex: 1.4 1 12ch;
-			}
-
-			.juris-lit-compound-field-pages {
-				flex: 1 1 8ch;
 			}
 		}
 
 		.juris-lit-type-selectors {
+			gap: 4px;
 			min-width: 0;
 
 			menulist {
@@ -213,9 +145,11 @@ info-box {
 		:is(#item-type-family-menu, #item-type-menu) {
 			@include focus-ring(true);
 			margin: 0;
-			margin-inline-end: 5px !important;
-			flex: 1;
+			flex: 0 1 auto;
+			min-width: calc(3ch + 2 * var(--editable-text-padding-inline) + 2px);
+			max-width: 100%;
 			padding-inline-start: 5px;
+			width: max-content;
 
 			// Same padding as editable-text
 			@include comfortable {

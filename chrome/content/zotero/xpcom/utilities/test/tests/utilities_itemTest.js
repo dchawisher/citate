@@ -287,6 +287,16 @@ describe("Zotero.Utilities.Item", function () {
 			assert.equal(Zotero.Utilities.Item.itemToCSLJSON(item).authority, 'court.appeals');
 		});
 
+		it("should normalize numeric edition labels before CSL export", function () {
+			let item = newItem('dictionaryEntry');
+			item.title = 'Example';
+			item.dictionaryTitle = 'Example Dictionary';
+			item.edition = '12th ed.';
+
+			assert.equal(Zotero.Utilities.Item.itemToCSLJSON(item).edition, '12');
+			assert.equal(Zotero.Utilities.Item.normalizeEdition('student ed.'), 'student ed.');
+		});
+
 		it("should parse particles in creator names", function () {
 			let creators = [
 				{

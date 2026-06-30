@@ -313,6 +313,11 @@ citations. It may use a document-level `hereinafter` value as a short form after
 the source has been cited, but document-level logic should decide later whether
 a definition belongs in the first citation.
 
+CSL export normalizes numeric edition labels before citation rendering. For
+example, a stored `edition` value of `12th ed.` is passed to citeproc as `12` so
+Litigation Indigo's edition macro emits `12th ed.` only once; descriptive values
+such as `student ed.` are left unchanged.
+
 Legal authorities:
 
 | CSL type | First citation | Subsequent or near-note citation | Bibliography |
@@ -521,6 +526,10 @@ Core pieces:
 - The item-details stacked-pane ordering is idempotent, so reordering panes does
   not disconnect and destroy the live reading preview during ordinary item
   selection.
+- Condensed semantic snapshots keep annotated blocks plus the nearest earlier
+  lower-indentation blocks in the same opinion/document. This lets rules and
+  list-like sources show the hierarchy path to a highlight, whether the source
+  used CSS indentation or nested `ul`/`ol` structure.
 
 Expected behavior:
 
