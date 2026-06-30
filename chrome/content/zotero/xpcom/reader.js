@@ -3088,12 +3088,29 @@ class ReaderPreview extends ReaderInstance {
 		this._snapshotPreviewExpanded = true;
 		this._animateSnapshotExpansionContent(win, scrollAnchor);
 		this.updateSnapshotAttr();
+		this._refreshSnapshotPreviewAnnotationsAfterExpansion(win);
 		if (scrollAnchor) {
 			this._scrollSnapshotPreviewToAnchor(win, scrollAnchor);
 			this._internalReader?._primaryView?._handleViewUpdate(true);
 			return;
 		}
 		this._internalReader?._primaryView?._handleViewUpdate(true);
+	}
+
+	_refreshSnapshotPreviewAnnotationsAfterExpansion(win) {
+		if (!win) {
+			return;
+		}
+		let view = this._internalReader?._primaryView;
+		win.setTimeout(() => {
+			if (win !== this._getSnapshotPreviewWindow()
+					|| view !== this._internalReader?._primaryView) {
+				return;
+			}
+			win.requestAnimationFrame(() => {
+				view?._handleViewUpdate(true);
+			});
+		}, 340);
 	}
 
 	_getSnapshotAnnotatedBlocks(doc) {
