@@ -43,6 +43,12 @@ The reader-side `reload(data, options = {})` path replaces annotations and
 destroys the old DOM view before creating a new snapshot view. This prevents
 stale `srcDoc` data from being reused during swaps.
 
+Semantic snapshot search context is built eagerly from annotation-bearing blocks
+plus their retained heading/indent context. A semantic snapshot with no resolved
+annotation blocks gets an empty search context, regardless of whether the reader
+is displaying a condensed or full document view. Generic saved snapshots still
+use the stock visible-text search context.
+
 The runtime verification signal that mattered for this work was `loadedBase`
 matching the requested `dataURL` and distinct `docSignature` values across
 snapshots. That proved the new reader view really reloaded the requested

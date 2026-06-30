@@ -42,6 +42,18 @@
 		);
 	}
 
+	const JURIS_LIT_EDITION_DATE_ROW = {
+		type: 'compound',
+		labelField: 'edition',
+		fields: ['edition', 'date'],
+		labelText: 'Edition',
+		placeholders: {
+			edition: 'Ed.',
+			date: 'Date'
+		},
+		classList: ['juris-lit-edition-date-field']
+	};
+
 	const JURIS_LIT_INFO_LAYOUTS = {
 		case: [
 			{ type: 'field', field: 'caseName' },
@@ -115,6 +127,69 @@
 			{ type: 'field', field: 'url' },
 			{ type: 'otherFields' }
 		],
+		book: [
+			{ type: 'field', field: 'title' },
+			{ type: 'field', field: 'shortTitle' },
+			{ type: 'creators' },
+			JURIS_LIT_EDITION_DATE_ROW,
+			{ type: 'field', field: 'volume' },
+			{ type: 'field', field: 'publicationTitle', labelText: 'Source' },
+			{ type: 'field', field: 'number' },
+			{ type: 'field', field: 'authority' },
+			{ type: 'field', field: 'url' },
+			{ type: 'otherFields' }
+		],
+		bookSection: [
+			{ type: 'field', field: 'title' },
+			{ type: 'field', field: 'shortTitle' },
+			{ type: 'creators' },
+			JURIS_LIT_EDITION_DATE_ROW,
+			{ type: 'separator' },
+			{
+				type: 'compound',
+				labelField: ['publicationTitle', 'code'],
+				fields: [['volume', 'codeNumber'], ['publicationTitle', 'code'], 'issue', 'pages'],
+				labelText: 'Publication',
+				classList: ['juris-lit-article-publication-field']
+			},
+			{ type: 'field', field: 'DOI' },
+			{ type: 'field', field: 'url' },
+			{ type: 'otherFields' }
+		],
+		dictionaryEntry: [
+			{ type: 'field', field: 'title' },
+			{ type: 'field', field: 'shortTitle' },
+			{ type: 'creators' },
+			JURIS_LIT_EDITION_DATE_ROW,
+			{ type: 'separator' },
+			{
+				type: 'compound',
+				labelField: ['publicationTitle', 'code'],
+				fields: [['volume', 'codeNumber'], ['publicationTitle', 'code'], 'issue', 'pages'],
+				labelText: 'Publication',
+				classList: ['juris-lit-article-publication-field']
+			},
+			{ type: 'field', field: 'DOI' },
+			{ type: 'field', field: 'url' },
+			{ type: 'otherFields' }
+		],
+		encyclopediaArticle: [
+			{ type: 'field', field: 'title' },
+			{ type: 'field', field: 'shortTitle' },
+			{ type: 'creators' },
+			JURIS_LIT_EDITION_DATE_ROW,
+			{ type: 'separator' },
+			{
+				type: 'compound',
+				labelField: ['publicationTitle', 'code'],
+				fields: [['volume', 'codeNumber'], ['publicationTitle', 'code'], 'issue', 'pages'],
+				labelText: 'Publication',
+				classList: ['juris-lit-article-publication-field']
+			},
+			{ type: 'field', field: 'DOI' },
+			{ type: 'field', field: 'url' },
+			{ type: 'otherFields' }
+		],
 		majorText: [
 			{ type: 'field', field: 'title' },
 			{ type: 'field', field: 'shortTitle' },
@@ -131,8 +206,7 @@
 		legalCommentary: [
 			{ type: 'field', field: 'title' },
 			{ type: 'creators' },
-			{ type: 'field', field: 'edition' },
-			{ type: 'field', field: 'date' },
+			JURIS_LIT_EDITION_DATE_ROW,
 			{ type: 'separator' },
 			{
 				type: 'compound',

@@ -565,6 +565,10 @@ The reporter/archive widths should key off classes such as
 `juris-lit-compound-field-reporter`, and
 `juris-lit-compound-field-archive`.
 
+Book, book-section, legal-commentary, dictionary-entry, and encyclopedia-article
+items use one compact `Edition` row for `edition` and `date`; the edition value
+uses the `Ed.` placeholder and the date value uses the `Date` placeholder.
+
 For case reporter/archive rows, keep volume and year-as-volume the same width,
 reporter and archive the same width, and let first page/archive location consume
 the remaining row space. The `yearAsVolume` placeholder should read `Year`, not
