@@ -239,26 +239,37 @@ describe("Citation Dialog", function () {
 			let firstBubble = CitationDataManager.items[0];
 			IOManager._openItemDetailsPopup(firstBubble.dialogReferenceID);
 			let popup = dialog.document.getElementById("itemDetails");
-			
+
 			// give the popup time to open
 			await Zotero.Promise.delay(50);
 			assert.equal(popup.state, "open");
+			assert.equal(popup.querySelector("#locator .locator-pill").textContent, "p.");
+			assert.isTrue(popup.querySelector("#locator .locator-pill").classList.contains("inferred"));
 	
 			// set locator/suffix/prefix values
-			popup.querySelector("#locator").value = "10";
+			popup.querySelector("#locator").appendChild(dialog.document.createTextNode("10"));
 			popup.querySelector("#suffix").value = "suffix";
 			popup.querySelector("#prefix").value = "prefix";
 			popup.querySelector("#citation-form").value = "avoid-id";
-			popup.querySelector("#prefix").dispatchEvent(new Event('input', { bubbles: true }));
+			popup.querySelector("#locator").dispatchEvent(new Event('input', { bubbles: true }));
 			popup.querySelector("#citation-form").dispatchEvent(new Event('change', { bubbles: true }));
-	
+
 			// make sure they are set on the bubbleItem
 			assert.equal(firstBubble.locator, "10");
+			assert.equal(firstBubble.label, "page");
+			assert.equal(firstBubble.structuredLocators.groups[0].label, "page");
+			assert.equal(firstBubble.structuredLocators.groups[0].labelSource, "inferred");
 			assert.equal(firstBubble.suffix, "suffix");
 			assert.equal(firstBubble.prefix, "prefix");
 			assert.equal(firstBubble.citationForm, "avoid-id");
+			assert.equal(popup.querySelector("#locator .locator-pill").textContent, "p.");
+			assert.include(popup.querySelector("#locator").textContent, "10");
 			let bubble = dialog.document.querySelector(`.bubble[dialogReferenceID="${firstBubble.dialogReferenceID}"]`);
 			assert.equal(bubble.textContent, "prefix Last_One, p. 10 suffix");
+
+			popup.querySelector("#locator").appendChild(dialog.document.createTextNode(" "));
+			popup.querySelector("#locator").dispatchEvent(new Event('input', { bubbles: true }));
+			assert.match(popup.querySelector("#locator").textContent, /10\s$/);
 	
 			// make sure the other bubbleItem is not affected
 			let secondBubble = CitationDataManager.items[1];
@@ -266,6 +277,238 @@ describe("Citation Dialog", function () {
 			assert.notOk(secondBubble.suffix);
 			assert.notOk(secondBubble.prefix);
 			assert.notOk(secondBubble.citationForm);
+		});
+
+		it("should parse structured locator pills in the details popup", async function () {
+			await IOManager.addItemsToCitation([itemOne]);
+			let firstBubble = CitationDataManager.items[0];
+			IOManager._openItemDetailsPopup(firstBubble.dialogReferenceID);
+			let popup = dialog.document.getElementById("itemDetails");
+			await Zotero.Promise.delay(50);
+
+			assert.notOk(popup.querySelector("#label"));
+			assert.notOk(popup.querySelector("#locator-pills"));
+			assert.equal(popup.querySelector("#locator .locator-pill").textContent, "p.");
+			assert.isTrue(popup.querySelector("#locator .locator-pill").classList.contains("inferred"));
+			popup.querySelector("#locator").textContent = "page 10 note 3";
+			popup.querySelector("#locator").dispatchEvent(new Event('input', { bubbles: true }));
+
+			assert.equal(firstBubble.label, "page");
+			assert.equal(firstBubble.locator, "10 n. 3");
+			assert.equal(firstBubble.structuredLocators.groups[0].entries[0].value, "10");
+			assert.equal(firstBubble.structuredLocators.groups[0].entries[0].sublocators[0].label, "note");
+			assert.equal(firstBubble.structuredLocators.groups[0].entries[0].sublocators[0].entries[0].value, "3");
+			assert.deepEqual(
+				Array.from(popup.querySelectorAll("#locator .locator-pill")).map(node => node.textContent),
+				["p.", "n."]
+			);
+			assert.notInclude(popup.querySelector("#locator").textContent, "page");
+			assert.notInclude(popup.querySelector("#locator").textContent, "note");
+			assert.include(popup.querySelector("#locator").textContent, "10");
+			assert.include(popup.querySelector("#locator").textContent, "3");
+		});
+
+		it("should replace explicit label text with a backspaceable inline pill", async function () {
+			await IOManager.addItemsToCitation([itemOne]);
+			let firstBubble = CitationDataManager.items[0];
+			IOManager._openItemDetailsPopup(firstBubble.dialogReferenceID);
+			let popup = dialog.document.getElementById("itemDetails");
+			await Zotero.Promise.delay(50);
+			let locator = popup.querySelector("#locator");
+
+			locator.textContent = "paragraph";
+			locator.dispatchEvent(new Event('input', { bubbles: true }));
+			assert.notOk(locator.querySelector(".locator-pill"));
+			assert.include(locator.textContent, "paragraph");
+
+			locator.textContent = "par.";
+			locator.dispatchEvent(new Event('input', { bubbles: true }));
+			assert.notOk(firstBubble.locator);
+			assert.deepEqual(
+				Array.from(locator.querySelectorAll(".locator-pill")).map(node => [node.textContent, node.dataset.label, node.dataset.labelSource]),
+				[["\u00b6", "paragraph", "explicit"]]
+			);
+			assert.notInclude(locator.textContent, "par.");
+
+			locator.appendChild(dialog.document.createTextNode(" 11"));
+			locator.dispatchEvent(new Event('input', { bubbles: true }));
+			assert.equal(firstBubble.label, "paragraph");
+			assert.equal(firstBubble.locator, "11");
+			assert.equal(locator.querySelector(".locator-pill").textContent, "\u00b6");
+			assert.equal(locator.querySelector(".locator-pill").dataset.label, "paragraph");
+			assert.include(locator.textContent, "11");
+			assert.notInclude(locator.textContent, "paragraph");
+		});
+
+		it("should wait for a label boundary before replacing typed label text", async function () {
+			await IOManager.addItemsToCitation([itemOne]);
+			IOManager._openItemDetailsPopup(CitationDataManager.items[0].dialogReferenceID);
+			let popup = dialog.document.getElementById("itemDetails");
+			await Zotero.Promise.delay(50);
+			let locator = popup.querySelector("#locator");
+
+			locator.textContent = "p";
+			locator.dispatchEvent(new Event('input', { bubbles: true }));
+			assert.notOk(locator.querySelector(".locator-pill"));
+			assert.equal(locator.textContent, "p");
+
+			locator.textContent = "p.";
+			locator.dispatchEvent(new Event('input', { bubbles: true }));
+			assert.equal(locator.querySelector(".locator-pill").textContent, "p.");
+			assert.equal(locator.querySelector(".locator-pill").dataset.label, "page");
+			assert.notInclude(locator.textContent, "p.p.");
+		});
+
+		it("should render a pending sublocator pill after a terminated sublocator label", async function () {
+			await IOManager.addItemsToCitation([itemOne]);
+			let firstBubble = CitationDataManager.items[0];
+			IOManager._openItemDetailsPopup(firstBubble.dialogReferenceID);
+			let popup = dialog.document.getElementById("itemDetails");
+			await Zotero.Promise.delay(50);
+			let locator = popup.querySelector("#locator");
+
+			locator.appendChild(dialog.document.createTextNode("10 note "));
+			locator.dispatchEvent(new Event('input', { bubbles: true }));
+			assert.equal(firstBubble.locator, "10");
+			assert.deepEqual(
+				Array.from(locator.querySelectorAll(".locator-pill")).map(node => node.textContent),
+				["p.", "n."]
+			);
+		});
+
+		it("should render a repeated pending head locator pill", async function () {
+			await IOManager.addItemsToCitation([itemOne]);
+			let firstBubble = CitationDataManager.items[0];
+			IOManager._openItemDetailsPopup(firstBubble.dialogReferenceID);
+			let popup = dialog.document.getElementById("itemDetails");
+			await Zotero.Promise.delay(50);
+			let locator = popup.querySelector("#locator");
+
+			locator.textContent = "par. 3 n. 4 to par.";
+			locator.dispatchEvent(new Event('input', { bubbles: true }));
+
+			assert.equal(firstBubble.label, "paragraph");
+			assert.equal(firstBubble.locator, "3 n. 4");
+			assert.deepEqual(
+				Array.from(locator.querySelectorAll(".locator-pill")).map(node => node.textContent),
+				["\u00b6", "n.", "\u00b6"]
+			);
+			assert.notInclude(locator.textContent, "par.");
+		});
+
+		it("should keep default locator pills grey and inert on backspace", async function () {
+			await IOManager.addItemsToCitation([itemOne]);
+			IOManager._openItemDetailsPopup(CitationDataManager.items[0].dialogReferenceID);
+			let popup = dialog.document.getElementById("itemDetails");
+			await Zotero.Promise.delay(50);
+			let locator = popup.querySelector("#locator");
+			let pill = locator.querySelector(".locator-pill");
+
+			assert.equal(pill.textContent, "p.");
+			assert.isTrue(pill.classList.contains("inferred"));
+			let event = new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true });
+			locator.dispatchEvent(event);
+			assert.isTrue(event.defaultPrevented);
+			assert.equal(locator.querySelector(".locator-pill").textContent, "p.");
+			assert.isTrue(locator.querySelector(".locator-pill").classList.contains("inferred"));
+		});
+
+		it("should enter and exit literal locator mode with a leading backslash", async function () {
+			await IOManager.addItemsToCitation([itemOne]);
+			let firstBubble = CitationDataManager.items[0];
+			IOManager._openItemDetailsPopup(firstBubble.dialogReferenceID);
+			let popup = dialog.document.getElementById("itemDetails");
+			await Zotero.Promise.delay(50);
+			let locator = popup.querySelector("#locator");
+
+			locator.textContent = "\\p. 10-11";
+			locator.dispatchEvent(new Event("input", { bubbles: true }));
+			let pill = locator.querySelector(".locator-pill");
+			assert.equal(pill.textContent, "\u2014");
+			assert.isTrue(pill.classList.contains("literal"));
+			assert.isFalse(pill.classList.contains("inferred"));
+			assert.equal(firstBubble.label, null);
+			assert.equal(firstBubble.locator, "p. 10-11");
+			assert.equal(firstBubble.structuredLocators.groups[0].label, "literal");
+			assert.equal(dialog.CitationLocatorParser.formatForBubble(firstBubble.structuredLocators), "p. 10-11");
+
+			locator.textContent = "\\";
+			locator.dispatchEvent(new Event("input", { bubbles: true }));
+			let event = new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true });
+			locator.dispatchEvent(event);
+			assert.isTrue(event.defaultPrevented);
+			assert.notOk(firstBubble.locator);
+			assert.equal(locator.querySelector(".locator-pill").textContent, "p.");
+			assert.isTrue(locator.querySelector(".locator-pill").classList.contains("inferred"));
+		});
+
+		it("should default stored-section sources to suffix locator entry", async function () {
+			let statuteItem = await createDataObject("item", { itemType: "statute" });
+			statuteItem.setField("section", "90-21.11");
+			await statuteItem.saveTx();
+			await IOManager.addItemsToCitation([statuteItem]);
+			let firstBubble = CitationDataManager.items[0];
+			IOManager._openItemDetailsPopup(firstBubble.dialogReferenceID);
+			let popup = dialog.document.getElementById("itemDetails");
+			await Zotero.Promise.delay(50);
+			let locator = popup.querySelector("#locator");
+
+			assert.equal(locator.querySelector(".locator-pill").textContent, "(#)");
+			assert.isTrue(locator.querySelector(".locator-pill").classList.contains("inferred"));
+			locator.appendChild(dialog.document.createTextNode("a(2)(ii)"));
+			locator.dispatchEvent(new Event("input", { bubbles: true }));
+			assert.equal(firstBubble.label, "section");
+			assert.equal(firstBubble.locator, "(a)(2)(ii)");
+			assert.equal(firstBubble.structuredLocators.groups[0].labelSource, dialog.CitationLocatorParser.SECTION_SUFFIX_DEFAULT_SOURCE);
+			assert.equal(firstBubble.structuredLocators.groups[0].entries[0].value, "(a)(2)(ii)");
+		});
+
+		it("should default recording items to timestamp locators", async function () {
+			let recordingItem = await createDataObject("item", { itemType: "audioRecording" });
+			await IOManager.addItemsToCitation([recordingItem]);
+			let firstBubble = CitationDataManager.items[0];
+			IOManager._openItemDetailsPopup(firstBubble.dialogReferenceID);
+			let popup = dialog.document.getElementById("itemDetails");
+			await Zotero.Promise.delay(50);
+			let locator = popup.querySelector("#locator");
+
+			assert.equal(locator.querySelector(".locator-pill").textContent, "ts.");
+			assert.isTrue(locator.querySelector(".locator-pill").classList.contains("inferred"));
+			locator.appendChild(dialog.document.createTextNode("1:23"));
+			locator.dispatchEvent(new Event("input", { bubbles: true }));
+
+			assert.equal(firstBubble.label, "timestamp");
+			assert.equal(firstBubble.locator, "1:23");
+			assert.equal(firstBubble.structuredLocators.groups[0].label, "timestamp");
+			assert.lengthOf(firstBubble.structuredLocators.groups[0].entries[0].sublocators, 0);
+		});
+
+		it("should open a locator label menu from pills", async function () {
+			await IOManager.addItemsToCitation([itemOne]);
+			let firstBubble = CitationDataManager.items[0];
+			IOManager._openItemDetailsPopup(firstBubble.dialogReferenceID);
+			let popup = dialog.document.getElementById("itemDetails");
+			await Zotero.Promise.delay(50);
+			let locator = popup.querySelector("#locator");
+			let pill = locator.querySelector(".locator-pill");
+
+			pill.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+			let menu = dialog.document.getElementById("locator-label-menu");
+			let commentItem = Array.from(menu.children).find(item => item.dataset.label == "comment");
+			let volumeItem = Array.from(menu.children).find(item => item.dataset.label == "volume");
+			assert.ok(commentItem);
+			assert.ok(volumeItem);
+
+			commentItem.dispatchEvent(new Event("command", { bubbles: true }));
+			assert.equal(locator.querySelector(".locator-pill").textContent, "cmt.");
+			assert.equal(locator.querySelector(".locator-pill").dataset.label, "comment");
+			assert.notOk(firstBubble.locator);
+
+			locator.appendChild(dialog.document.createTextNode("7"));
+			locator.dispatchEvent(new Event("input", { bubbles: true }));
+			assert.equal(firstBubble.label, "comment");
+			assert.equal(firstBubble.locator, "7");
+			assert.equal(firstBubble.structuredLocators.groups[0].label, "comment");
 		});
 	
 		it("should change the order of bubbles", async function () {
@@ -362,6 +605,20 @@ describe("Citation Dialog", function () {
 				}
 			];
 			assert.deepEqual(io.citation.citationItems, expected);
+		});
+
+		it("should persist structured locator data to citation items", async function () {
+			await IOManager.addItemsToCitation([itemOne]);
+			let bubbleItem = CitationDataManager.items[0];
+			bubbleItem.setLocator(dialog.CitationLocatorParser.parse("page 10 note 3"));
+
+			CitationDataManager.updateCitationObject(true);
+
+			let citationItem = io.citation.citationItems[0];
+			assert.equal(citationItem.label, "page");
+			assert.equal(citationItem.locator, "10 n. 3");
+			assert.equal(citationItem["juris-lit-locators"].groups[0].entries[0].value, "10");
+			assert.equal(citationItem["juris-lit-locators"].groups[0].entries[0].sublocators[0].label, "note");
 		});
 
 		it("should add a locator to a just added bubble", async function () {
@@ -1153,6 +1410,159 @@ describe("Citation Dialog", function () {
 				assert.equal(locator.onlyLocator, true);
 				assert.equal(locator.fullLocatorString, ':10');
 			});
+		});
+	});
+
+	describe("CitationLocatorParser", function () {
+		it("should parse page-note and page-paragraph sublocators", function () {
+			let parsed = dialog.CitationLocatorParser.parse("Page 10, notes 3, 4");
+			assert.equal(parsed.groups[0].label, "page");
+			assert.equal(parsed.groups[0].entries[0].value, "10");
+			assert.equal(parsed.groups[0].entries[0].sublocators[0].label, "note");
+			assert.isTrue(parsed.groups[0].entries[0].sublocators[0].plural);
+			assert.deepEqual(
+				parsed.groups[0].entries[0].sublocators[0].entries.map(entry => entry.value),
+				["3", "4"]
+			);
+
+			parsed = dialog.CitationLocatorParser.parse("10\u00b65\u201311\u00b68");
+			assert.equal(parsed.groups[0].label, "page");
+			assert.equal(parsed.groups[0].entries[0].value, "10");
+			assert.equal(parsed.groups[0].entries[0].endValue, "11");
+			assert.equal(parsed.groups[0].entries[0].sublocators[0].label, "paragraph");
+			assert.equal(parsed.groups[0].entries[0].sublocators[0].entries[0].endParentValue, "11");
+		});
+
+		it("should parse section suffixes without pluralizing the head section", function () {
+			let parsed = dialog.CitationLocatorParser.parse("\u00a7 6(b), (c)");
+			assert.equal(parsed.groups[0].label, "section");
+			assert.isFalse(parsed.groups[0].plural);
+			assert.equal(parsed.groups[0].entries[0].value, "6");
+			assert.equal(parsed.groups[0].entries[0].sublocators[0].label, "subsection");
+			assert.isTrue(parsed.groups[0].entries[0].sublocators[0].plural);
+		});
+
+		it("should parse default stored-section suffix locators", function () {
+			let parsed = dialog.CitationLocatorParser.parse("a", {
+				defaultLabel: "section",
+				defaultMode: "section-suffix"
+			});
+			assert.equal(parsed.groups[0].label, "section");
+			assert.equal(parsed.groups[0].labelSource, dialog.CitationLocatorParser.SECTION_SUFFIX_DEFAULT_SOURCE);
+			assert.equal(parsed.groups[0].entries[0].value, "(a)");
+			assert.equal(dialog.CitationLocatorParser.formatForBubble(parsed), "(a)");
+
+			parsed = dialog.CitationLocatorParser.parse("a.", {
+				defaultLabel: "section",
+				defaultMode: "section-suffix"
+			});
+			assert.equal(parsed.groups[0].entries[0].value, "(a)");
+
+			parsed = dialog.CitationLocatorParser.parse("a(2)(ii)", {
+				defaultLabel: "section",
+				defaultMode: "section-suffix"
+			});
+			assert.equal(parsed.groups[0].entries[0].value, "(a)(2)(ii)");
+
+			parsed = dialog.CitationLocatorParser.parse("(a)(2)(ii)", {
+				defaultLabel: "section",
+				defaultMode: "section-suffix"
+			});
+			assert.equal(parsed.groups[0].entries[0].value, "(a)(2)(ii)");
+			assert.equal(dialog.CitationLocatorParser.getStoredSectionLocatorLabel("r. 10"), "rule");
+		});
+
+		it("should parse page-line ranges and colon line notation", function () {
+			let parsed = dialog.CitationLocatorParser.parse("pages 124 line 3 to 125 line 9");
+			assert.equal(parsed.groups[0].entries[0].value, "124");
+			assert.equal(parsed.groups[0].entries[0].endValue, "125");
+			assert.equal(parsed.groups[0].entries[0].sublocators[0].label, "line");
+			assert.equal(parsed.groups[0].entries[0].sublocators[0].entries[0].endValue, "9");
+
+			parsed = dialog.CitationLocatorParser.parse("124:3\u2013125:9");
+			assert.equal(parsed.groups[0].label, "page");
+			assert.equal(parsed.groups[0].labelSource, "inferred");
+			assert.equal(parsed.groups[0].entries[0].sublocators[0].labelSource, "punctuation");
+
+			parsed = dialog.CitationLocatorParser.parse("112:8to18,");
+			assert.equal(parsed.groups[0].entries[0].value, "112");
+			assert.equal(parsed.groups[0].entries[0].endValue, "");
+			assert.equal(parsed.groups[0].entries[0].sublocators[0].entries[0].value, "8");
+			assert.equal(parsed.groups[0].entries[0].sublocators[0].entries[0].endValue, "18");
+			assert.equal(parsed.groups[0].entries[0].sublocators[0].entries[0].endParentValue, "");
+			assert.isFalse(parsed.groups[0].plural);
+			assert.isTrue(parsed.groups[0].entries[0].sublocators[0].plural);
+			assert.equal(dialog.CitationLocatorParser.formatForPreview(parsed), "[p.] 112 [ll.] 8\u201318");
+
+			parsed = dialog.CitationLocatorParser.parse("112:8to113:19");
+			assert.equal(parsed.groups[0].entries[0].value, "112");
+			assert.equal(parsed.groups[0].entries[0].endValue, "113");
+			assert.equal(parsed.groups[0].entries[0].sublocators[0].entries[0].value, "8");
+			assert.equal(parsed.groups[0].entries[0].sublocators[0].entries[0].endValue, "19");
+			assert.equal(parsed.groups[0].entries[0].sublocators[0].entries[0].endParentValue, "113");
+			assert.isFalse(parsed.groups[0].plural);
+			assert.isFalse(parsed.groups[0].entries[0].sublocators[0].plural);
+			assert.equal(dialog.CitationLocatorParser.formatForPreview(parsed), "[p.] 112 [l.] 8 to [p.] 113 [l.] 19");
+		});
+
+		it("should parse timestamp and comment labels", function () {
+			let parsed = dialog.CitationLocatorParser.parse("time 1:23");
+			assert.equal(parsed.groups[0].label, "timestamp");
+			assert.equal(parsed.groups[0].entries[0].value, "1:23");
+			assert.lengthOf(parsed.groups[0].entries[0].sublocators, 0);
+
+			parsed = dialog.CitationLocatorParser.parse("timestamp 1:23");
+			assert.equal(parsed.groups[0].label, "timestamp");
+			assert.equal(parsed.groups[0].entries[0].value, "1:23");
+
+			parsed = dialog.CitationLocatorParser.parse("1:23", { defaultLabel: "timestamp" });
+			assert.equal(parsed.groups[0].label, "timestamp");
+			assert.equal(parsed.groups[0].entries[0].value, "1:23");
+			assert.lengthOf(parsed.groups[0].entries[0].sublocators, 0);
+
+			parsed = dialog.CitationLocatorParser.parse("cmt. 4");
+			assert.equal(parsed.groups[0].label, "comment");
+			assert.equal(parsed.groups[0].entries[0].value, "4");
+
+			parsed = dialog.CitationLocatorParser.parse("comment 5");
+			assert.equal(parsed.groups[0].label, "comment");
+			assert.equal(parsed.groups[0].entries[0].value, "5");
+		});
+
+		it("should keep ASCII hyphens literal in locator values", function () {
+			let parsed = dialog.CitationLocatorParser.parse("p. 10-11");
+			assert.equal(parsed.groups[0].label, "page");
+			assert.equal(parsed.groups[0].entries[0].value, "10-11");
+			assert.equal(parsed.groups[0].entries[0].endValue, "");
+			assert.isFalse(parsed.groups[0].plural);
+
+			parsed = dialog.CitationLocatorParser.parse("p. 10\u201311");
+			assert.equal(parsed.groups[0].entries[0].value, "10\u201311");
+			assert.isTrue(parsed.groups[0].plural);
+
+			parsed = dialog.CitationLocatorParser.parse("p. 10 to 11");
+			assert.equal(parsed.groups[0].entries[0].value, "10");
+			assert.equal(parsed.groups[0].entries[0].endValue, "11");
+			assert.isTrue(parsed.groups[0].plural);
+
+			parsed = dialog.CitationLocatorParser.parse("124:3-125:9");
+			assert.equal(parsed.groups[0].label, "page");
+			assert.equal(parsed.groups[0].entries[0].value, "124:3-125:9");
+			assert.lengthOf(parsed.groups[0].entries[0].sublocators, 0);
+
+			parsed = dialog.CitationLocatorParser.parse("112:8-18");
+			assert.equal(parsed.groups[0].label, "page");
+			assert.equal(parsed.groups[0].entries[0].value, "112:8-18");
+			assert.lengthOf(parsed.groups[0].entries[0].sublocators, 0);
+		});
+
+		it("should start a new head locator after a sublocator when the head label repeats", function () {
+			let parsed = dialog.CitationLocatorParser.parse("11 note 5, p. 12");
+			assert.equal(parsed.groups.length, 2);
+			assert.equal(parsed.groups[0].entries[0].sublocators[0].label, "note");
+			assert.equal(parsed.groups[1].label, "page");
+			assert.equal(parsed.groups[1].entries[0].value, "12");
+			assert.equal(dialog.CitationLocatorParser.formatForPreview(parsed), "[p.] 11 [n.] 5, [p.] 12");
 		});
 	});
 

@@ -206,6 +206,17 @@ describe("Zotero.Cite", function () {
 				"State v. Example, 2024 NC 10; Id."
 			);
 			assert.equal(
+				await previewLitigationCaseCluster(item, [{}, { locator: "12", label: "page" }]),
+				"State v. Example, 2024 NC 10; Id. at 12"
+			);
+			assert.equal(
+				await previewLitigationCaseCluster(item, [
+					{ locator: "11", label: "page" },
+					{ locator: "12", label: "page" }
+				]),
+				"State v. Example, 2024 NC 10, at 11; Id. at 12"
+			);
+			assert.equal(
 				await previewLitigationCaseCluster(item, [{}, { "juris-lit-form": "avoid-id" }]),
 				"State v. Example, 2024 NC 10; Example Short, 2024 NC 10"
 			);
@@ -233,6 +244,59 @@ describe("Zotero.Cite", function () {
 			assert.equal(
 				output,
 				"Complaint (12) at 5, Smith v. Jones, 123 F.3d 456 (4th Cir. 2024)"
+			);
+		});
+
+		it("should not treat literal structured locators as page locators for at-branches", async function () {
+			var item = new Zotero.Item("case");
+			item.setField("caseName", "Smith v. Jones");
+			item.setField("reporterVolume", "123");
+			item.setField("reporter", "F.3d");
+			item.setField("firstPage", "456");
+			item.setField("jurisdiction", "us:c4");
+			item.setField("court", "court.appeals");
+			item.setField("dateDecided", "2024");
+			item.setField("documentName", "Complaint");
+			item.setField("documentNumber", "12");
+			await item.saveTx();
+
+			var output = await previewLitigationCase(item, {
+				locator: "p. 5",
+				label: null,
+				"juris-lit-locators": {
+					version: 1,
+					raw: "p. 5",
+					groups: [{
+						label: "literal",
+						labelSource: "literal",
+						plural: false,
+						entries: [{ value: "p. 5" }]
+					}]
+				}
+			});
+
+			assert.equal(
+				output,
+				"Complaint (12) p. 5, Smith v. Jones, 123 F.3d 456 (4th Cir. 2024)"
+			);
+		});
+
+		it("should preserve archive-position case archive casing and year tails", async function () {
+			var item = new Zotero.Item("case");
+			item.setField("caseName", "State v. Archive");
+			item.setField("yearAsVolume", "2024");
+			item.setField("archive", "NCBC");
+			item.setField("archiveLocation", "10");
+			item.setField("jurisdiction", "us:nc");
+			item.setField("court", "superior.court");
+			item.setField("dateDecided", "2024-01-05");
+			await item.saveTx();
+
+			var output = await previewLitigationCase(item);
+
+			assert.equal(
+				output,
+				"State v. Archive, 2024 NCBC 10 (N.C. Super. Ct. 2024)"
 			);
 		});
 
@@ -495,6 +559,15 @@ describe("Zotero.Cite", function () {
 					section: "90-21.11"
 				}, { locator: "section (a)", label: "page" }),
 				"N.C.G.S. \u00a7\u00a090-21.11(a)"
+			);
+			assert.equal(
+				await previewLitigationSource({
+					id: "juris-lit-ncgs-compound-nested-pinpoint-test",
+					type: "legislation",
+					"container-title": "N.C.G.S.",
+					section: "90-21.11"
+				}, { locator: "(a)(2)(ii)", label: "section" }),
+				"N.C.G.S. \u00a7\u00a090-21.11(a)(2)(ii)"
 			);
 		});
 
@@ -777,6 +850,20 @@ describe("Zotero.Cite", function () {
 		  </info>
 		  <locale>
 			<terms>
+			  <term name="page" form="symbol">
+				<single>p.</single>
+				<multiple>pp.</multiple>
+			  </term>
+			  <term name="note" form="symbol">
+				<single>n.</single>
+				<multiple>nn.</multiple>
+			  </term>
+			  <term name="line" form="symbol">
+				<single>l.</single>
+				<multiple>ll.</multiple>
+			  </term>
+			  <term name="timestamp" form="symbol">ts.</term>
+			  <term name="comment" form="symbol">cmt.</term>
 			  <term name="article-locator" form="symbol">art.</term>
 			  <term name="clause" form="symbol">cl.</term>
 			  <term name="paragraph" form="symbol">
@@ -805,15 +892,84 @@ describe("Zotero.Cite", function () {
 		  </citation>
 		</style>`;
 
-		async function renderLocator(label, locator) {
+		async function renderLocator(label, locator, structuredLocators) {
 			var item = new Zotero.Item("book");
 			item.setField("title", "Test Source");
 			await item.saveTx();
 
 			var style = new Zotero.Style(locatorStyleXML);
 			var cslEngine = style.getCiteProc("en-US", "text");
+			var citationItem = { id: item.id, label: label, locator: locator };
+			if (structuredLocators) {
+				citationItem["juris-lit-locators"] = structuredLocators;
+			}
 			var citation = {
-				citationItems: [{ id: item.id, label: label, locator: locator }],
+				citationItems: [citationItem],
+				properties: {
+					noteIndex: 1
+				}
+			};
+			var output = cslEngine.previewCitationCluster(citation, [], [], "text");
+			cslEngine.free();
+			return output;
+		}
+
+		var casePageLocatorStyleXML = `<?xml version="1.0" encoding="utf-8"?>
+		<style xmlns="http://purl.org/net/xbiblio/csl" class="note" version="1.1mlz1">
+		  <info>
+			<title>Juris-Lit Case Page Locator Test</title>
+			<id>http://www.zotero.org/styles/juris-lit-case-page-locator-test</id>
+			<link href="http://www.zotero.org/styles/juris-lit-case-page-locator-test" rel="self"/>
+			<updated>2026-06-30T00:00:00+00:00</updated>
+		  </info>
+		  <locale>
+			<terms>
+			  <term name="note" form="short">
+				<single>n.</single>
+				<multiple>nn.</multiple>
+			  </term>
+			  <term name="paragraph" form="short">
+				<single>para.</single>
+				<multiple>paras.</multiple>
+			  </term>
+			  <term name="paragraph" form="symbol">
+				<single>&#182;</single>
+				<multiple>&#182;&#182;</multiple>
+			  </term>
+			</terms>
+		  </locale>
+		  <citation>
+			<layout>
+			  <choose>
+				<if type="legal_case" locator="page" match="all">
+				  <group label-form="symbol">
+					<number variable="locator"/>
+				  </group>
+				</if>
+				<else>
+				  <group delimiter="&#160;" label-form="symbol">
+					<label variable="locator" form="symbol"/>
+					<number variable="locator"/>
+				  </group>
+				</else>
+			  </choose>
+			</layout>
+		  </citation>
+		</style>`;
+
+		async function renderCaseLocator(label, locator, structuredLocators) {
+			var item = new Zotero.Item("case");
+			item.setField("caseName", "Test v. Case");
+			await item.saveTx();
+
+			var style = new Zotero.Style(casePageLocatorStyleXML);
+			var cslEngine = style.getCiteProc("en-US", "text");
+			var citationItem = { id: item.id, label: label, locator: locator };
+			if (structuredLocators) {
+				citationItem["juris-lit-locators"] = structuredLocators;
+			}
+			var citation = {
+				citationItems: [citationItem],
 				properties: {
 					noteIndex: 1
 				}
@@ -871,6 +1027,294 @@ describe("Zotero.Cite", function () {
 			for (var fixture of fixtures) {
 				assert.equal(await renderLocator(fixture[0], fixture[1]), fixture[2], fixture[0]);
 			}
+		});
+
+		it("should render structured cite-time sublocators through CSL locator terms", async function () {
+			var structuredLocators = {
+				version: 1,
+				raw: "page 10 note 3",
+				groups: [{
+					label: "page",
+					labelSource: "explicit",
+					plural: false,
+					entries: [{
+						value: "10",
+						sublocators: [{
+							label: "note",
+							labelSource: "explicit",
+							plural: false,
+							entries: [{ value: "3" }]
+						}]
+					}]
+				}]
+			};
+
+			assert.equal(
+				await renderLocator("page", "10, note 3", structuredLocators),
+				"p.\u00a010 n. 3"
+			);
+		});
+
+		it("should render literal structured locators without labels or range parsing", async function () {
+			var structuredLocators = {
+				version: 1,
+				raw: "p. 10-11",
+				groups: [{
+					label: "literal",
+					labelSource: "literal",
+					plural: false,
+					entries: [{ value: "p. 10-11" }]
+				}]
+			};
+
+			assert.equal(
+				await renderLocator(null, "p. 10-11", structuredLocators),
+				"p. 10-11"
+			);
+		});
+
+		it("should pluralize embedded structured locator labels independently", async function () {
+			var structuredLocators = {
+				version: 1,
+				raw: "page 10 notes 3, 4",
+				groups: [{
+					label: "page",
+					labelSource: "explicit",
+					plural: false,
+					entries: [{
+						value: "10",
+						sublocators: [{
+							label: "note",
+							labelSource: "explicit",
+							plural: true,
+							entries: [{ value: "3" }, { value: "4" }]
+						}]
+					}]
+				}]
+			};
+
+			assert.equal(
+				await renderLocator("page", "10, nn. 3, 4", structuredLocators),
+				"p.\u00a010 nn. 3, 4"
+			);
+		});
+
+		it("should render compact colon page-line locators as line sublocators", async function () {
+			var samePageLineRange = {
+				version: 1,
+				raw: "112:8to18",
+				groups: [{
+					label: "page",
+					labelSource: "inferred",
+					plural: false,
+					entries: [{
+						value: "112",
+						sublocators: [{
+							label: "line",
+							labelSource: "punctuation",
+							plural: true,
+							entries: [{ value: "8", endValue: "18" }]
+						}]
+					}]
+				}]
+			};
+			var crossPageLineRange = {
+				version: 1,
+				raw: "112:8to113:19",
+				groups: [{
+					label: "page",
+					labelSource: "inferred",
+					plural: false,
+					entries: [{
+						value: "112",
+						endValue: "113",
+						sublocators: [{
+							label: "line",
+							labelSource: "punctuation",
+							plural: false,
+							entries: [{ value: "8", endValue: "19", endParentValue: "113" }]
+						}]
+					}]
+				}]
+			};
+
+			assert.equal(
+				await renderLocator("page", "112 ll. 8-18", samePageLineRange),
+				"p.\u00a0112:8\u201318"
+			);
+			assert.equal(
+				await renderLocator("page", "112 l. 8 to p. 113 l. 19", crossPageLineRange),
+				"p.\u00a0112:8\u2013113:19"
+			);
+		});
+
+		it("should not use compact colon labels for standalone line locators", async function () {
+			var structuredLocators = {
+				version: 1,
+				raw: "line 9",
+				groups: [{
+					label: "line",
+					labelSource: "explicit",
+					plural: false,
+					entries: [{ value: "9" }]
+				}]
+			};
+
+			assert.equal(
+				await renderLocator("line", "9", structuredLocators),
+				"l.\u00a09"
+			);
+		});
+
+		it("should render structured timestamp and comment labels", async function () {
+			var timestampLocators = {
+				version: 1,
+				raw: "time 1:23",
+				groups: [{
+					label: "timestamp",
+					labelSource: "explicit",
+					plural: false,
+					entries: [{ value: "1:23" }]
+				}]
+			};
+			var commentLocators = {
+				version: 1,
+				raw: "cmt. 4",
+				groups: [{
+					label: "comment",
+					labelSource: "explicit",
+					plural: false,
+					entries: [{ value: "4" }]
+				}]
+			};
+
+			assert.equal(
+				await renderLocator("timestamp", "1:23", timestampLocators),
+				"ts.\u00a01:23"
+			);
+			assert.equal(
+				await renderLocator("comment", "4", commentLocators),
+				"cmt.\u00a04"
+			);
+		});
+
+		it("should render repeated structured head locators after embedded sublocators", async function () {
+			var structuredLocators = {
+				version: 1,
+				raw: "p. 11 n. 5, p. 12",
+				groups: [{
+					label: "page",
+					labelSource: "explicit",
+					plural: false,
+					entries: [{
+						value: "11",
+						sublocators: [{
+							label: "note",
+							labelSource: "explicit",
+							plural: false,
+							entries: [{ value: "5" }]
+						}]
+					}]
+				}, {
+					label: "page",
+					labelSource: "explicit",
+					plural: false,
+					entries: [{ value: "12" }]
+				}]
+			};
+
+			assert.equal(
+				await renderLocator("page", "11 n. 5, p. 12", structuredLocators),
+				"p.\u00a011 n. 5, p. 12"
+			);
+		});
+
+		it("should use the active case-page label context for repeated structured page locators", async function () {
+			var structuredLocators = {
+				version: 1,
+				raw: "p. 11 n. 2, p. 12",
+				groups: [{
+					label: "page",
+					labelSource: "explicit",
+					plural: false,
+					entries: [{
+						value: "11",
+						sublocators: [{
+							label: "note",
+							labelSource: "explicit",
+							plural: false,
+							entries: [{ value: "2" }]
+						}]
+					}]
+				}, {
+					label: "page",
+					labelSource: "explicit",
+					plural: false,
+					entries: [{ value: "12" }]
+				}]
+			};
+
+			assert.equal(
+				await renderCaseLocator("page", "11 n. 2, p. 12", structuredLocators),
+				"11 n. 2, 12"
+			);
+		});
+
+		it("should render case-page embedded locator labels in symbol form", async function () {
+			var structuredLocators = {
+				version: 1,
+				raw: "p. 11 para. 2, p. 12",
+				groups: [{
+					label: "page",
+					labelSource: "explicit",
+					plural: false,
+					entries: [{
+						value: "11",
+						sublocators: [{
+							label: "paragraph",
+							labelSource: "explicit",
+							plural: false,
+							entries: [{ value: "2" }]
+						}]
+					}]
+				}, {
+					label: "page",
+					labelSource: "explicit",
+					plural: false,
+					entries: [{ value: "12" }]
+				}]
+			};
+
+			assert.equal(
+				await renderCaseLocator("page", "11 para. 2, p. 12", structuredLocators),
+				"11\u00b62, 12"
+			);
+		});
+
+		it("should render punctuation-derived section suffix sublocators without an extra label", async function () {
+			var structuredLocators = {
+				version: 1,
+				raw: "\u00a7 6(b), (c)",
+				groups: [{
+					label: "section",
+					labelSource: "explicit",
+					plural: false,
+					entries: [{
+						value: "6",
+						sublocators: [{
+							label: "subsection",
+							labelSource: "punctuation",
+							plural: true,
+							entries: [{ value: "(b)" }, { value: "(c)" }]
+						}]
+					}]
+				}]
+			};
+
+			assert.equal(
+				await renderLocator("section", "6(b), (c)", structuredLocators),
+				"\u00a7\u00a06(b), (c)"
+			);
 		});
 
 		it("should expand only safe stored legal section ranges for authority drafts", function () {

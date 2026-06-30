@@ -36,6 +36,15 @@ var Helpers, SearchHandler, PopupsHandler, KeyboardHandler;
 const ITEM_LIST_MAX_ITEMS = 50;
 const SEARCH_TIMEOUT = 250;
 const JURIS_LIT_CITATION_FORM_KEY = "juris-lit-form";
+const JURIS_LIT_RECORDING_LOCATOR_ITEM_TYPES = new Set([
+	"audioRecording",
+	"hearing",
+	"interview",
+	"podcast",
+	"radioBroadcast",
+	"tvBroadcast",
+	"videoRecording"
+]);
 var NUMERIC_LOCATOR_TIMEOUT = 500; // exposed to tests
 
 var { CitationDialogHelpers } = ChromeUtils.importESModule('chrome://zotero/content/integration/citationDialog/helpers.mjs');
@@ -43,6 +52,7 @@ var { CitationDialogSearchHandler } = ChromeUtils.importESModule('chrome://zoter
 var { CitationDialogPopupsHandler } = ChromeUtils.importESModule('chrome://zotero/content/integration/citationDialog/popupHandler.mjs');
 var { CitationDialogKeyboardHandler } = ChromeUtils.importESModule('chrome://zotero/content/integration/citationDialog/keyboardHandler.mjs');
 var { JurisLitCitationMacros } = ChromeUtils.importESModule('chrome://zotero/content/integration/citationMacros.mjs');
+var { CitationLocatorParser, JURIS_LIT_LOCATORS_KEY } = ChromeUtils.importESModule('chrome://zotero/content/integration/citationDialog/locatorParser.mjs');
 
 
 // window.DIALOG_STATE exposed to tests
@@ -1339,8 +1349,7 @@ const IOManager = {
 		let bubbleItems = items.map(item => BubbleItem.fromItem(item));
 		if (locator) {
 			for (let bubbleItem of bubbleItems) {
-				bubbleItem.locator = locator.locator;
-				bubbleItem.label = locator.label;
+				bubbleItem.setLocator(locator.structuredLocators || locator.locator, locator.label);
 			}
 			// Do not record just-added bubbles if locator is already provided
 			this._clearJustAddedBubbles();
@@ -1604,8 +1613,7 @@ const IOManager = {
 			let items = justAddedBubblesCopy || itemOfPreviousBubble;
 			if (items) {
 				for (let item of items) {
-					item.locator = locator.locator;
-					item.label = locator.label;
+					item.setLocator(locator.structuredLocators || locator.locator, locator.label);
 				}
 				input.value = "";
 				input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1648,8 +1656,7 @@ const IOManager = {
 		let item = await io.createEmbeddedCitationItem(match.itemData, match.uris);
 		let bubbleItem = BubbleItem.fromItem(item);
 		if (match.locator) {
-			bubbleItem.locator = match.locator.locator;
-			bubbleItem.label = match.locator.label;
+			bubbleItem.setLocator(match.locator.structuredLocators || match.locator.locator, match.locator.label);
 			this._clearJustAddedBubbles();
 		}
 		else {
@@ -1675,9 +1682,8 @@ const IOManager = {
 		event.preventDefault();
 		let locatorValue = "";
 		for (let bubbleItem of this._justAddedBubbles) {
-			locatorValue = bubbleItem.locator;
-			bubbleItem.locator = null;
-			bubbleItem.label = null;
+			locatorValue = bubbleItem.getLocatorRaw();
+			bubbleItem.clearLocator();
 		}
 		_id("bubble-input").getCurrentInput().value = locatorValue;
 		this._clearJustAddedBubbles();
@@ -1795,8 +1801,10 @@ const IOManager = {
 			if (newLocator[0] == ":") {
 				newLocator = newLocator.slice(1).trim();
 			}
-			bubbleItem.locator = newLocator;
-			bubbleItem.label = "page";
+			let defaultContext = bubbleItem.getDefaultLocatorContext();
+			bubbleItem.setLocator(newLocator, defaultContext.label, {
+				defaultMode: defaultContext.mode
+			});
 		}
 		IOManager._hideLoadingSpinner();
 		// Clear the input and update bubbles
@@ -1963,8 +1971,15 @@ class BubbleItem {
 		this.cslItemData = item.cslItemData;
 		this.cslURIs = item.cslURIs;
 
+		this.structuredLocators = citationItem[JURIS_LIT_LOCATORS_KEY]
+			|| CitationLocatorParser.fromLegacy(citationItem.label, citationItem.locator);
 		this.locator = citationItem.locator;
 		this.label = citationItem.label;
+		if (this.structuredLocators) {
+			let legacyLocator = CitationLocatorParser.projectToLegacy(this.structuredLocators);
+			this.locator = legacyLocator?.locator || this.locator;
+			this.label = legacyLocator?.label || this.label;
+		}
 		this.suffix = citationItem.suffix;
 		this.prefix = citationItem.prefix;
 		this.suppressAuthor = citationItem["suppress-author"];
@@ -1986,6 +2001,83 @@ class BubbleItem {
 		this.bubbleString = Helpers.buildBubbleString(this);
 	}
 
+	setLocator(locator, label = "page", options = {}) {
+		if (locator && typeof locator === "object") {
+			this.structuredLocators = locator;
+		}
+		else {
+			this.structuredLocators = CitationLocatorParser.parse(locator, {
+				defaultLabel: label || "page",
+				defaultMode: options.defaultMode || ""
+			})
+				|| CitationLocatorParser.fromLegacy(label, locator);
+		}
+		let legacyLocator = CitationLocatorParser.projectToLegacy(this.structuredLocators);
+		this.locator = legacyLocator?.locator || null;
+		this.label = legacyLocator?.label || null;
+	}
+
+	clearLocator() {
+		this.structuredLocators = null;
+		this.locator = null;
+		this.label = null;
+	}
+
+	getLocatorRaw() {
+		return CitationLocatorParser.rawFromStructured(this.structuredLocators, this.label, this.locator);
+	}
+
+	getDefaultLocatorContext() {
+		let sectionValue = this.getStoredSectionValue();
+		if (sectionValue) {
+			return {
+				label: CitationLocatorParser.getStoredSectionLocatorLabel(sectionValue),
+				labelSource: CitationLocatorParser.SECTION_SUFFIX_DEFAULT_SOURCE,
+				mode: "section-suffix"
+			};
+		}
+		if (this.isRecordingLocatorItem()) {
+			return {
+				label: "timestamp",
+				labelSource: "inferred",
+				mode: ""
+			};
+		}
+		return {
+			label: "page",
+			labelSource: "inferred",
+			mode: ""
+		};
+	}
+
+	isRecordingLocatorItem() {
+		return JURIS_LIT_RECORDING_LOCATOR_ITEM_TYPES.has(this.getZoteroItemTypeName());
+	}
+
+	getZoteroItemTypeName() {
+		if (this.item?.itemTypeID) {
+			try {
+				return Zotero.ItemTypes.getName(this.item.itemTypeID);
+			}
+			catch (e) {
+				// Fall through to looser citation data below.
+			}
+		}
+		return this.item?.itemType || this.cslItemData?.itemType || "";
+	}
+
+	getStoredSectionValue() {
+		if (this.cslItemData?.section) {
+			return this.cslItemData.section;
+		}
+		try {
+			return this.item?.getField?.("section") || "";
+		}
+		catch (e) {
+			return "";
+		}
+	}
+
 	// Return an object with relevant fields that cipeproc can consume.
 	// Can optionally include dialogReferenceID for sorting in CitationDataManager.sort()
 	getCitationItem({ includeDialogReferenceID } = {}) {
@@ -1995,6 +2087,9 @@ class BubbleItem {
 		if (this.locator) {
 			citationItem.locator = this.locator;
 			citationItem.label = this.label;
+		}
+		if (this.structuredLocators) {
+			citationItem[JURIS_LIT_LOCATORS_KEY] = this.structuredLocators;
 		}
 		if (this.suffix) {
 			citationItem.suffix = this.suffix;
@@ -2150,6 +2245,7 @@ const CitationDataManager = {
 window.CitationDataManager = CitationDataManager;
 window.IOManager = IOManager;
 window.JurisLitCitationMacros = JurisLitCitationMacros;
+window.CitationLocatorParser = CitationLocatorParser;
 
 // Top level listeners
 window.addEventListener("load", onLoad);

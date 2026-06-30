@@ -24,6 +24,7 @@
 */
 
 import { Zotero } from "chrome://zotero/content/zotero.mjs";
+import { CitationLocatorParser } from "chrome://zotero/content/integration/citationDialog/locatorParser.mjs";
 
 // Helper functions for citationDialog.js
 export class CitationDialogHelpers {
@@ -231,105 +232,12 @@ export class CitationDialogHelpers {
 	// Locators should always be in the end of the string, to avoid conflicts with actual search terms,
 	// so page10-15 in 'history of the US page10-15 and something else' will not be treated as a locator.
 	extractLocator(string) {
-		string = string.trim();
-		// special case: colon followed by numbers (e.g. "History of the US: 10" or just ":10")
-		// counts as a page locator
-		let colonRegex = /^(.*):\s*(\d+(?:[\s,-]*\d*)*)(?:\s*)$/;
-		let colonMatch = colonRegex.exec(string);
-		if (colonMatch) {
-			let beforeColon = colonMatch[1].trim();
-			let pageNumbers = colonMatch[2].trim();
-			// extract the actual colon and whitespace portion from the original string
-			let colonIndex = string.indexOf(':');
-			let pageNumbersIndex = string.indexOf(pageNumbers, colonIndex);
-			let fullLocatorString = string.substring(colonIndex, pageNumbersIndex + pageNumbers.length);
-			return {
-				label: "page",
-				locator: pageNumbers,
-				onlyLocator: beforeColon.length === 0,
-				fullLocatorString
-			};
-		}
-		
-		let words = string.split(" ");
-		let locatorLabel, locatorLabelString, locatorValue;
-		let wordLocatorIndex = 0;
-		// Go through every word
-		for (let word of words) {
-			word = word.toLowerCase();
-			// Check if the current word has a locator label
-			for (let labelCandidate of Zotero.Cite.labels) {
-				let { fullLocator, shortLocator, shortLocatorNoPunctuation } = this.getLocatorLabels(labelCandidate);
-				// Potential locator value is a substring from the current word till the end
-				let potentialLocatorValue = words.slice(wordLocatorIndex).join(" ").trim();
-
-				// Check if this word has a locator label in its full or short form (e.g. "line" or "l" or "l.")
-				// If a locator string is found, check if the string without it is a valid locator value.
-				if (potentialLocatorValue.toLowerCase().startsWith(fullLocator)) {
-					// e.g. 'US history chapter "one and two" '
-					locatorLabelString = fullLocator;
-					// potential locator value: "one and two"
-					potentialLocatorValue = potentialLocatorValue.substring(fullLocator.length).trim();
-				}
-				else if (potentialLocatorValue.toLowerCase().startsWith(shortLocator)) {
-					// e.g. 'US history chapt."one and two" '
-					locatorLabelString = shortLocator;
-					// potential locator value: "one and two"
-					potentialLocatorValue = potentialLocatorValue.substring(shortLocator.length).trim();
-				}
-				else if (potentialLocatorValue.toLowerCase().startsWith(shortLocatorNoPunctuation)) {
-					// e.g. 'US history chapt11-12 '
-					locatorLabelString = shortLocatorNoPunctuation;
-					// potential locator value: 11-12
-					potentialLocatorValue = potentialLocatorValue.substring(shortLocatorNoPunctuation.length).trim();
-				}
-				else {
-					continue;
-				}
-
-				// At this point, potentialLocatorValue should be a string following one of the locator labels
-				// Now, check against a two different ways that locator value can be specified.
-
-				// first candidate is numbers with optional punctuation (e.g. chapt.11-12)
-				let numericRegex = /^(\d+(?:[\s,-:]+\d+)*)(?:\s+)?$/;
-				let numericMatch = numericRegex.exec(potentialLocatorValue.trim());
-				if (numericMatch) {
-					locatorValue = numericMatch[1].trim();
-					locatorLabel = labelCandidate;
-					break;
-				}
-
-				// next candidate is text in quotes (e.g. chapter "one and two")
-				let quoteRegex = /^((?:"[^"]+"|'[^']+'))(?:\s*)$/;
-				let quoteMatch = quoteRegex.exec(potentialLocatorValue.trim());
-				if (quoteMatch) {
-					locatorValue = quoteMatch[1];
-					locatorLabel = labelCandidate;
-					break;
-				}
-			}
-			if (locatorLabel) break;
-			wordLocatorIndex += 1;
-		}
-		if (!locatorLabel || !locatorValue || !locatorLabelString) return null;
-
-		// find the entire locator string - "chapter 'one and two'" ensuring
-		// that fullLocatorString is strictly a part of the larger string (including whitespaces and etc.)
-		let wordsWithLocator = words.slice(wordLocatorIndex).join(" ");
-		let locatorLabelIndex = wordsWithLocator.indexOf(locatorLabelString);
-		let locatorValueIndex = wordsWithLocator.indexOf(locatorValue);
-		let fullLocatorString = wordsWithLocator.substring(locatorLabelIndex, locatorValueIndex + locatorValue.length);
-		return {
-			label: locatorLabel,
-			locator: locatorValue.replace(/['"]/g, ""),
-			onlyLocator: fullLocatorString.length == string.length,
-			fullLocatorString
-		};
+		return CitationLocatorParser.extractLocatorFromText(string);
 	}
 
 	// Check if a given string is a number, potentially with whitespace, commas, colons, or hyphens
 	isOnlyNumberLocator(string) {
-		return /^[\d\s,:-]*\d[\d\s,:-]*$/.test(string);
+		return CitationLocatorParser.isOnlyNumberLocator(string);
 	}
 
 	// calculate the height of the #search-row accounting for margins and border
@@ -391,12 +299,19 @@ export class CitationDialogHelpers {
 		}
 		
 		// Locator
-		if (bubbleItem.locator) {
-			// Try to fetch the short form of the locator label. E.g. "p." for "page"
-			// If there is no locator label, default to "page" for now
-			let label = (Zotero.Cite.getLocatorString(bubbleItem.label || 'page', 'short') || '').toLocaleLowerCase();
-			
-			str += `, ${label} ${bubbleItem.locator}`;
+		if (bubbleItem.structuredLocators || bubbleItem.locator) {
+			let locatorPreview = bubbleItem.structuredLocators
+				? CitationLocatorParser.formatForBubble(bubbleItem.structuredLocators)
+				: "";
+			if (!locatorPreview && bubbleItem.locator) {
+				// Try to fetch the short form of the locator label. E.g. "p." for "page"
+				// If there is no locator label, default to "page" for now
+				let label = (Zotero.Cite.getLocatorString(bubbleItem.label || 'page', 'short') || '').toLocaleLowerCase();
+				locatorPreview = `${label} ${bubbleItem.locator}`;
+			}
+			if (locatorPreview) {
+				str += `, ${locatorPreview}`;
+			}
 		}
 		
 		// Prefix

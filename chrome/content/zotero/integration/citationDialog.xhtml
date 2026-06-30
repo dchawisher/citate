@@ -141,9 +141,10 @@
 						</div>
 					</div>
 					<div class="details" role="group" data-dialog-type="citation">
-							<!--fx128: size="0" forces select have default native style -->
-							<select name="locator" id="label" class="details-label" size="0"></select>
-							<input id="locator" class="details-data" aria-labelledby="label" aria-describedby="itemDetails-combinedInfo"/>
+							<div class="details-label locator-label-spacer"></div>
+							<div id="locator-editor" class="details-data locator-editor">
+								<div id="locator" class="locator-input" role="textbox" contenteditable="true" aria-label="Locator" aria-describedby="itemDetails-combinedInfo"></div>
+							</div>
 							
 							<label class="details-label" for="prefix" data-l10n-id="integration-citationDialog-details-prefix"></label>
 							<input id="prefix" class="details-data"/>
@@ -179,6 +180,7 @@
 					</div>
 				</div>	
 			</xul:panel>
+			<xul:menupopup id="locator-label-menu"/>
 			<xul:panel id="settings-popup">
 				<div class="vbox popup">
 					<div class="title" data-l10n-id="integration-citationDialog-settings-title"></div>

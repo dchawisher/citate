@@ -88,7 +88,7 @@
   </macro>
 
   <macro name="pinpoint">
-    <group delimiter="&#160;">
+    <group delimiter="&#160;" label-form="symbol">
       <choose>
         <if locator="page"/>
         <else>
@@ -102,13 +102,13 @@
   <macro name="pinpoint-at">
     <choose>
       <if locator="page">
-        <group delimiter=" ">
+        <group delimiter=" " label-form="symbol">
           <text value="at"/>
           <number variable="locator"/>
         </group>
       </if>
       <else>
-        <group delimiter="&#160;">
+        <group delimiter="&#160;" label-form="symbol">
           <label variable="locator" form="symbol"/>
           <number variable="locator"/>
         </group>
@@ -276,7 +276,7 @@
   <macro name="case-vendor-specific">
     <group delimiter=" ">
       <number variable="collection-number"/>
-      <text variable="archive" form="short"/>
+      <text variable="archive"/>
       <text variable="archive_location"/>
     </group>
   </macro>
@@ -344,7 +344,7 @@
     <group delimiter=" " prefix="(" suffix=")">
       <text variable="authority" form="short"/>
       <choose>
-        <if type="legal_case" court-class="appellate" variable="archive archive_location" match="all">
+        <if type="legal_case" variable="archive archive_location" match="all">
           <text macro="date-year"/>
         </if>
         <else-if variable="container-title">
@@ -384,7 +384,9 @@
           <condition match="all" variable="volume container-title"/>
           <condition position="first"/>
         </conditions>
-        <number variable="locator"/>
+        <group label-form="symbol">
+          <number variable="locator"/>
+        </group>
       </if>
       <else-if locator="page">
         <text macro="pinpoint-at"/>
@@ -1114,14 +1116,14 @@
 
   <macro name="citation">
     <choose>
-      <if position="ibid">
-        <text term="ibid" text-case="capitalize-first" font-style="italic"/>
-      </if>
-      <else-if position="ibid-with-locator">
+      <if position="ibid-with-locator">
         <group delimiter=" ">
           <text term="ibid" text-case="capitalize-first" font-style="italic"/>
           <text macro="pinpoint-at"/>
         </group>
+      </if>
+      <else-if position="ibid">
+        <text term="ibid" text-case="capitalize-first" font-style="italic"/>
       </else-if>
       <!-- Case citations -->
       <else-if type="legal_case">

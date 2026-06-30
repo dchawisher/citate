@@ -43,11 +43,14 @@ The reader-side `reload(data, options = {})` path replaces annotations and
 destroys the old DOM view before creating a new snapshot view. This prevents
 stale `srcDoc` data from being reused during swaps.
 
-Semantic snapshot search context is built eagerly from annotation-bearing blocks
-plus their retained heading/indent context. A semantic snapshot with no resolved
-annotation blocks gets an empty search context, regardless of whether the reader
-is displaying a condensed or full document view. Generic saved snapshots still
-use the stock visible-text search context.
+The snapshot find-in-page popup is deliberately separate from Juris-Lit semantic
+snapshot search. Find-in-page builds a fresh context from currently visible DOM
+text, so it can find ordinary text shown in the HTML preview. The
+annotation-gated semantic snapshot context is for Zotero/search-cache style
+behavior only: it is built from annotation-bearing blocks plus their retained
+heading/indent context, and a semantic snapshot with no resolved annotation
+blocks gets an empty semantic search context. Do not feed that annotation-gated
+context to the interactive find popup.
 
 The runtime verification signal that mattered for this work was `loadedBase`
 matching the requested `dataURL` and distinct `docSignature` values across

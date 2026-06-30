@@ -96,11 +96,11 @@ var CSL = {
         return str;
     },
 
-    LOCATOR_LABELS_REGEXP: new RegExp("^((vrs|sv|subpara|op|subch|add|amend|annot|app|art|bibliog|bk|ch|cl|col|cmt|dec|dept|div|ex|fig|fld|fol|n|hypo|illus|intro|l|no|p|pp|par|pars|para|paras|pt|pmbl|princ|pub|r|rn|sched|sec|ser|subdiv|subsec|supp|tbl|tit|vol)\\.)\\s+(.*)"),
-    LOCATOR_FULL_LABELS_REGEXP: /^\s*((?:\u00b6{1,2})|(?:articles?|clauses?|paragraphs?|parts?|rules?|sections?|subparagraphs?|subsections?))\.?\s+(.*)/i,
+    LOCATOR_LABELS_REGEXP: new RegExp("^((vrs|sv|subpara|op|subch|add|amend|annot|app|art|bibliog|bk|ch|cl|col|cmt|dec|dept|div|ex|fig|fld|fol|n|hypo|illus|intro|l|no|p|pp|par|pars|para|paras|pt|pmbl|princ|pub|r|rn|sched|sec|ser|subdiv|subsec|supp|tbl|tit|ts|vol)\\.)\\s+(.*)"),
+    LOCATOR_FULL_LABELS_REGEXP: /^\s*((?:\u00b6{1,2})|(?:articles?|clauses?|comments?|paragraphs?|parts?|rules?|sections?|subparagraphs?|subsections?|timestamps?|times?))\.?\s+(.*)/i,
 
-    STATUTE_SUBDIV_PLAIN_REGEX: /(?:(?:^| )(?:vrs|sv|subpara|op|subch|add|amend|annot|app|art|bibliog|bk|ch|cl|col|cmt|dec|dept|div|ex|fig|fld|fol|n|hypo|illus|intro|l|no|p|pp|par|pars|para|paras|pt|pmbl|princ|pub|r|rn|sched|sec|ser|subdiv|subsec|supp|tbl|tit|vol)\. *)/,
-    STATUTE_SUBDIV_PLAIN_REGEX_FRONT: /(?:^\s*[.,;]*\s*(?:vrs|sv|subpara|op|subch|add|amend|annot|app|art|bibliog|bk|ch|cl|col|cmt|dec|dept|div|ex|fig|fld|fol|n|hypo|illus|intro|l|no|p|pp|par|pars|para|paras|pt|pmbl|princ|pub|r|rn|sched|sec|ser|subdiv|subsec|supp|tbl|tit|vol)\. *)/,
+    STATUTE_SUBDIV_PLAIN_REGEX: /(?:(?:^| )(?:vrs|sv|subpara|op|subch|add|amend|annot|app|art|bibliog|bk|ch|cl|col|cmt|dec|dept|div|ex|fig|fld|fol|n|hypo|illus|intro|l|no|p|pp|par|pars|para|paras|pt|pmbl|princ|pub|r|rn|sched|sec|ser|subdiv|subsec|supp|tbl|tit|ts|vol)\. *)/,
+    STATUTE_SUBDIV_PLAIN_REGEX_FRONT: /(?:^\s*[.,;]*\s*(?:vrs|sv|subpara|op|subch|add|amend|annot|app|art|bibliog|bk|ch|cl|col|cmt|dec|dept|div|ex|fig|fld|fol|n|hypo|illus|intro|l|no|p|pp|par|pars|para|paras|pt|pmbl|princ|pub|r|rn|sched|sec|ser|subdiv|subsec|supp|tbl|tit|ts|vol)\. *)/,
  
     STATUTE_SUBDIV_STRINGS: {
         "vrs.": "verse",
@@ -151,6 +151,7 @@ var CSL = {
         "supp.": "supplement",
         "tbl.": "table",
         "tit.": "title-locator",
+        "ts.": "timestamp",
         "vol.": "volume"
     },
     STATUTE_SUBDIV_STRINGS_REVERSE: {
@@ -201,6 +202,7 @@ var CSL = {
         "table": "tbl.",
         "title": "tit.",
         "title-locator": "tit.",
+        "timestamp": "ts.",
         "volume": "vol."
     },
 
@@ -253,6 +255,7 @@ var CSL = {
         "supp": "supplement",
         "tbl": "table",
         "tit": "title-locator",
+        "ts": "timestamp",
         "vol": "volume"
     },
     LOCATOR_FULL_LABELS_MAP: {
@@ -262,6 +265,8 @@ var CSL = {
         "articles": "article-locator",
         "clause": "clause",
         "clauses": "clause",
+        "comment": "comment",
+        "comments": "comment",
         "paragraph": "paragraph",
         "paragraphs": "paragraph",
         "part": "part",
@@ -273,7 +278,11 @@ var CSL = {
         "subparagraph": "subparagraph",
         "subparagraphs": "subparagraph",
         "subsection": "subsection",
-        "subsections": "subsection"
+        "subsections": "subsection",
+        "time": "timestamp",
+        "times": "timestamp",
+        "timestamp": "timestamp",
+        "timestamps": "timestamp"
     },
     MODULE_MACROS: {
         "juris-pretitle": true,
@@ -1578,6 +1587,7 @@ var CSL = {
 
 CSL.COMPOUND_LOCATOR_VARIABLE_PREFIX = "juris-lit-compound-";
 CSL.COMPOUND_LOCATOR_FOLDED_KEY = "juris-lit-locator-folded";
+CSL.STRUCTURED_LOCATORS_KEY = "juris-lit-locators";
 
 CSL.CompoundLocator = {
     labels: {
@@ -10085,6 +10095,7 @@ CSL.Node.date = {
                     && (Item.type === "legal_case" || Item.type === "legislation")
                     && state.opt.disable_duplicate_year_suppression.indexOf(Item.country) === -1
                     && !state.tmp.extension
+                    && !(Item.type === "legal_case" && Item.archive && Item.archive_location)
                     && "" + Item["collection-number"] === "" + state.tmp.date_object.year
                     && this.dateparts.length === 1
                     && this.dateparts[0] === "year") {
@@ -14731,8 +14742,11 @@ CSL.evaluateLabel = function (node, state, Item, item) {
     if ("number" !== typeof plural) {
         // (node, ItemObject, variable, type)
         var theItem = (item && node.strings.term === "locator") ? item : CSL.getCitationVariableObject(Item, item, node.strings.term);
-        if (theItem[node.strings.term]) {
+        if (theItem[node.strings.term] || (node.strings.term === "locator" && theItem[CSL.STRUCTURED_LOCATORS_KEY])) {
             state.processNumber(false, theItem, node.strings.term, Item.type);
+            if (node.strings.term === "locator" && state.tmp.shadow_numbers[node.strings.term].suppressLabel) {
+                return "";
+            }
             plural = state.tmp.shadow_numbers[node.strings.term].plural;
             if (!state.tmp.shadow_numbers[node.strings.term].labelForm
                 && !state.tmp.shadow_numbers[node.strings.term].labelDecorations) {
@@ -15221,7 +15235,7 @@ CSL.Node.number = {
                 if (state.tmp.just_looking) {
                     return;
                 }
-                if (!item[varname]) {
+                if (!item[varname] && !(varname === "locator" && item[CSL.STRUCTURED_LOCATORS_KEY])) {
                     return;
                 }
             } else {
@@ -16005,6 +16019,9 @@ CSL.Attributes["@locator"] = function (state, arg) {
             }
             var label;
             state.processNumber(false, item, "locator");
+            if (state.tmp.shadow_numbers.locator.suppressLabel) {
+                return false;
+            }
             label = state.tmp.shadow_numbers.locator.label;
             // If item.label is not in CSL.STATUTE_SUBDIV_STRINGS_REVERSE,
             // the label is undefined here.
@@ -20737,6 +20754,322 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
         return values;
     }
 
+    function normalizeStructuredLocatorLabel(label) {
+        label = ("" + (label ? label : "")).trim();
+        if (!label) {
+            return "";
+        }
+        if (label === "literal") {
+            return "literal";
+        }
+        if (label === "article") {
+            return "article-locator";
+        }
+        if (label === "sub verbo") {
+            return "sub-verbo";
+        }
+        if (CSL.STATUTE_SUBDIV_STRINGS[label]) {
+            return CSL.STATUTE_SUBDIV_STRINGS[label];
+        }
+        return label;
+    }
+
+    function structuredLocatorSlug(label) {
+        label = normalizeStructuredLocatorLabel(label);
+        return CSL.STATUTE_SUBDIV_STRINGS_REVERSE[label] || "";
+    }
+
+    function structuredLocatorEntries(group) {
+        if (!group || !Array.isArray(group.entries)) {
+            return [];
+        }
+        return group.entries.filter(function(entry) {
+            return entry
+                && (entry.value || entry.endValue || (Array.isArray(entry.sublocators) && entry.sublocators.length));
+        });
+    }
+
+    function hasStructuredLocatorGroups(structuredLocators) {
+        if (!structuredLocators || !Array.isArray(structuredLocators.groups)) {
+            return false;
+        }
+        for (var i=0,ilen=structuredLocators.groups.length;i<ilen;i++) {
+            if (structuredLocatorEntries(structuredLocators.groups[i]).length) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function hasLiteralStructuredLocator(structuredLocators) {
+        if (!structuredLocators || !Array.isArray(structuredLocators.groups)) {
+            return false;
+        }
+        for (var i=0,ilen=structuredLocators.groups.length;i<ilen;i++) {
+            if (normalizeStructuredLocatorLabel(structuredLocators.groups[i].label) === "literal"
+                && structuredLocatorEntries(structuredLocators.groups[i]).length) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function setStructuredJoiningSuffix(tokens, joiningSuffix) {
+        if (tokens.length) {
+            tokens[tokens.length - 1].joiningSuffix = joiningSuffix;
+        }
+    }
+
+    function isStructuredRangeValue(value) {
+        value = "" + (value ? value : "");
+        return value.indexOf("\u2013") > -1;
+    }
+
+    function shouldHideStructuredLabel(group, parentGroup) {
+        if (!group || !parentGroup) {
+            return false;
+        }
+        if (normalizeStructuredLocatorLabel(parentGroup.label) !== "section"
+            || normalizeStructuredLocatorLabel(group.label) !== "subsection"
+            || group.labelSource !== "punctuation") {
+            return false;
+        }
+        var entries = structuredLocatorEntries(group);
+        if (!entries.length) {
+            return false;
+        }
+        for (var i=0,ilen=entries.length;i<ilen;i++) {
+            if (!/^\([^)]+\)$/.test("" + entries[i].value)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    function getStructuredParentEndpoint(entry) {
+        var sublocators = Array.isArray(entry.sublocators) ? entry.sublocators : [];
+        for (var i=0,ilen=sublocators.length;i<ilen;i++) {
+            var sublocator = sublocators[i];
+            var entries = structuredLocatorEntries(sublocator);
+            for (var j=0,jlen=entries.length;j<jlen;j++) {
+                if (entries[j].endParentValue && entries[j].endValue) {
+                    return {
+                        sublocator: sublocator,
+                        entry: entries[j]
+                    };
+                }
+            }
+        }
+        return null;
+    }
+
+    function getStructuredCompactSymbol(label, parentGroup) {
+        if (!parentGroup) {
+            return "";
+        }
+        label = normalizeStructuredLocatorLabel(label);
+        if (label === "line") {
+            return ":";
+        }
+        if (label === "paragraph") {
+            return "\u00b6";
+        }
+        return "";
+    }
+
+    function getStructuredPointRangeDelimiter() {
+        return me.getTerm("page-range-delimiter") || "\u2013";
+    }
+
+    function buildStructuredValueTokens(group, entry, parentGroup, context) {
+        var tokens = [];
+        var label = normalizeStructuredLocatorLabel(group.label || ItemObject.label || variable);
+        if (label === "literal") {
+            var literalValue = "" + (entry.value ? entry.value : "");
+            if (literalValue) {
+                tokens.push({
+                    label: "literal",
+                    slug: "",
+                    value: literalValue,
+                    joiningSuffix: "",
+                    forcePlural: false,
+                    hideLabel: true,
+                    compactSymbol: "",
+                    contextualHeadLabel: false,
+                    literalLocator: true
+                });
+            }
+            return tokens;
+        }
+        var slug = structuredLocatorSlug(label);
+        if (!slug) {
+            return tokens;
+        }
+        var hideLabel = shouldHideStructuredLabel(group, parentGroup);
+        var compactSymbol = getStructuredCompactSymbol(label, parentGroup);
+        var contextualHeadLabel = !!(context
+            && context.repeatedHeadLabel
+            && !parentGroup
+            && normalizeStructuredLocatorLabel(context.headLabel) === label);
+        var value = "" + (entry.value ? entry.value : "");
+        var endValue = "" + (entry.endValue ? entry.endValue : "");
+        var rangeMatch = !endValue ? value.match(/^(.+)\u2013(.+)$/) : null;
+        if (rangeMatch) {
+            value = rangeMatch[1];
+            endValue = rangeMatch[2];
+        }
+        var forcePlural = !!group.plural || !!group.explicitPlural || !!endValue || isStructuredRangeValue(value);
+        if (value) {
+            tokens.push({
+                label: label,
+                slug: slug,
+                value: value,
+                joiningSuffix: endValue ? "-" : "",
+                forcePlural: forcePlural,
+                hideLabel: hideLabel,
+                compactSymbol: compactSymbol,
+                contextualHeadLabel: contextualHeadLabel
+            });
+        }
+        if (endValue) {
+            tokens.push({
+                label: label,
+                slug: slug,
+                value: endValue,
+                joiningSuffix: "",
+                forcePlural: true,
+                hideLabel: hideLabel,
+                compactSymbol: compactSymbol,
+                contextualHeadLabel: contextualHeadLabel
+            });
+        }
+        return tokens;
+    }
+
+    function buildStructuredEntryTokens(group, entry, parentGroup, context) {
+        var endpoint = !parentGroup ? getStructuredParentEndpoint(entry) : null;
+        if (endpoint) {
+            var endpointTokens = buildStructuredValueTokens(group, {
+                value: entry.value
+            }, parentGroup, context);
+            var startSubGroup = {
+                label: endpoint.sublocator.label,
+                entries: [{
+                    value: endpoint.entry.value
+                }]
+            };
+            var startSubTokens = buildStructuredGroupTokens(startSubGroup, group, context);
+            if (startSubTokens.length) {
+                setStructuredJoiningSuffix(endpointTokens, startSubTokens[0].compactSymbol ? "" : " ");
+                endpointTokens = endpointTokens.concat(startSubTokens);
+            }
+            setStructuredJoiningSuffix(endpointTokens, getStructuredPointRangeDelimiter());
+            var endParentTokens = buildStructuredValueTokens(group, {
+                value: endpoint.entry.endParentValue
+            }, parentGroup, context);
+            for (var j=0,jlen=endParentTokens.length;j<jlen;j++) {
+                endParentTokens[j].contextualHeadLabel = true;
+                endParentTokens[j].hideLabel = true;
+            }
+            if (endParentTokens.length) {
+                endpointTokens = endpointTokens.concat(endParentTokens);
+            }
+            var endSubGroup = {
+                label: endpoint.sublocator.label,
+                entries: [{
+                    value: endpoint.entry.endValue
+                }]
+            };
+            var endSubTokens = buildStructuredGroupTokens(endSubGroup, group, context);
+            if (endSubTokens.length) {
+                setStructuredJoiningSuffix(endpointTokens, endSubTokens[0].compactSymbol ? "" : " ");
+                endpointTokens = endpointTokens.concat(endSubTokens);
+            }
+            return endpointTokens;
+        }
+        var tokens = buildStructuredValueTokens(group, entry, parentGroup, context);
+        var sublocators = Array.isArray(entry.sublocators) ? entry.sublocators : [];
+        for (var i=0,ilen=sublocators.length;i<ilen;i++) {
+            var sublocatorTokens = buildStructuredGroupTokens(sublocators[i], group, context);
+            if (!sublocatorTokens.length) {
+                continue;
+            }
+            setStructuredJoiningSuffix(tokens, shouldHideStructuredLabel(sublocators[i], group) || sublocatorTokens[0].compactSymbol ? "" : " ");
+            tokens = tokens.concat(sublocatorTokens);
+        }
+        return tokens;
+    }
+
+    function buildStructuredGroupTokens(group, parentGroup, context) {
+        var tokens = [];
+        var entries = structuredLocatorEntries(group);
+        for (var i=0,ilen=entries.length;i<ilen;i++) {
+            var entryTokens = buildStructuredEntryTokens(group, entries[i], parentGroup, context);
+            if (!entryTokens.length) {
+                continue;
+            }
+            if (tokens.length) {
+                setStructuredJoiningSuffix(tokens, ", ");
+            }
+            tokens = tokens.concat(entryTokens);
+        }
+        return tokens;
+    }
+
+    function composeStructuredLocatorValues(structuredLocators) {
+        var tokens = [];
+        var headLabel = "";
+        for (var i=0,ilen=structuredLocators.groups.length;i<ilen;i++) {
+            var group = structuredLocators.groups[i];
+            if (!headLabel && structuredLocatorEntries(group).length) {
+                headLabel = normalizeStructuredLocatorLabel(group.label || ItemObject.label || variable);
+            }
+            var groupContext = {
+                headLabel: headLabel,
+                repeatedHeadLabel: !!(tokens.length
+                    && headLabel
+                    && normalizeStructuredLocatorLabel(group.label || ItemObject.label || variable) === headLabel)
+            };
+            var groupTokens = buildStructuredGroupTokens(group, null, groupContext);
+            if (!groupTokens.length) {
+                continue;
+            }
+            if (tokens.length) {
+                setStructuredJoiningSuffix(tokens, ", ");
+            }
+            tokens = tokens.concat(groupTokens);
+        }
+        var values = [];
+        for (var j=0,jlen=tokens.length;j<jlen;j++) {
+            var token = tokens[j];
+            var info;
+            if (token.literalLocator) {
+                info = {
+                    label: "var:locator",
+                    origLabel: "",
+                    labelSuffix: "",
+                    particle: "",
+                    value: "" + token.value,
+                    joiningSuffix: token.joiningSuffix,
+                    plural: 0,
+                    numeric: false,
+                    collapsible: false,
+                    labelVisibility: false,
+                    literalLocator: true
+                };
+            }
+            else {
+                info = composeNumberInfo("", token.slug + " ", "" + token.value, token.joiningSuffix, j);
+            }
+            info.forcePlural = !!token.forcePlural;
+            info.hideStructuredLabel = !!token.hideLabel;
+            info.compactSymbol = token.compactSymbol;
+            info.contextualHeadLabel = !!token.contextualHeadLabel;
+            values.push(info);
+        }
+        return values;
+    }
+
     function setSpaces(values) {
         // Add space joins (is this really right?)
         for (var i=0,ilen=values.length-1;i<ilen;i++) {
@@ -21100,6 +21433,31 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
         return;
     }
 
+    if (realVariable === "locator"
+        && this.tmp.shadow_numbers[realVariable].values.length === 0
+        && hasStructuredLocatorGroups(ItemObject[CSL.STRUCTURED_LOCATORS_KEY])) {
+        var structuredValues = composeStructuredLocatorValues(ItemObject[CSL.STRUCTURED_LOCATORS_KEY]);
+        if (structuredValues.length) {
+            setPluralsAndNumerics(structuredValues);
+            for (var i=0,ilen=structuredValues.length;i<ilen;i++) {
+                if (structuredValues[i].forcePlural) {
+                    structuredValues[i].plural = 1;
+                }
+                if (structuredValues[i].hideStructuredLabel) {
+                    structuredValues[i].labelVisibility = false;
+                }
+            }
+            this.tmp.shadow_numbers[realVariable].values = structuredValues;
+            this.tmp.shadow_numbers[realVariable].suppressLabel = hasLiteralStructuredLocator(ItemObject[CSL.STRUCTURED_LOCATORS_KEY]);
+            if (node) {
+                fixRanges(structuredValues);
+                this.tmp.shadow_numbers[realVariable].masterStyling = setStyling(structuredValues);
+            }
+            setVariableParams(this.tmp.shadow_numbers, realVariable, structuredValues);
+        }
+        return;
+    }
+
     // Possibly apply multilingual transform
     var languageRole = CSL.LangPrefsMap[variable];
     if (languageRole) {
@@ -21280,6 +21638,7 @@ CSL.Util.outputNumericField = function(state, varname, itemID) {
         var num = nums[i];
         var label = "";
         var labelName;
+        var useContextualHeadLabel = num.contextualHeadLabel && state.tmp.shadow_numbers[varname].labelDecorations;
         if (num.label) {
             if ('var:' === num.label.slice(0,4)) {
                 labelName = num.label.slice(4);
@@ -21318,6 +21677,10 @@ CSL.Util.outputNumericField = function(state, varname, itemID) {
         if (label) {
             labelPlaceholderPos = label.indexOf("%s");
         }
+        if (num.compactSymbol) {
+            label = num.compactSymbol;
+            labelPlaceholderPos = -1;
+        }
         var numStyling = CSL.Util.cloneToken(num.styling);
         numStyling.formatter = num.styling.formatter;
         numStyling.type = num.styling.type;
@@ -21327,7 +21690,7 @@ CSL.Util.outputNumericField = function(state, varname, itemID) {
         if (labelPlaceholderPos > 0 && labelPlaceholderPos < (label.length-2)) {
             numStyling.strings.prefix += label.slice(0,labelPlaceholderPos);
             numStyling.strings.suffix = label.slice(labelPlaceholderPos+2) + numStyling.strings.suffix;
-        } else if (num.labelVisibility) {
+        } else if (num.labelVisibility && (!num.contextualHeadLabel || useContextualHeadLabel)) {
             if (!label) {
                 label = num.label;
                 labelName = num.label;
@@ -21338,7 +21701,7 @@ CSL.Util.outputNumericField = function(state, varname, itemID) {
                 state.output.append(label.slice(0,labelPlaceholderPos), prefixLabelStyling);
             } else if (labelPlaceholderPos === (label.length-2) || labelPlaceholderPos === -1) {
                 // And add a trailing delimiter.
-                state.output.append(label+num.labelSuffix, "empty");
+                state.output.append(label + (num.compactSymbol ? "" : num.labelSuffix), "empty");
             }
         }
         CSL.UPDATE_GROUP_CONTEXT_CONDITION(state, masterStyling.strings.prefix, null, masterStyling, `${num.particle}${num.value}`);

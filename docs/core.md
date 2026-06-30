@@ -93,7 +93,7 @@ Date: 2026-06-25
 Scope:
 
 - Stored source-subdivision values in the legacy CSL `section` field on
-  `legislation` and `regulation` items.
+  `legislation`, `regulation`, and `legal_commentary` items.
 - Statute and regulation sources rendered by `styles/litigation-indigo.csl`.
 - No schema, database, or public API changes.
 - Citation-dialog locators remain separate cite-time pinpoints.
@@ -104,9 +104,10 @@ Implementation:
   legal-subdivision label, then formats the stored subdivision text before the
   generic number parser sees it.
 - `CSL.Engine.prototype.processNumber()` short-circuits only for
-  `realVariable === "section"` on `legislation` and `regulation` items. It
-  stores one non-collapsible shadow-number value with the formatted subdivision
-  text, parsed subdivision label, and controlled plural flag.
+  `realVariable === "section"` on `legislation`, `regulation`, and
+  `legal_commentary` items. It stores one non-collapsible shadow-number value
+  with the formatted subdivision text, parsed subdivision label, and controlled
+  plural flag.
 - Bare stored subdivisions default to `section`. Explicit stored labels such as
   `sec.`, `art.`, and `r.` override that default.
 - `CSL.evaluateLabel()` honors the parsed shadow-number label for
@@ -133,23 +134,71 @@ Implementation:
   subparagraph, and subsection locators as compound-capable. Cite-time pinpoints
   beginning with `(` or `[` are folded into a stored `section` value for rendering,
   so a statute source plus cite-time `(a)` renders as `§ 90-21.11(a)` rather than
-  `§ 90-21.11 (a)`.
+  `§ 90-21.11 (a)`. This is still a bridge between stored source data and
+  cite-time data, not a merge of the two: the item keeps its stored `section`,
+  while the citation item keeps its own `locator`.
 - The cite-time locator text parser now applies to legal sources as well as
   ordinary items when the selected locator type is still empty/default `page`.
   It recognizes full-word compound labels and paragraph symbols, so `par. 2`,
   `paragraph 2`, and `¶ 2` can all become paragraph locators without changing a
   dropdown first.
+- The citation-dialog details popup replaces the large locator-type dropdown
+  with a single inline locator editor. The editor shows an inferred default
+  pill even before a value is typed, and parsed labels render as graphical pills
+  in the same editing row as their values. The text is parsed into
+  `juris-lit-locators` on the citation item, with `label` and `locator` still
+  maintained as a compatibility projection for older/simple rendering paths. The
+  structured v1 model keeps labels separate from values and can represent
+  nested cite-time locators such as page-note, page-line, section subsection
+  suffixes, and paragraph-symbol pinpoints.
+- When the cited source already has a stored `section` value, the details popup
+  defaults the cite-time locator pill to grey `(#)` rather than `p.`. Unlabeled
+  input in that mode is normalized as a suffix locator against the stored source
+  subdivision, so `a`, `a.`, `a(2)(ii)`, and `(a)(2)(ii)` all become the same
+  cite-time suffix shape for the existing compound-folding path. Backspace does
+  not remove default pills. A leading backslash in the locator editor explicitly
+  enters literal mode: the active `—` pill stores a label-less structured
+  locator that suppresses CSL locator labels, bypasses locator parsing, and
+  does not satisfy typed locator conditions such as `locator="page"`.
+  Backspacing an empty literal pill returns to the normal default. Recording
+  family item types default to a timestamp locator pill (`ts.`). Clicking any
+  locator pill opens a label menu backed by the same parser registry used for
+  typed labels; selecting a label on an empty/default pill changes only the
+  editing context until a locator value is entered.
+- `CSL.Engine.prototype.processNumber()` reads `juris-lit-locators` for
+  cite-time `locator` rendering when present, flattens the typed locator tree
+  into citeproc shadow-number values, and leaves visible label text to CSL
+  `<label variable="locator">` terms and the active label form. This preserves
+  legacy `label`/`locator` rendering when the structured field is absent while
+  allowing embedded sublocators such as page-note and repeated page groups to
+  render through style-defined terms. Repeated top-level locator groups with the
+  same head label inherit the active CSL label context, so a case style branch
+  that renders page locators with `<number variable="locator"/>` does not emit a
+  mid-field `page` label, while branches with an explicit locator `<label>` can
+  still print one. `litigation-indigo` wraps case locator number branches with
+  `label-form="symbol"` so embedded structured sublocators inside page pinpoints
+  use compact symbol joins such as `10¶1` and `118:9` instead of short prose
+  labels such as `para.` or `l.`. The colon is a compact page-line join only;
+  standalone line locators continue to use the ordinary line label.
 
 Input rules:
 
-- ASCII hyphen is literal inside stored legal section numbers. It is not a range
-  marker for the stored `section` field.
+- ASCII hyphen is literal inside stored legal section numbers and cite-time
+  locator values. It is not a range marker.
 - Unicode en dash is the explicit range marker.
 - The word `to`, with or without surrounding spaces, is normalized to an en dash
   when it sits between legal section endpoints, so `90-21.11to12` and
-  `90-21.11 to 12` are treated like `90-21.11–12`.
+  `90-21.11 to 12` are treated like `90-21.11–12`; cite-time locators follow
+  the same `to` or literal en dash range rule.
 - U+00A0 non-breaking spaces in imported stored subdivisions and cite-time
   locators are normalized to ordinary spaces before legal label/range parsing.
+- Compact cite-time colon notation treats `page:line` as a page locator with a
+  line sublocator. Same-page endpoints such as `112:8to18` pluralize only the
+  line label, while cross-page endpoints such as `112:8to113:19` render as a
+  range between singular compact page-line endpoints. ASCII-hyphen forms such
+  as `112:8-18` stay literal. The colon shortcut is contextual: when the active
+  locator label is `timestamp`, colons remain ordinary locator characters, so
+  `1:23` is stored as timestamp `1:23`, not page 1 line 23.
 - Comma is the explicit multiple-section marker.
 - Leading section labels are stripped before formatting: `§`, `§§`, `sec.`,
   `secs.`, `section`, and `sections`.
@@ -158,6 +207,8 @@ Input rules:
 - Leading paragraph labels are recognized in stored legal subdivisions and
   cite-time locator text:
   `¶`, `¶¶`, `par.`, `pars.`, `para.`, `paras.`, `paragraph`, and `paragraphs`.
+- Cite-time `time` and `timestamp` labels normalize to the `timestamp` locator
+  label; `comment` and `cmt.` normalize to `comment` (`cmt.`).
 - Spaces before parenthetical or bracketed suffixes are removed for compound
   locator labels, including direct cite-time locators such as `section 1 (a)`.
 - If the stored subdivision has neither comma nor en dash after label stripping,
@@ -197,12 +248,14 @@ Regression coverage:
   rule labels, non-breaking legal label joins, imported non-breaking-space
   normalization, compound parenthetical cite-time pinpoints, secondary punctuation
   compaction, no-common-prefix fallback, and the regulation path. It also covers
-  fallback display titles for statute and regulation items with no title/name of
-  act.
+  structured cite-time locator rendering for page-note sublocators, embedded
+  locator pluralization, repeated head locators, and punctuation-derived section
+  suffixes, plus fallback display titles for statute and regulation items with no
+  title/name of act.
 - Sandbox-safe checks used for this change family are JavaScript syntax checks,
   `git diff --check`, and a direct Node VM smoke test of
-  `CSL.Util.LegalSectionFormatter`, `CSL.CompoundLocator`, and the typed locator
-  label parser.
+  `CSL.Util.LegalSectionFormatter`, `CSL.CompoundLocator`, the typed locator
+  label parser, and structured locator shadow-number flattening.
 - The full focused Zotero cite test is display-bound in the Codex sandbox; the
   attempted command was
   `CI=1 test/runtests.sh -b -g "Juris-Lit legal sections" citeTest.js`.
@@ -326,6 +379,11 @@ Legal authorities:
 | `legislation` | Code number, code, stored subdivision, and cite-time locator if supplied. Bare stored subdivisions render as sections; stored rule subdivisions render without a prefix. No year or source tail. | Same as first citation. | Same as first citation. |
 | `regulation` | Code number, code, stored subdivision, and cite-time locator if supplied. Bare stored subdivisions render as sections; stored rule subdivisions render without a prefix. No year or source tail. | Same as first citation. | Same as first citation. |
 | `bill` | Title if present, bill/source details, locator, year/status tail. | Short title or source details, locator. | Same full content with no hereinafter bracket. |
+
+Archive-position case citations use `yearAsVolume` as CSL `collection-number`,
+render the stored `archive` text literally, and use `archiveLocation` as CSL
+`archive_location`. The court/date tail still renders the decided year even
+when that year is also the archive volume.
 
 Important Things:
 
