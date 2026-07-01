@@ -89,13 +89,13 @@ describe("Connector Server", function () {
 					testBrowserRequest: true,
 				}
 			);
-			assert.include(response, 'Zotero is running');
+			assert.include(response, 'Citate is running');
 		});
 
-		it("should advertise Juris-Lit raw HTML attachment support only when enabled", async function () {
-			let originalRawHTMLAttachments = Zotero.jurisLitRawHTMLAttachments;
+		it("should advertise Citate raw HTML attachment support only when enabled", async function () {
+			let originalRawHTMLAttachments = Zotero.citateRawHTMLAttachments;
 			try {
-				Zotero.jurisLitRawHTMLAttachments = false;
+				Zotero.citateRawHTMLAttachments = false;
 				let req = await httpRequest(
 					'POST',
 					connectorServerPath + "/connector/ping",
@@ -106,9 +106,9 @@ describe("Connector Server", function () {
 						body: '{}'
 					}
 				);
-				assert.isFalse(JSON.parse(req.response).prefs.jurisLitRawHTMLAttachments);
+				assert.isFalse(JSON.parse(req.response).prefs.citateRawHTMLAttachments);
 
-				Zotero.jurisLitRawHTMLAttachments = true;
+				Zotero.citateRawHTMLAttachments = true;
 				req = await httpRequest(
 					'POST',
 					connectorServerPath + "/connector/ping",
@@ -119,10 +119,10 @@ describe("Connector Server", function () {
 						body: '{}'
 					}
 				);
-				assert.isTrue(JSON.parse(req.response).prefs.jurisLitRawHTMLAttachments);
+				assert.isTrue(JSON.parse(req.response).prefs.citateRawHTMLAttachments);
 			}
 			finally {
-				Zotero.jurisLitRawHTMLAttachments = originalRawHTMLAttachments;
+				Zotero.citateRawHTMLAttachments = originalRawHTMLAttachments;
 			}
 		});
 	});
@@ -687,10 +687,10 @@ describe("Connector Server", function () {
 			assert.equal(contents, pdfSample);
 		});
 
-		it("should save marked Juris-Lit raw HTML attachments without indexing them", async function () {
+		it("should save marked Citate raw HTML attachments without indexing them", async function () {
 			const sessionID = Zotero.Utilities.randomString();
 			const itemID = Zotero.Utilities.randomString();
-			const filename = 'juris-lit-raw-page-html-2026-06-23T120000Z.html';
+			const filename = 'citate-raw-page-html-2026-06-23T120000Z.html';
 			const rawHTML = '<html><head><title>Raw</title></head><body><p>Unindexed Raw HTML</p></body></html>';
 
 			let itemAddPromise = waitForItemEvent('add');
@@ -714,8 +714,8 @@ describe("Connector Server", function () {
 			assert.equal(saveItemsReq.status, 201);
 			await itemAddPromise;
 
-			let originalRawHTMLAttachments = Zotero.jurisLitRawHTMLAttachments;
-			Zotero.jurisLitRawHTMLAttachments = true;
+			let originalRawHTMLAttachments = Zotero.citateRawHTMLAttachments;
+			Zotero.citateRawHTMLAttachments = true;
 			try {
 				let attachmentAddPromise = waitForItemEvent('add');
 				let attachmentReq = await httpRequest(
@@ -727,10 +727,10 @@ describe("Connector Server", function () {
 							"X-Metadata": JSON.stringify({
 								sessionID,
 								parentItemID: "stale-parent-key",
-								title: "[Juris-Lit Debug] Raw Page HTML",
+								title: "[Citate Debug] Raw Page HTML",
 								url: `${testServerPath}/raw-html`,
 								filename,
-								jurisLitRawHTML: true
+								citateRawHTML: true
 							})
 						},
 						body: rawHTML
@@ -740,17 +740,17 @@ describe("Connector Server", function () {
 				let attachmentIDs = await attachmentAddPromise;
 				let attachment = Zotero.Items.get(attachmentIDs[0]);
 
-				assert.equal(attachment.getField('title'), "[Juris-Lit Debug] Raw Page HTML");
+				assert.equal(attachment.getField('title'), "[Citate Debug] Raw Page HTML");
 				assert.equal(attachment.parentID, itemID);
 				assert.equal(attachment.attachmentPath, `storage:${filename}`);
-				assert.isTrue(Zotero.Attachments.isJurisLitRawHTMLDebugAttachment(attachment));
+				assert.isTrue(Zotero.Attachments.isCitateRawHTMLDebugAttachment(attachment));
 				assert.equal(
 					await Zotero.DB.valueQueryAsync("SELECT COUNT(*) FROM fulltextItems WHERE itemID=?", attachment.id),
 					0
 				);
 			}
 			finally {
-				Zotero.jurisLitRawHTMLAttachments = originalRawHTMLAttachments;
+				Zotero.citateRawHTMLAttachments = originalRawHTMLAttachments;
 			}
 		});
 	});

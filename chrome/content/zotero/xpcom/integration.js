@@ -746,7 +746,7 @@ Zotero.Integration.confirmExportDocument = function () {
 Zotero.Integration.MissingItemException = function (item) {this.item = item;};
 Zotero.Integration.MissingItemException.prototype = {
 	"name":"MissingItemException",
-	"message":`An item in this document is missing from your Zotero library.}`,
+	"message":`An item in this document is missing from your Citate library.}`,
 	"toString":function () { return this.message + `\n ${JSON.stringify(this.item)}` }
 };
 
@@ -1098,7 +1098,7 @@ Zotero.Integration.Interface.prototype._updateAfterDocPrefs = async function (ol
 	this._session._fields = null;
 	this._session.ignoreEmptyBibliography = true;
 
-	let jurisLitPrefsChanged = oldData
+	let citatePrefsChanged = oldData
 		&& (
 			oldData.prefs[SMALL_CAPS_STYLE_PREF] != this._session.data.prefs[SMALL_CAPS_STYLE_PREF]
 			|| oldData.prefs[TABLE_OF_AUTHORITIES_PREF] != this._session.data.prefs[TABLE_OF_AUTHORITIES_PREF]
@@ -1107,7 +1107,7 @@ Zotero.Integration.Interface.prototype._updateAfterDocPrefs = async function (ol
 	if (this._session.data.prefs.delayCitationUpdates
 			&& !fieldsToConvert.length
 			&& !styleHasChanged
-			&& !jurisLitPrefsChanged
+			&& !citatePrefsChanged
 			&& !forceTOAMarkRefresh) {
 		return;
 	}
@@ -2163,7 +2163,7 @@ Zotero.Integration.Session.prototype._getPrimaryDocumentAuthorityKeyForItem = fu
 };
 
 Zotero.Integration.Session.prototype._getDocumentAuthorityOverrideForKeys = function (keys) {
-	this._normalizeJurisLitPrefs();
+	this._normalizeCitatePrefs();
 	for (let key of keys) {
 		let override = this.data.authorities.sourceOverrides[key];
 		if (override && typeof override === "object" && !Array.isArray(override)) {
@@ -2186,7 +2186,7 @@ Zotero.Integration.Session.prototype.getDocumentAuthorityOverrideForItem = funct
 };
 
 Zotero.Integration.Session.prototype.setDocumentAuthorityOverrideForItem = function (item, override) {
-	this._normalizeJurisLitPrefs();
+	this._normalizeCitatePrefs();
 	let keys = this._getDocumentAuthorityKeysForItem(item);
 	if (!keys.length) {
 		return false;
@@ -2269,7 +2269,7 @@ Zotero.Integration.Session.prototype._normalizeDocumentAuthorityEntry = function
 };
 
 Zotero.Integration.Session.prototype._getDocumentHereinafterForKeys = function (keys) {
-	this._normalizeJurisLitPrefs();
+	this._normalizeCitatePrefs();
 	for (let key of keys) {
 		let value = this.data.hereinafters[key];
 		if (value) {
@@ -2292,7 +2292,7 @@ Zotero.Integration.Session.prototype.getDocumentHereinafterForItem = function (i
 };
 
 Zotero.Integration.Session.prototype.setDocumentHereinafterForItem = function (item, hereinafter) {
-	this._normalizeJurisLitPrefs();
+	this._normalizeCitatePrefs();
 	let keys = this._getDocumentHereinafterKeysForItem(item);
 	let oldValue = this._getDocumentHereinafterForKeys(keys);
 	hereinafter = hereinafter ? ("" + hereinafter).trim() : "";
@@ -2391,7 +2391,7 @@ Zotero.Integration.Session.prototype.displayAlert = async function () {
 	return result;
 }
 
-Zotero.Integration.Session.prototype._normalizeJurisLitPrefs = function () {
+Zotero.Integration.Session.prototype._normalizeCitatePrefs = function () {
 	if (!this.data.prefs) {
 		this.data.prefs = {};
 	}
@@ -2428,7 +2428,7 @@ Zotero.Integration.Session.prototype._normalizeJurisLitPrefs = function () {
 Zotero.Integration.Session.prototype.setData = async function (data, resetStyle) {
 	var oldStyle = (this.data && this.data.style ? this.data.style : false);
 	this.data = data;
-	this._normalizeJurisLitPrefs();
+	this._normalizeCitatePrefs();
 	this.data.sessionID = this.sessionID;
 	if (data.style.styleID && (!oldStyle || oldStyle.styleID != data.style.styleID || resetStyle)) {
 		try {
@@ -2546,7 +2546,7 @@ Zotero.Integration.Session.prototype.applyDocumentManagerPreferences = async fun
 	this.data.prefs.noteType = this.style && this.styleClass == "note" ? io.useEndnotes+1 : 0;
 	await this._doc.setDocumentData(this.data.serialize());
 
-	let jurisLitPrefsChanged = oldData
+	let citatePrefsChanged = oldData
 		&& (
 			oldData.prefs[SMALL_CAPS_STYLE_PREF] != data.prefs[SMALL_CAPS_STYLE_PREF]
 			|| oldData.prefs[TABLE_OF_AUTHORITIES_PREF] != data.prefs[TABLE_OF_AUTHORITIES_PREF]
@@ -2554,7 +2554,7 @@ Zotero.Integration.Session.prototype.applyDocumentManagerPreferences = async fun
 			|| JSON.stringify(this._normalizeDocumentAuthorities(oldData.authorities))
 				!= JSON.stringify(data.authorities)
 		);
-	if (jurisLitPrefsChanged || !data.prefs[TABLE_OF_AUTHORITIES_PREF]) {
+	if (citatePrefsChanged || !data.prefs[TABLE_OF_AUTHORITIES_PREF]) {
 		this._forceTOAMarkRefresh = true;
 	}
 	
@@ -2563,7 +2563,7 @@ Zotero.Integration.Session.prototype.applyDocumentManagerPreferences = async fun
 			|| oldData.prefs.fieldType != data.prefs.fieldType
 			|| (!data.prefs.delayCitationUpdates && oldData.prefs.delayCitationUpdates != data.prefs.delayCitationUpdates)
 			|| oldData.prefs.automaticJournalAbbreviations != data.prefs.automaticJournalAbbreviations
-			|| jurisLitPrefsChanged) {
+			|| citatePrefsChanged) {
 		this.forceUpdateAllCitations = true;
 		this.rebuildCiteprocState = true;
 	}
@@ -2904,7 +2904,7 @@ Zotero.Integration.Session.prototype._getTOACategory = function (citationItem, o
 };
 
 Zotero.Integration.Session.prototype.getDocumentAuthorityCategoryForItem = function (item) {
-	this._normalizeJurisLitPrefs();
+	this._normalizeCitatePrefs();
 	let override = this.getDocumentAuthorityOverrideForItem(item);
 	return this._getTOACategoryForType(this._getTOAItemTypeForItem(item), this.data.authorities, override);
 };
@@ -3037,7 +3037,7 @@ Zotero.Integration.Session.prototype._getResolvedTOAEntriesForCitationItem = fun
 };
 
 Zotero.Integration.Session.prototype._getResolvedTOAEntriesForCitationItemWithAuthorities = function (citationItem, authorities) {
-	this._normalizeJurisLitPrefs();
+	this._normalizeCitatePrefs();
 	authorities = this._normalizeDocumentAuthorities(authorities);
 	let keys = this._getDocumentAuthorityKeysForCitationItem(citationItem);
 	let override = this._getDocumentAuthorityOverrideForKeysFromAuthorities(keys, authorities);
@@ -3153,7 +3153,7 @@ Zotero.Integration.Session.prototype.getDocumentAuthorityRangeDraftsForItem = fu
 	return sections.map((expandedSection) => {
 		let entryItemData = Zotero.Utilities.deepCopy(itemData);
 		entryItemData.section = expandedSection;
-		let uri = `${baseURI || "juris-lit:toa"}#section=${encodeURIComponent(expandedSection)}`;
+		let uri = `${baseURI || "citate:toa"}#section=${encodeURIComponent(expandedSection)}`;
 		return this._normalizeDocumentAuthorityEntry({
 			id: `section-${this._hashTOAString(uri)}`,
 			label: expandedSection,
@@ -3207,7 +3207,7 @@ Zotero.Integration.Session.prototype._getTOAEntryShortKey = function (shortCitat
 };
 
 Zotero.Integration.Session.prototype._updateTOAMarks = async function () {
-	this._normalizeJurisLitPrefs();
+	this._normalizeCitatePrefs();
 	let forceTOAMarkRefresh = !!this._forceTOAMarkRefresh;
 	this._forceTOAMarkRefresh = false;
 	if (!this.data.prefs[TABLE_OF_AUTHORITIES_PREF]) {
@@ -4583,8 +4583,8 @@ Zotero.Integration.Citation = class {
 	
 	toJSON() {
 		const saveProperties = ["custom", "unsorted", "formattedCitation", "plainCitation", "dontUpdate", "noteIndex"];
-		const saveCitationItemKeys = ["locator", "label", "juris-lit-locators", "suppress-author", "author-only", "prefix",
-			"juris-lit-form", "suffix", "ignoreRetraction"];
+		const saveCitationItemKeys = ["locator", "label", "citate-locators", "suppress-author", "author-only", "prefix",
+			"citate-form", "suffix", "ignoreRetraction"];
 		
 		var citation = {};
 		

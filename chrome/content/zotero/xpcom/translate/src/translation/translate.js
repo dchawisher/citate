@@ -713,7 +713,7 @@ Zotero.Translate.Sandbox = {
 						// Remap attachment (but not link) URLs
 						// TODO: provide both proxied and un-proxied URLs (also for documents)
 						//   because whether the attachment is attached as link or file
-						//   depends on Zotero preferences as well.
+						//   depends on Citate preferences as well.
 						attachment.url = translate.resolveURL(
 							attachment.url,
 							attachment.proxy === false || attachment.snapshot === false

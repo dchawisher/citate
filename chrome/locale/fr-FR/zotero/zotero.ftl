@@ -231,7 +231,7 @@ import-window =
 import-where-from = D'où voulez-vous importer ?
 import-online-intro-title = Introduction
 import-source-file =
-    .label = Un fichier (BibTeX, RIS, Zotero RDF, etc.)
+    .label = Un fichier (BibTeX, RIS, Citate RDF, etc.)
 import-source-folder =
     .label = Un dossier de PDFs ou d'autres fichiers
 import-source-online =
@@ -272,7 +272,7 @@ file-interface-items-were-relinked =
         [one] Un lien rétabli
        *[other] { $numRelinked } liens rétablis
     }
-import-mendeley-encrypted = La base de données Mendeley sélectionnée n'est pas lisible, peut-être parce qu'elle est chiffrée. Voir <a data-l10n-name="mendeley-import-kb">Comment importer une bibliothèque Mendeley dans Zotero ?</a> pour plus d'informations.
+import-mendeley-encrypted = La base de données Mendeley sélectionnée n'est pas lisible, peut-être parce qu'elle est chiffrée. Voir <a data-l10n-name="mendeley-import-kb">Comment importer une bibliothèque Mendeley dans Citate ?</a> pour plus d'informations.
 file-interface-import-error-translator = Une erreur s'est produite pendant l'importation du fichier sélectionné par  “{ $translator }”. Assurez-vous que le fichier est valide et réessayez.
 import-online-intro = A l'étape suivante, il vous sera demandé de vous connecter à { $targetAppOnline } et d'y donner accès à { -app-name }. Cette autorisation est nécessaire pour importer votre bibliothèque { $targetApp } dans { -app-name }.
 import-online-intro2 = { -app-name } ne verra ni n'enregistrera jamais votre mot de passe { $targetApp }.
@@ -612,7 +612,7 @@ attachment-preview-placeholder = Aucune pièce jointe à prévisualiser
 attachment-rename-from-parent =
     .tooltiptext = Renommer le fichier pour correspondre au document parent
 account-log-in = Se connecter
-account-not-logged-in-text = Connectez-vous à votre compte Zotero pour synchroniser vos données.
+account-not-logged-in-text = Connectez-vous à votre compte Citate pour synchroniser vos données.
 account-error-login-session-expired = Votre session a expiré. Veuillez réessayer.
 toggle-preview =
     .label =
@@ -704,7 +704,7 @@ advanced-search-condition-input =
     .aria-label = Valeur
     .label = { $label }
 search-conditions-tooltip-fields = Champs :
-search-conditions-collection = Collection (de Zotero)
+search-conditions-collection = Collection (de Citate)
 search-conditions-savedSearch = Recherche enregistrée
 search-conditions-itemTypeID = Type de document
 search-conditions-tag = Marqueur
@@ -771,7 +771,7 @@ post-upgrade-done =
     .label = { general-done }
 text-action-paste-and-search =
     .label = Coller et rechercher
-mac-word-plugin-install-message = Zotero doit avoir accès aux données de Word pour installer l'extension Word.
+mac-word-plugin-install-message = Citate doit avoir accès aux données de Word pour installer l'extension Word.
 mac-word-plugin-install-action-button =
     .label = Installer l'extension Word
 mac-word-plugin-install-remind-later-button =

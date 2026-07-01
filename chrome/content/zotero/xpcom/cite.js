@@ -451,15 +451,15 @@ Zotero.Cite.getAbbreviation = new function () {
 	var abbreviations,
 		abbreviationCategories;
 	
-	var LOCAL_ABBREVIATIONS_FILE = "juris-lit-abbreviations.json";
+	var LOCAL_ABBREVIATIONS_FILE = "citate-abbreviations.json";
 	var BUNDLED_JURIS_M_ABBREVIATIONS = [
 		{
 			label: "United States legal authorities",
-			url: "resource://zotero/schema/juris-lit/abbreviations/auto-us.json"
+			url: "resource://zotero/schema/citate/abbreviations/auto-us.json"
 		},
 		{
 			label: "Bluebook secondary materials",
-			url: "resource://zotero/schema/juris-lit/abbreviations/secondary-us-bluebook.json"
+			url: "resource://zotero/schema/citate/abbreviations/secondary-us-bluebook.json"
 		}
 	];
 
@@ -580,7 +580,7 @@ Zotero.Cite.getAbbreviation = new function () {
 	function makeEmptyJurisMData() {
 		return {
 			filename: LOCAL_ABBREVIATIONS_FILE,
-			name: "Juris-Lit local abbreviations",
+			name: "Citate local abbreviations",
 			version: 1,
 			xdata: {
 				default: {}
@@ -1100,7 +1100,7 @@ Zotero.Cite.getAbbreviation = new function () {
 			data.filename = LOCAL_ABBREVIATIONS_FILE;
 		}
 		if (!data.name) {
-			data.name = "Juris-Lit local abbreviations";
+			data.name = "Citate local abbreviations";
 		}
 		if (!data.version) {
 			data.version = 1;
@@ -1314,10 +1314,10 @@ Zotero.CachedJurisdictionData = new function() {
 
 		let json;
 		try {
-			json = Zotero.File.getContentsFromURL("resource://zotero/schema/juris-lit/jurisdictions/juris-us-map.json");
+			json = Zotero.File.getContentsFromURL("resource://zotero/schema/citate/jurisdictions/juris-us-map.json");
 		}
 		catch (e) {
-			Zotero.debug(`Unable to load Juris-Lit jurisdiction map: ${e}`, 2);
+			Zotero.debug(`Unable to load Citate jurisdiction map: ${e}`, 2);
 			return;
 		}
 

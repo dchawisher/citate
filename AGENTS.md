@@ -1,6 +1,6 @@
-# AGENTS.md — Juris-Lit
+# AGENTS.md — Citate
 
-> Working name: **Juris-Lit**. A US-litigation-focused fork of **Zotero 9.0.5**.
+> Working name: **Citate**. A US-litigation-focused fork of **Zotero 9.0.5**.
 > This file is the operating contract for any coding agent (Claude Code, Cursor, etc.)
 > working in this repo. Read it fully before touching anything.
 
@@ -67,16 +67,16 @@ We have a ./tmp/rebuild-and-run-win-zotero.sh builder/runner that rebuilds both 
   dependencies before `npm run build:zotero` produces `reader/build/zotero`.
 
 ### Translator submodule development
-- `translators` is intentionally pointed at `https://github.com/dchawisher/translators.git`,
-  not upstream Zotero, because Juris-Lit carries legal-source translators that are not meant
+- `translators` is intentionally pointed at `https://github.com/dchawisher/citate-translators.git`,
+  not upstream Zotero, because Citate carries legal-source translators that are not meant
   for upstream PRs.
 - Work on translators inside a branch in the submodule, then commit the resulting gitlink in
   the parent repo. Do not run `git submodule update --remote`; this submodule is still pinned
   by the parent repo.
 - Westlaw translator testing uses a WSL-to-Windows browser loop. See
   `docs/translators.md` and `scripts/start-translator-dev-server.sh`.
-- When debugging a Westlaw import issue, look first for the Zotero database item for the
-  citation in question and its attached `[Juris-Lit Debug] Raw Page HTML` sidecar. If either
+- When debugging a Westlaw import issue, look first for the Citate database item for the
+  citation in question and its attached `[Citate Debug] Raw Page HTML` sidecar. If either
   cannot be found or does not exist, ask the user for the item and debug HTML attachment.
 
 ### Tests
@@ -105,14 +105,14 @@ We have a ./tmp/rebuild-and-run-win-zotero.sh builder/runner that rebuilds both 
   engine is instantiated and fed item data; the `getAbbreviation` hook is wired/unwired here).
 
 **Word integration**
-- `chrome/content/zotero/xpcom/integration.js` — Zotero-side logic that translates citeproc
+- `chrome/content/zotero/xpcom/integration.js` — Citate-side logic that translates citeproc
   output spans (italic/bold/small-caps/super/subscript) into Word formatting. Small-caps work
   starts here: emit a named character **Style** instead of direct character formatting. It also
-  computes Juris-Lit Table-of-Authorities marks for eligible Word citations.
+  computes Citate Table-of-Authorities marks for eligible Word citations.
 - `app/modules/zotero-word-for-windows-integration` — **submodule**: the `.dotm` template and
   COM connector. Table-of-Authorities support (emitting `TA` field markers) and any
   template/Style-definition changes live here. See
-  `docs/zotero-word-for-windows-integration.md`.
+  `docs/citate-word-for-windows-integration.md`.
 
 **UI**
 - `chrome/content/zotero/itemTree.jsx` — the items table. Case-name display change and the
@@ -139,21 +139,21 @@ We have a ./tmp/rebuild-and-run-win-zotero.sh builder/runner that rebuilds both 
 
 ---
 
-## 4. Juris-Lit change docs
+## 4. Citate change docs
 
-Detailed records of Juris-Lit changes from stock Zotero live in `docs/`.
+Detailed records of Citate changes from stock Zotero live in `docs/`.
 Keep new implementation notes in the file for the component that changed:
 
 - `docs/core.md` — in-tree Zotero core changes, including citation processing,
   schema-adjacent fields, duplicate handling, item-pane layout, note conversion,
-  snapshot reading-pane behavior, and Zotero-side Word integration.
+  snapshot reading-pane behavior, and Citate-side Word integration.
 - `docs/translators.md` — the `translators` submodule, including Westlaw import,
   semantic snapshots, connector debugging, fixtures, and submodule publish order.
 - `docs/reader.md` — the `reader` submodule and the persistent snapshot reload
   support used by the item reading pane.
 - `docs/note-editor.md` — the `note-editor` submodule, its build pipeline, and
-  the boundary between stock note-editor behavior and Juris-Lit core conversion.
-- `docs/zotero-word-for-windows-integration.md` — the Windows Word integration
+  the boundary between stock note-editor behavior and Citate core conversion.
+- `docs/citate-word-for-windows-integration.md` — the Windows Word integration
   submodule, including small-caps character styles and Table of Authorities work.
 
 ---
@@ -166,8 +166,8 @@ Keep new implementation notes in the file for the component that changed:
 - For a submodule we *modify* (e.g. `zotero-word-for-windows-integration`): fork it, change its
   URL in `.gitmodules` to our fork, `git submodule sync`, commit the new gitlink. Until we
   modify a submodule, leave it pointing at upstream `zotero/*`.
-- The `translators` submodule has already been forked for Juris-Lit work and should remain on
-  `dchawisher/translators` unless the user explicitly chooses another writable fork.
+- The `translators` submodule has already been forked for Citate work and should remain on
+  `dchawisher/citate-translators` unless the user explicitly chooses another writable fork.
 
 ---
 

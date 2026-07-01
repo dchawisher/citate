@@ -1,11 +1,11 @@
 # Note Editor Submodule
 
-This file records Juris-Lit notes for the `note-editor` submodule and the
-boundary between stock note-editor behavior and Juris-Lit core changes.
+This file records Citate notes for the `note-editor` submodule and the
+boundary between stock note-editor behavior and Citate core changes.
 
 ## Submodule Policy
 
-- `note-editor` points at `https://github.com/dchawisher/note-editor.git`.
+- `note-editor` points at `https://github.com/dchawisher/citate-note-editor.git`.
 - The parent repo pins the exact note-editor commit as a gitlink.
 - Do not run `git submodule update --remote`; work from the pinned commit unless
   the user asks to move it.
@@ -30,7 +30,7 @@ The note-editor webpack build may need network access the first time it runs:
 `.ftl` files from the pinned Zotero commit. After dependencies and locales are
 present, rebuilds should generally work from local files.
 
-## Current Juris-Lit Boundary
+## Current Citate Boundary
 
 Custom note CSS is a core Zotero change, not an active note-editor submodule
 patch:

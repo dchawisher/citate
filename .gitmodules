@@ -1,6 +1,6 @@
 [submodule "translators"]
 	path = translators
-	url = https://github.com/dchawisher/translators.git
+	url = https://github.com/dchawisher/citate-translators.git
 	branch = master
 [submodule "chrome/content/zotero/locale/csl"]
 	path = chrome/content/zotero/locale/csl
@@ -19,7 +19,7 @@
 	url = https://github.com/gildas-lormeau/SingleFile.git
 [submodule "pdf-reader"]
 	path = reader
-	url = https://github.com/dchawisher/reader.git
+	url = https://github.com/dchawisher/citate-reader.git
 	branch = master
 [submodule "pdf-worker"]
 	path = pdf-worker
@@ -27,14 +27,14 @@
 	branch = master
 [submodule "note-editor"]
 	path = note-editor
-	url = https://github.com/dchawisher/note-editor.git
+	url = https://github.com/dchawisher/citate-note-editor.git
 	branch = master
 [submodule "app/modules/zotero-word-for-mac-integration"]
 	path = app/modules/zotero-word-for-mac-integration
-	url = https://github.com/zotero/zotero-word-for-mac-integration.git
+	url = https://github.com/dchawisher/citate-word-for-mac-integration.git
 [submodule "app/modules/zotero-word-for-windows-integration"]
 	path = app/modules/zotero-word-for-windows-integration
-	url = https://github.com/dchawisher/zotero-word-for-windows-integration.git
+	url = https://github.com/dchawisher/citate-word-for-windows-integration.git
 [submodule "app/modules/zotero-libreoffice-integration"]
 	path = app/modules/zotero-libreoffice-integration
-	url = https://github.com/zotero/zotero-libreoffice-integration.git
+	url = https://github.com/dchawisher/citate-libreoffice-integration.git

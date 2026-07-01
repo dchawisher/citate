@@ -26,7 +26,7 @@
 "use strict";
 
 {
-	if (!Zotero.JurisLitItemTypeFamilies) {
+	if (!Zotero.CitateItemTypeFamilies) {
 		Services.scriptloader.loadSubScript(
 			"chrome://zotero/content/elements/itemTypeFamilies.js",
 			window
@@ -79,7 +79,7 @@
 
 		_getMenuItems(selectedValue) {
 			if (this.menuKind == 'family') {
-				return Zotero.JurisLitItemTypeFamilies.getFamilies()
+				return Zotero.CitateItemTypeFamilies.getFamilies()
 					.map(family => ({
 						id: family.id,
 						localized: family.label
@@ -88,9 +88,9 @@
 
 			let familyID = this.familyID;
 			if (!familyID && selectedValue) {
-				familyID = Zotero.JurisLitItemTypeFamilies.getFamilyIDForType(selectedValue);
+				familyID = Zotero.CitateItemTypeFamilies.getFamilyIDForType(selectedValue);
 			}
-			let itemTypes = Zotero.JurisLitItemTypeFamilies.getTypesForFamily(familyID);
+			let itemTypes = Zotero.CitateItemTypeFamilies.getTypesForFamily(familyID);
 			if (selectedValue && !itemTypes.some(itemType => itemType.id == selectedValue)) {
 				let selectedTypeName = Zotero.ItemTypes.getName(selectedValue);
 				let selectedTypeID = Zotero.ItemTypes.getID(selectedTypeName);
@@ -106,11 +106,11 @@
 		}
 
 		get menuKind() {
-			return this.getAttribute('data-juris-lit-menu') || 'subtype';
+			return this.getAttribute('data-citate-menu') || 'subtype';
 		}
 
 		get familyID() {
-			return this._familyID || this.getAttribute('data-juris-lit-family');
+			return this._familyID || this.getAttribute('data-citate-family');
 		}
 
 		set familyID(value) {

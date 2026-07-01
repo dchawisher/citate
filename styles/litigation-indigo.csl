@@ -409,7 +409,7 @@
   </macro>
 
   <macro name="case-missing-citation-error">
-    <text value="[Juris-Lit: missing case citation data]"/>
+    <text value="[Citate: missing case citation data]"/>
   </macro>
 
   <macro name="case-locator-unless-document">

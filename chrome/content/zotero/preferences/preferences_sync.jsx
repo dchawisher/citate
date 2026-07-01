@@ -793,7 +793,7 @@ Zotero_Preferences.Sync = {
 						Services.prompt.alert(
 							null,
 							Zotero.getString("general.success"),
-							"Attachment files from your personal library have been removed from the Zotero servers."
+							"Attachment files from your personal library have been removed from the sync servers."
 						);
 					}
 					catch (e) {
@@ -996,7 +996,7 @@ Zotero_Preferences.Sync = {
 						+ "data that does not exist in both locations.\n\n"
 						+ "This option is not necessary during normal usage and should "
 						+ "generally be used only to troubleshoot specific issues as recommended "
-						+ "by Zotero support staff.",
+						+ "by support staff.",
 					buttonFlags,
 					Zotero.getString('general.reset'),
 					null, null, null, {}

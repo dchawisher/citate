@@ -13,7 +13,7 @@ custom_components_hash_win_x64="d4f13db655004401c114fb937b1535a74919b6516fae637e
 custom_components_hash_win_arm64="69390facb8502fc40127f1ad80012858a3717935d5806331f1b17f54b05c2ca8"
 custom_components_hash_win32="163e98eecf2c17579f47e1c2cfa1eb44e204cc26bcb220bb7c31168ab866e2ef"
 
-APP_NAME="Zotero"
+APP_NAME="Citate"
 APP_ID="zotero\@zotero.org"
 
 # Whether to sign builds
@@ -39,7 +39,7 @@ STAGE_DIR="$DIR/staging"
 # Directory for packed binaries
 DIST_DIR="$DIR/dist"
 
-SOURCE_REPO_URL="https://github.com/zotero/zotero"
+SOURCE_REPO_URL="https://github.com/dchawisher/citate"
 S3_BUCKET="zotero-download"
 S3_CI_ZIP_PATH="ci/client"
 S3_DIST_PATH="client"

@@ -600,12 +600,12 @@ Zotero.SearchConditions = new function () {
 			},
 			
 			{
-				name: 'jurisLitAnnotatedSnapshotText',
+				name: 'citateAnnotatedSnapshotText',
 				operators: {
 					contains: true,
 					doesNotContain: true
 				},
-				table: 'jurisLitAnnotatedSnapshotText',
+				table: 'citateAnnotatedSnapshotText',
 				field: 'text',
 				special: true,
 				noLoad: true

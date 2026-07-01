@@ -1585,9 +1585,9 @@ var CSL = {
     }
 };
 
-CSL.COMPOUND_LOCATOR_VARIABLE_PREFIX = "juris-lit-compound-";
-CSL.COMPOUND_LOCATOR_FOLDED_KEY = "juris-lit-locator-folded";
-CSL.STRUCTURED_LOCATORS_KEY = "juris-lit-locators";
+CSL.COMPOUND_LOCATOR_VARIABLE_PREFIX = "citate-compound-";
+CSL.COMPOUND_LOCATOR_FOLDED_KEY = "citate-locator-folded";
+CSL.STRUCTURED_LOCATORS_KEY = "citate-locators";
 
 CSL.CompoundLocator = {
     labels: {
@@ -4622,7 +4622,7 @@ CSL.Engine.prototype.inheritOpt = function (token, attrname, parentname, default
 };
 
 CSL.Engine.prototype.remapSectionVariable = function (inputList) {
-    // Juris-Lit keeps imported source subdivisions and cite-time locators
+    // Citate keeps imported source subdivisions and cite-time locators
     // separate for legal materials. Stored Item.section values stay on the
     // item; caller-supplied citation-item locator/label values drive pinpoints.
     for (var i = 0, ilen = inputList.length; i < ilen; i += 1) {
@@ -7671,10 +7671,10 @@ CSL.Engine.prototype.processCitationCluster = function (citation, citationsPre, 
                             }
                         }
                     }
-                    if (item[1]["juris-lit-form"] === "full") {
+                    if (item[1]["citate-form"] === "full") {
                         item[1].position = CSL.POSITION_FIRST;
                         item[1]["near-note"] = false;
-                    } else if (item[1]["juris-lit-form"] === "avoid-id"
+                    } else if (item[1]["citate-form"] === "avoid-id"
                             && (item[1].position === CSL.POSITION_IBID || item[1].position === CSL.POSITION_IBID_WITH_LOCATOR)) {
                         item[1].position = CSL.POSITION_SUBSEQUENT;
                     }

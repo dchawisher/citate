@@ -686,7 +686,7 @@ describe("Zotero.Search", function () {
 					});
 
 					it("should match only annotated snapshot blocks", async function () {
-						let path = PathUtils.join(await getTempDirectory(), 'juris-lit-annotated-snapshot.html');
+						let path = PathUtils.join(await getTempDirectory(), 'citate-annotated-snapshot.html');
 						await Zotero.File.putContentsAsync(path, `
 							<!DOCTYPE html>
 							<html>
@@ -699,8 +699,8 @@ describe("Zotero.Search", function () {
 							</html>
 						`);
 						let attachment = await Zotero.Attachments.importSnapshotFromFile({
-							title: 'Juris-Lit annotated snapshot search',
-							url: 'http://example.com/juris-lit-search',
+							title: 'Citate annotated snapshot search',
+							url: 'http://example.com/citate-search',
 							file: Zotero.File.pathToFile(path),
 							contentType: 'text/html',
 							charset: 'utf-8'
@@ -725,7 +725,7 @@ describe("Zotero.Search", function () {
 						assert.notInclude(matches, attachment.id);
 
 						let cacheText = await Zotero.DB.valueQueryAsync(
-							"SELECT text FROM jurisLitAnnotatedSnapshotText WHERE itemID=?",
+							"SELECT text FROM citateAnnotatedSnapshotText WHERE itemID=?",
 							attachment.id
 						);
 						assert.include(cacheText, 'targetneedle');
@@ -737,7 +737,7 @@ describe("Zotero.Search", function () {
 						});
 						await annotation.saveTx({ skipEditCheck: true });
 						assert.isFalse(await Zotero.DB.valueQueryAsync(
-							"SELECT text FROM jurisLitAnnotatedSnapshotText WHERE itemID=?",
+							"SELECT text FROM citateAnnotatedSnapshotText WHERE itemID=?",
 							attachment.id
 						));
 
@@ -748,7 +748,7 @@ describe("Zotero.Search", function () {
 						assert.include(matches, attachment.id);
 
 						cacheText = await Zotero.DB.valueQueryAsync(
-							"SELECT text FROM jurisLitAnnotatedSnapshotText WHERE itemID=?",
+							"SELECT text FROM citateAnnotatedSnapshotText WHERE itemID=?",
 							attachment.id
 						);
 						assert.notInclude(cacheText, 'targetneedle');

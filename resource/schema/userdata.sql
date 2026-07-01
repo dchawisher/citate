@@ -1,4 +1,4 @@
--- 127
+-- 128
 
 -- Copyright (c) 2009 Center for History and New Media
 --                    George Mason University, Fairfax, Virginia, USA
@@ -240,7 +240,7 @@ CREATE TABLE itemAnnotations (
 );
 CREATE INDEX itemAnnotations_parentItemID ON itemAnnotations(parentItemID);
 
-CREATE TABLE jurisLitAnnotatedSnapshotText (
+CREATE TABLE citateAnnotatedSnapshotText (
     itemID INTEGER PRIMARY KEY,
     text TEXT,
     FOREIGN KEY (itemID) REFERENCES itemAttachments(itemID) ON DELETE CASCADE
@@ -329,23 +329,23 @@ CREATE TABLE collectionRelations (
 CREATE INDEX collectionRelations_predicateID ON collectionRelations(predicateID);
 CREATE INDEX collectionRelations_object ON collectionRelations(object);
 
-CREATE TABLE jurisLitWorkspaceNodes (
+CREATE TABLE citateWorkspaceNodes (
     nodeID TEXT PRIMARY KEY,
     parentNodeID TEXT DEFAULT NULL,
     nodeType TEXT NOT NULL,
     name TEXT,
     orderIndex INT NOT NULL DEFAULT 0,
-    FOREIGN KEY (parentNodeID) REFERENCES jurisLitWorkspaceNodes(nodeID) ON DELETE CASCADE
+    FOREIGN KEY (parentNodeID) REFERENCES citateWorkspaceNodes(nodeID) ON DELETE CASCADE
 );
-CREATE INDEX jurisLitWorkspaceNodes_parentNodeID_orderIndex ON jurisLitWorkspaceNodes(parentNodeID, orderIndex);
+CREATE INDEX citateWorkspaceNodes_parentNodeID_orderIndex ON citateWorkspaceNodes(parentNodeID, orderIndex);
 
-CREATE TABLE jurisLitWorkspaceCollectionRefs (
+CREATE TABLE citateWorkspaceCollectionRefs (
     nodeID TEXT PRIMARY KEY,
     collectionID INT NOT NULL,
-    FOREIGN KEY (nodeID) REFERENCES jurisLitWorkspaceNodes(nodeID) ON DELETE CASCADE,
+    FOREIGN KEY (nodeID) REFERENCES citateWorkspaceNodes(nodeID) ON DELETE CASCADE,
     FOREIGN KEY (collectionID) REFERENCES collections(collectionID) ON DELETE CASCADE
 );
-CREATE INDEX jurisLitWorkspaceCollectionRefs_collectionID ON jurisLitWorkspaceCollectionRefs(collectionID);
+CREATE INDEX citateWorkspaceCollectionRefs_collectionID ON citateWorkspaceCollectionRefs(collectionID);
 
 CREATE TABLE feeds (
     libraryID INTEGER PRIMARY KEY,

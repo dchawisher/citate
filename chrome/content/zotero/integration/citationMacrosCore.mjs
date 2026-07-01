@@ -1,4 +1,4 @@
-export const CITATION_MACRO_SETTING = "jurisLitCitationMacro";
+export const CITATION_MACRO_SETTING = "citateCitationMacro";
 export const CITATION_MACRO_SEEDED_KEY = "_seeded";
 
 export const NORMALIZERS = Object.freeze({
@@ -90,7 +90,7 @@ export const DEFAULT_CITATION_MACROS = Object.freeze([
 			}
 		},
 		uri: {
-			template: "juris-lit:macro:ncgs:{jurisdiction}:{section}",
+			template: "citate:macro:ncgs:{jurisdiction}:{section}",
 			fields: {
 				jurisdiction: {
 					value: "us:nc",
@@ -126,7 +126,7 @@ export const DEFAULT_CITATION_MACROS = Object.freeze([
 			}
 		},
 		uri: {
-			template: "juris-lit:macro:usc:{jurisdiction}:{title}:{section}",
+			template: "citate:macro:usc:{jurisdiction}:{title}:{section}",
 			fields: {
 				jurisdiction: {
 					value: "us",
@@ -373,8 +373,8 @@ function applyKnownMacroDefaults(definition) {
 
 function applyKnownMacroURIDefaults(definition) {
 	if (definition.id == "ncgs") {
-		if (!definition.uri.template || definition.uri.template == "juris-lit:macro:ncgs:{section}") {
-			definition.uri.template = "juris-lit:macro:ncgs:{jurisdiction}:{section}";
+		if (!definition.uri.template || definition.uri.template == "citate:macro:ncgs:{section}") {
+			definition.uri.template = "citate:macro:ncgs:{jurisdiction}:{section}";
 		}
 		definition.uri.fields.jurisdiction ||= {
 			value: "us:nc",
@@ -385,8 +385,8 @@ function applyKnownMacroURIDefaults(definition) {
 		}
 	}
 	else if (definition.id == "usc") {
-		if (!definition.uri.template || definition.uri.template == "juris-lit:macro:usc:{title}:{section}") {
-			definition.uri.template = "juris-lit:macro:usc:{jurisdiction}:{title}:{section}";
+		if (!definition.uri.template || definition.uri.template == "citate:macro:usc:{title}:{section}") {
+			definition.uri.template = "citate:macro:usc:{jurisdiction}:{title}:{section}";
 		}
 		definition.uri.fields.jurisdiction ||= {
 			value: "us",

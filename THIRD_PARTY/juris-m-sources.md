@@ -16,8 +16,8 @@ The Phase 1/2 CSL-M backend work uses code and data from these Juris-M repositor
   - Source checkout inspected: `9778243ea175087d3684c1ceb9fc1f21d689e885`
   - License: MIT
   - Files vendored:
-    - `resource/schema/juris-lit/abbreviations/auto-us.json`
-    - `resource/schema/juris-lit/abbreviations/secondary-us-bluebook.json`
+    - `resource/schema/citate/abbreviations/auto-us.json`
+    - `resource/schema/citate/abbreviations/secondary-us-bluebook.json`
   - Use: US legal abbreviation data, including reporter quashing data
 
 - `Juris-M/legal-resource-registry`
@@ -29,7 +29,7 @@ The Phase 1/2 CSL-M backend work uses code and data from these Juris-M repositor
   - Source checkout inspected: `a5bfb1e49aa3618ad1b1a3daaa792b835507f942`
   - License: AGPL-3.0
   - File vendored:
-    - `resource/schema/juris-lit/jurisdictions/juris-us-map.json`
+    - `resource/schema/citate/jurisdictions/juris-us-map.json`
   - Use: generated compact US jurisdiction and court map originally produced from the Legal Resource Registry
 
 - `Juris-M/style-modules`

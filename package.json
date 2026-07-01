@@ -1,8 +1,8 @@
 {
-  "name": "zotero",
+  "name": "citate",
   "private": true,
   "version": "7.0.0",
-  "description": "Zotero",
+  "description": "Citate",
   "main": "",
   "scripts": {
     "start": "node ./js-build/build.js && node ./js-build/watch.js",

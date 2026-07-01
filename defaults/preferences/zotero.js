@@ -18,7 +18,7 @@ pref("extensions.zotero.debug.store.limit",500000);
 pref("extensions.zotero.debug.store.submitSize",10000000);
 pref("extensions.zotero.debug.store.submitLineLength",10000);
 pref("extensions.zotero.debug.level",5);
-pref("extensions.zotero.jurisLit.perfLogPath", "");
+pref("extensions.zotero.citate.perfLogPath", "");
 pref("extensions.zotero.automaticScraperUpdates",true);
 pref("extensions.zotero.triggerProxyAuthentication", true);
 // Proxy auth URLs should respond successfully to HEAD requests over HTTP and HTTPS (in case of forced HTTPS requests)
@@ -32,7 +32,7 @@ pref("extensions.zotero.automaticTags",true);
 pref("extensions.zotero.hideContextAnnotationRows", true);
 pref("extensions.zotero.fontSize", "1.00");
 pref("extensions.zotero.layout", "standard");
-pref("extensions.zotero.jurisLit.itemReadingPane.enabled", true);
+pref("extensions.zotero.citate.itemReadingPane.enabled", true);
 pref("extensions.zotero.recursiveCollections", false);
 pref("extensions.zotero.autoRecognizeFiles", true);
 pref("extensions.zotero.autoRenameFiles", true);
@@ -205,7 +205,7 @@ pref("extensions.zotero.purge.tags", false);
 
 // Zotero pane persistent data
 pref("extensions.zotero.pane.persist", "");
-pref("extensions.zotero.jurisLit.workspaces", "[]");
+pref("extensions.zotero.citate.workspaces", "[]");
 pref("extensions.zotero.showAttachmentPreview", true);
 
 pref("extensions.zotero.fileHandler.pdf", "");

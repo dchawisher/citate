@@ -230,7 +230,7 @@ import-window =
 import-where-from = 想從哪匯入？
 import-online-intro-title = 說明
 import-source-file =
-    .label = 一檔案 (BibTeX, RIS, Zotero RDF, 等)
+    .label = 一檔案 (BibTeX, RIS, Citate RDF, 等)
 import-source-folder =
     .label = 一個裝了PDF或是其他檔案的資料夾
 import-source-online =
@@ -271,7 +271,7 @@ file-interface-items-were-relinked =
         [one] 已重新連結1個項目
        *[other] 已重新連結 { $numRelinked } 個項目
     }
-import-mendeley-encrypted = 無法讀取所選的 Mendeley 資料庫，可能是因為它已加密。請參閱<a data-l10n-name="mendeley-import-kb">如何將 Mendeley 文獻庫匯入 Zotero？</a>來了解更多資訊。
+import-mendeley-encrypted = 無法讀取所選的 Mendeley 資料庫，可能是因為它已加密。請參閱<a data-l10n-name="mendeley-import-kb">如何將 Mendeley 文獻庫匯入 Citate？</a>來了解更多資訊。
 file-interface-import-error-translator = 使用“{ $translator }”匯入所選檔案時發生錯誤。請確保該檔案有效，然後重試。
 import-online-intro = 在下一步中，您需要登入 { $targetAppOnline } 並授權 { -app-name } 存取。這是匯入您的 { $targetApp } 文獻庫到 { -app-name } 的必要步驟。
 import-online-intro2 = { -app-name } 不會觀看或儲存您的 { $targetApp } 密碼。
@@ -599,7 +599,7 @@ attachment-preview-placeholder = 沒有可預覽的附件
 attachment-rename-from-parent =
     .tooltiptext = Rename File to Match Parent Item
 account-log-in = Log In
-account-not-logged-in-text = Log in to your Zotero account to sync your data.
+account-not-logged-in-text = Log in to your Citate account to sync your data.
 account-error-login-session-expired = Your login session has expired. Please try again.
 toggle-preview =
     .label =
@@ -744,7 +744,7 @@ post-upgrade-done =
     .label = { general-done }
 text-action-paste-and-search =
     .label = 貼上並搜尋
-mac-word-plugin-install-message = Zotero 需要存取 Word 資料來安裝 Word 外掛
+mac-word-plugin-install-message = Citate 需要存取 Word 資料來安裝 Word 外掛
 mac-word-plugin-install-action-button =
     .label = 安裝 Word 外掛
 mac-word-plugin-install-remind-later-button =

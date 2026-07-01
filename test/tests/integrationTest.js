@@ -1101,7 +1101,7 @@ describe("Zotero.Integration", function () {
 				});
 				let entries = [21, 22, 23].map(section => ({
 					id: `section-${section}`,
-					canonicalKey: `juris-lit:test:statute:${section}`,
+					canonicalKey: `citate:test:statute:${section}`,
 					category: 2,
 					itemData: {
 						type: 'legislation',
@@ -1254,7 +1254,7 @@ describe("Zotero.Integration", function () {
 				});
 				let entry = {
 					source: 'custom',
-					canonicalKey: 'juris-lit:test:shared-authority',
+					canonicalKey: 'citate:test:shared-authority',
 					category: 1,
 					shortCitation: 'Shared Authority',
 					longCitation: 'Shared Authority'
@@ -1316,7 +1316,7 @@ describe("Zotero.Integration", function () {
 							[`uri:${Zotero.URI.getItemURI(firstItem)}`]: {
 								entries: [{
 									id: 'first',
-									canonicalKey: 'juris-lit:test:collision:first',
+									canonicalKey: 'citate:test:collision:first',
 									category: 1,
 									shortCitation: 'Collision Authority'
 								}]
@@ -1324,7 +1324,7 @@ describe("Zotero.Integration", function () {
 							[`uri:${Zotero.URI.getItemURI(secondItem)}`]: {
 								entries: [{
 									id: 'second',
-									canonicalKey: 'juris-lit:test:collision:second',
+									canonicalKey: 'citate:test:collision:second',
 									category: 1,
 									shortCitation: 'Collision Authority'
 								}]
@@ -1952,10 +1952,10 @@ describe("Zotero.Integration", function () {
 					legislation: 2
 				},
 				sourceOverrides: {
-					"uri:juris-lit:test": {
+					"uri:citate:test": {
 						entries: [{
 							id: "one",
-							canonicalKey: "juris-lit:test:one",
+							canonicalKey: "citate:test:one",
 							category: 2,
 							shortCitation: "Short"
 						}]

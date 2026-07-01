@@ -231,7 +231,7 @@ import-window =
 import-where-from = A partir de onde deseja importar?
 import-online-intro-title = Introdução
 import-source-file =
-    .label = Um arquivo (BibTeX, RIS, Zotero RDF, etc.)
+    .label = Um arquivo (BibTeX, RIS, Citate RDF, etc.)
 import-source-folder =
     .label = Uma pasta de PDFs ou outros arquivos
 import-source-online =
@@ -272,7 +272,7 @@ file-interface-items-were-relinked =
         [one] Um item foi religado
        *[other] { $numRelinked } itens foram religados
     }
-import-mendeley-encrypted = A base Mendeley selecionada não pode ser lida, possivelmente porque é criptografada. Veja <a data-l10n-name="mendeley-import-kb">Como importar biblioteca do Mendeley para o Zotero?</a> para mais informações.
+import-mendeley-encrypted = A base Mendeley selecionada não pode ser lida, possivelmente porque é criptografada. Veja <a data-l10n-name="mendeley-import-kb">Como importar biblioteca do Mendeley para o Citate?</a> para mais informações.
 file-interface-import-error-translator = Ocorreu um erro ao importar o arquivo selecionado com “{ $translator }”. Por favor, verifique se o arquivo e válido e tente novamente.
 import-online-intro = No próximo passo será solicitado que faça login no { $targetAppOnline } e permita acesso ao { -app-name }. Isto é necessário para importar sua biblioteca { $targetApp } para o { -app-name }.
 import-online-intro2 = { -app-name } jamais verá ou armazenará sua senha do { $targetApp }.
@@ -612,7 +612,7 @@ attachment-preview-placeholder = Sem anexo para visualizar
 attachment-rename-from-parent =
     .tooltiptext = Renomear arquivo para corresponder ao item pai
 account-log-in = Log In
-account-not-logged-in-text = Log in to your Zotero account to sync your data.
+account-not-logged-in-text = Log in to your Citate account to sync your data.
 account-error-login-session-expired = Your login session has expired. Please try again.
 toggle-preview =
     .label =
@@ -771,7 +771,7 @@ post-upgrade-done =
     .label = { general-done }
 text-action-paste-and-search =
     .label = Colar e buscar
-mac-word-plugin-install-message = Zotero precisa acessar os dados do Word para instalar a extensão do Word.
+mac-word-plugin-install-message = Citate precisa acessar os dados do Word para instalar a extensão do Word.
 mac-word-plugin-install-action-button =
     .label = Instalar Extensão do Word
 mac-word-plugin-install-remind-later-button =

@@ -398,12 +398,12 @@ rm defaults/preferences/firefox.js
 # Combine app and "extension" Zotero prefs
 echo "" >> $prefs_file
 echo "#" >> $prefs_file
-echo "# Zotero app prefs" >> $prefs_file
+echo "# Citate app prefs" >> $prefs_file
 echo "#" >> $prefs_file
 echo "" >> $prefs_file
 cat "$CALLDIR/assets/prefs.js" >> $prefs_file
 echo "" >> $prefs_file
-echo "# Zotero extension prefs" >> $prefs_file
+echo "# Citate extension prefs" >> $prefs_file
 echo "" >> $prefs_file
 cat defaults-z/preferences/zotero.js >> $prefs_file
 

@@ -38,11 +38,11 @@ The exported value seems to concatenate at least three pieces of state:
 - the human display path: `United States|US|North Carolina`
 
 That concatenated value is not a valid CSL-M jurisdiction key and should not be
-stored as item jurisdiction data in Juris-Lit.
+stored as item jurisdiction data in Citate.
 
 ## Correct Model
 
-Juris-Lit should store the canonical jurisdiction key on items:
+Citate should store the canonical jurisdiction key on items:
 
 ```text
 us:nc

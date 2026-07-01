@@ -1,4 +1,4 @@
-describe("Juris-Lit auto merge", function () {
+describe("Citate auto merge", function () {
 	var autoMergeTranslatedItems;
 	var cleanWestlawFullTextURL;
 	var getWestlawDocumentKey;
@@ -11,7 +11,7 @@ describe("Juris-Lit auto merge", function () {
 			getWestlawDocumentKey,
 			hasMatchingWestlawSnapshot
 		} =
-			ChromeUtils.importESModule("chrome://zotero/content/jurisLitAutoMerge.mjs"));
+			ChromeUtils.importESModule("chrome://zotero/content/citateAutoMerge.mjs"));
 	});
 
 	it("should canonicalize Westlaw FullText URLs", function () {
@@ -95,7 +95,7 @@ describe("Juris-Lit auto merge", function () {
 		await Zotero.DB.queryAsync(
 			"REPLACE INTO settings (setting, key, value) VALUES (?, ?, ?)",
 			[
-				'jurisLitReadingDocument',
+				'citateReadingDocument',
 				`${existingItem.libraryID}/${existingItem.key}`,
 				JSON.stringify({ type: "note", key: note.key })
 			]
@@ -137,7 +137,7 @@ describe("Juris-Lit auto merge", function () {
 		assert.notInclude(note.getNote(), importedSnapshot.key);
 		let readingDocument = JSON.parse(await Zotero.DB.valueQueryAsync(
 			"SELECT value FROM settings WHERE setting=? AND key=?",
-			['jurisLitReadingDocument', `${existingItem.libraryID}/${existingItem.key}`]
+			['citateReadingDocument', `${existingItem.libraryID}/${existingItem.key}`]
 		));
 		assert.deepEqual(readingDocument, { type: "snapshot", key: importedSnapshot.key });
 		let archivalNoteID = existingItem.getNotes(true)
@@ -160,7 +160,7 @@ describe("Juris-Lit auto merge", function () {
 		assert.equal(existingItem.numAttachments(true), 1);
 	});
 
-	it("should keep all Juris-Lit debug HTML attachments", async function () {
+	it("should keep all Citate debug HTML attachments", async function () {
 		let content = getTestDataDirectory();
 		content.append('snapshot');
 		content.append('index.html');
@@ -181,7 +181,7 @@ describe("Juris-Lit auto merge", function () {
 		let oldDebug = await Zotero.Attachments.importFromSnapshotContent({
 			parentItemID: existingItem.id,
 			url: 'https://1.next.westlaw.com/Document/IDEBUGHTML/View/FullText.html',
-			title: '[Juris-Lit Debug] Raw Page HTML',
+			title: '[Citate Debug] Raw Page HTML',
 			snapshotContent
 		});
 
@@ -200,7 +200,7 @@ describe("Juris-Lit auto merge", function () {
 		let newDebug = await Zotero.Attachments.importFromSnapshotContent({
 			parentItemID: importedItem.id,
 			url: 'https://1.next.westlaw.com/Document/IDEBUGHTML/View/FullText.html',
-			title: '[Juris-Lit Debug] Raw Page HTML',
+			title: '[Citate Debug] Raw Page HTML',
 			snapshotContent
 		});
 

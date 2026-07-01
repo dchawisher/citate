@@ -231,7 +231,7 @@ import-window =
 import-where-from = Importa da:
 import-online-intro-title = Introduzione
 import-source-file =
-    .label = File (BibTeX, RIS, Zotero RDF, ecc.)
+    .label = File (BibTeX, RIS, Citate RDF, ecc.)
 import-source-folder =
     .label = Una cartella di PDF o altri file
 import-source-online =
@@ -272,7 +272,7 @@ file-interface-items-were-relinked =
         [one] Un elemento ricollegato
        *[other] { $numRelinked } elementi ricollegati
     }
-import-mendeley-encrypted = Non è possibile leggere il database Mendeley selezionato, probabilmente perché crittografato. Leggi <a data-l10n-name="mendeley-import-kb">Come importare una biblioteca Mendeley in Zotero?</a> per ulteriori informazioni.
+import-mendeley-encrypted = Non è possibile leggere il database Mendeley selezionato, probabilmente perché crittografato. Leggi <a data-l10n-name="mendeley-import-kb">Come importare una biblioteca Mendeley in Citate?</a> per ulteriori informazioni.
 file-interface-import-error-translator = L'importazione del file selezionato con “{ $translator }” ha dato un errore. Si prega di controllare che sia un file valido e riprovare.
 import-online-intro = Nel passaggio successivo verrà richiesto di autenticarsi in { $targetAppOnline } e fornire l'accesso a { -app-name }. Ciò è necessario per importare la biblioteca di { $targetApp } in { -app-name }.
 import-online-intro2 = { -app-name } non sarà mai in grado di vedere o salvare la password di { $targetApp }.
@@ -612,7 +612,7 @@ attachment-preview-placeholder = Nessun allegato da mostrare
 attachment-rename-from-parent =
     .tooltiptext = Rinominare il file in base ai metadati dell'elemento genitore
 account-log-in = Accedi
-account-not-logged-in-text = Accedi al tuo account Zotero per sincronizzare i dati.
+account-not-logged-in-text = Accedi al tuo account Citate per sincronizzare i dati.
 account-error-login-session-expired = La sessione di accesso è scaduta. Riprova.
 toggle-preview =
     .label =
@@ -771,7 +771,7 @@ post-upgrade-done =
     .label = { general-done }
 text-action-paste-and-search =
     .label = Incolla e cerca
-mac-word-plugin-install-message = Zotero richiede l'accesso alla cartella dati di Word per installare il plugin.
+mac-word-plugin-install-message = Citate richiede l'accesso alla cartella dati di Word per installare il plugin.
 mac-word-plugin-install-action-button =
     .label = Installa il plugin Word
 mac-word-plugin-install-remind-later-button =

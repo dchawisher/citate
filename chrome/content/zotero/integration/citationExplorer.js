@@ -260,7 +260,7 @@ window.ZoteroDocumentCitations = {
 		};
 		window.openDialog(
 			'chrome://zotero/content/tools/abbreviations.xhtml',
-			'juris-lit-abbreviations',
+			'citate-abbreviations',
 			'chrome,modal,centerscreen,resizable,width=1050,height=720',
 			abbreviationIO
 		);

@@ -11,6 +11,18 @@ const sassRender = universalify.fromCallback(sass.render);
 
 const ROOT = path.resolve(__dirname, '..');
 
+function normalizeSourceMapPaths(map) {
+	let sourceMap = JSON.parse(map.toString());
+	let fileRoot = 'file://' + ROOT.replace(/\\/g, '/') + '/';
+	sourceMap.sources = sourceMap.sources.map(source => {
+		if (!source.startsWith(fileRoot)) {
+			return source;
+		}
+		return source.slice(fileRoot.length);
+	});
+	return JSON.stringify(sourceMap);
+}
+
 async function getSass(source, options, signatures = {}) {
 	const t1 = Date.now();
 	const files = await globby(source, Object.assign({ cwd: ROOT }, options));
@@ -52,7 +64,7 @@ async function getSass(source, options, signatures = {}) {
 				});
 
 				await fs.outputFile(dest, sass.css);
-				await fs.outputFile(`${dest}.map`, sass.map);
+				await fs.outputFile(`${dest}.map`, normalizeSourceMapPaths(sass.map));
 				onProgress(f, dest, 'sass');
 				signatures[f] = newFileSignature;
 				outFiles.push(dest);

@@ -358,7 +358,7 @@ Zotero.Prefs = new function () {
 		}
 	};
 	
-	// Handlers for some Zotero preferences
+	// Handlers for some Citate preferences
 	var _handlers = [
 		[ "automaticScraperUpdates", function (val) {
 			if (val){

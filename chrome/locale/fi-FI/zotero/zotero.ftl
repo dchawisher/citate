@@ -230,7 +230,7 @@ import-window =
 import-where-from = Mistä haluat tuoda?
 import-online-intro-title = Johdanto
 import-source-file =
-    .label = Tiedosto (BibTeX, RIS, Zotero RDF, jne.)
+    .label = Tiedosto (BibTeX, RIS, Citate RDF, jne.)
 import-source-folder =
     .label = Hakemisto, jossa on PDF:iä tai muita tiedostoja
 import-source-online =
@@ -271,7 +271,7 @@ file-interface-items-were-relinked =
         [one] Yksi nimike uudelleenlinkitettiin
        *[other] { $numRelinked } nimikettä uudelleenlinkitettiin
     }
-import-mendeley-encrypted = Valittua Mendeley-tietokantaa ei voitu lukea, todennäköisin syy on, että se on salattu. Katso lisätietoa ohjeesta <a data-l10n-name="mendeley-import-kb">How do I import a Mendeley library into Zotero?</a> .
+import-mendeley-encrypted = Valittua Mendeley-tietokantaa ei voitu lukea, todennäköisin syy on, että se on salattu. Katso lisätietoa ohjeesta <a data-l10n-name="mendeley-import-kb">How do I import a Mendeley library into Citate?</a> .
 file-interface-import-error-translator = Tapahtui virhe tuotaessa tiedostoa “{ $translator }”lla. Varmista että tiedosto on kelvollinen ja yritä uudelleen.
 import-online-intro = Seuraavassa vaiheessa sinua pyydetään kirjautumaan sisään sovellukseen { $targetAppOnline } ja antamaan { -app-name }lle pääsyoikeudet. Tämä on välttämätöntä, jotta { $targetApp }n kirjasto voidaan tuoda { -app-name }-sovellukseen.
 import-online-intro2 = { -app-name } ei koskaan näe eikä tallenna { $targetApp } salasanaasi.
@@ -605,7 +605,7 @@ attachment-preview-placeholder = Ei liitettä esikatseltavaksi
 attachment-rename-from-parent =
     .tooltiptext = Uudelleennimeä tiedosto täsmäämään päänimikkeeseen
 account-log-in = Log In
-account-not-logged-in-text = Log in to your Zotero account to sync your data.
+account-not-logged-in-text = Log in to your Citate account to sync your data.
 account-error-login-session-expired = Your login session has expired. Please try again.
 toggle-preview =
     .label =
@@ -757,7 +757,7 @@ post-upgrade-done =
     .label = { general-done }
 text-action-paste-and-search =
     .label = Liitä ja etsi
-mac-word-plugin-install-message = Zotero vaatii pääsyn Wordin tietoihin jotta lisäosa voidaan asentaa
+mac-word-plugin-install-message = Citate vaatii pääsyn Wordin tietoihin jotta lisäosa voidaan asentaa
 mac-word-plugin-install-action-button =
     .label = Asenna Word-lisäosa
 mac-word-plugin-install-remind-later-button =

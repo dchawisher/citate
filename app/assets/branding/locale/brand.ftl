@@ -1,8 +1,8 @@
--brand-shorter-name = Zotero
--brand-short-name = Zotero
--brand-full-name = Zotero
--brand-product-name = Zotero
--vendor-short-name = Zotero
--app-name = Zotero
--subscription-name = Zotero Storage
-trademarkInfo = Zotero is a trademark of the Corporation for Digital Scholarship.
+-brand-shorter-name = Citate
+-brand-short-name = Citate
+-brand-full-name = Citate
+-brand-product-name = Citate
+-vendor-short-name = Citate
+-app-name = Citate
+-subscription-name = Citate Storage
+trademarkInfo = Citate is a US-litigation-focused fork of Citate.

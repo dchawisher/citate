@@ -334,7 +334,7 @@ Zotero.Search.prototype.addCondition = function (condition, operator, value, req
 				this.addCondition('note', operator, part.text, false);
 				this.addCondition('annotationText', operator, part.text, false);
 				this.addCondition('annotationComment', operator, part.text, false);
-				this.addCondition('jurisLitAnnotatedSnapshotText', operator, part.text, false);
+				this.addCondition('citateAnnotatedSnapshotText', operator, part.text, false);
 			}
 			this.addCondition('creator', operator, part.text, false);
 			
@@ -986,7 +986,7 @@ Zotero.Search.prototype._buildQuery = async function () {
 		// Has a table (or 'savedSearch', which doesn't have a table but isn't special)
 		// TEMP: Or 'tag', which needs to match annotation parents
 		if (conditionData.table || name == 'savedSearch' || name == 'tempTable' || name == 'tag') {
-			if (name == 'jurisLitAnnotatedSnapshotText') {
+			if (name == 'citateAnnotatedSnapshotText') {
 				await Zotero.Fulltext.ensureAnnotatedSnapshotTextCache(this.libraryID);
 			}
 
@@ -1111,7 +1111,7 @@ Zotero.Search.prototype._buildQuery = async function () {
 						required: false
 					});
 					conditionsToProcess.push({
-						condition: 'jurisLitAnnotatedSnapshotText',
+						condition: 'citateAnnotatedSnapshotText',
 						operator: condition.operator,
 						value: condition.value,
 						required: false

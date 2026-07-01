@@ -230,7 +230,7 @@ import-window =
 import-where-from = Iš kur norėtumėte importuoti?
 import-online-intro-title = Įvadas
 import-source-file =
-    .label = iš rinkmenos (BibTeX, RIS, Zotero RDF ar kt.)
+    .label = iš rinkmenos (BibTeX, RIS, Citate RDF ar kt.)
 import-source-folder =
     .label = PDF ir kitų rinkmenų katalogas
 import-source-online =
@@ -271,7 +271,7 @@ file-interface-items-were-relinked =
         [one] Iš naujo susietas vienas įrašas
        *[other] Iš naujo susieta įrašų: { $numRelinked }
     }
-import-mendeley-encrypted = Nepavyksta nuskaityti Mendeley duombazės, galbūt ji užšifruota. Daugiau informacijos rasite straipsnelyje <a data-l10n-name="mendeley-import-kb">Kaip importuoti Mendeley biblioteką į Zotero?</a>.
+import-mendeley-encrypted = Nepavyksta nuskaityti Mendeley duombazės, galbūt ji užšifruota. Daugiau informacijos rasite straipsnelyje <a data-l10n-name="mendeley-import-kb">Kaip importuoti Mendeley biblioteką į Citate?</a>.
 file-interface-import-error-translator = Klaida importuojant pasirinktą rinkmeną su „{ $translator }“. Įsitikinkite, kad rinkmena yra tinkama ir bandykite iš naujo.
 import-online-intro = Kitame žingsnyje prašysime prisijungti prie { $targetAppOnline } paskyros ir suteikti prieigą programai { -app-name } . Tai būtina norint importuoti biblioteką iš { $targetApp } į { -app-name }.
 import-online-intro2 = { -app-name } niekada nematys ir nesaugos jūsų { $targetApp } slaptažodžio.
@@ -369,7 +369,7 @@ styleEditor-editor =
 styleEditor-preview =
     .aria-label = Peržiūra
 publications-intro-page = Nuosavos publikacijos
-publications-intro = „Nuosavose publikacijose“ patalpinti įrašai rodysimi Zotero.org svetainėje jūsų profilyje. Jei pasirenkate įtraukti prisegtas rinkmenas, jos bus viešai prieinamos pagal jūsų pasirinktą licenciją. „Nuosavoms publikacijoms“ priskirkite tik tuos darbus, kuriuos patys kūrėte, o rinkmenas viešinkite tik jei turite teisę tą daryti.
+publications-intro = „Nuosavose publikacijose“ patalpinti įrašai rodysimi Citate.org svetainėje jūsų profilyje. Jei pasirenkate įtraukti prisegtas rinkmenas, jos bus viešai prieinamos pagal jūsų pasirinktą licenciją. „Nuosavoms publikacijoms“ priskirkite tik tuos darbus, kuriuos patys kūrėte, o rinkmenas viešinkite tik jei turite teisę tą daryti.
 publications-include-checkbox-files =
     .label = Įtraukti rinkmenas
 publications-include-checkbox-notes =
@@ -617,7 +617,7 @@ attachment-preview-placeholder = Nėra peržiūrėtinų priedų
 attachment-rename-from-parent =
     .tooltiptext = Rename File to Match Parent Item
 account-log-in = Log In
-account-not-logged-in-text = Log in to your Zotero account to sync your data.
+account-not-logged-in-text = Log in to your Citate account to sync your data.
 account-error-login-session-expired = Your login session has expired. Please try again.
 toggle-preview =
     .label =
@@ -785,7 +785,7 @@ post-upgrade-done =
     .label = { general-done }
 text-action-paste-and-search =
     .label = Įdėti ir ieškoti
-mac-word-plugin-install-message = Zotero turi galėti prieiti prie „Word“ duomenų tam, kad galėtų įdiegti papildinį „Word“ programai.
+mac-word-plugin-install-message = Citate turi galėti prieiti prie „Word“ duomenų tam, kad galėtų įdiegti papildinį „Word“ programai.
 mac-word-plugin-install-action-button =
     .label = Įdiegti papildinį „Word“ programai
 mac-word-plugin-install-remind-later-button =

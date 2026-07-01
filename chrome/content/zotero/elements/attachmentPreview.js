@@ -322,12 +322,12 @@
 			this._debug(`Queue render task, itemID: ${itemID}, previewType: ${previewType}`);
 			await this._processTask();
 			if (["snapshot", "note"].includes(previewType)) {
-				let message = `Juris-Lit reading preview render request: `
+				let message = `Citate reading preview render request: `
 					+ `previewType=${previewType}, `
 					+ `total=${Date.now() - started}ms, `
 					+ `status=${this.getAttribute("data-preview-status")}`;
 				Zotero.debug(message, 5);
-				Zotero.JurisLitPerfLog?.write(message);
+				Zotero.CitatePerfLog?.write(message);
 			}
 		}
 
@@ -347,7 +347,7 @@
 		async deferredDiscard(timeout = 3000) {
 			if (this._reader?.type === "snapshot") {
 				this._debug("Deferred discard skipped for persistent snapshot preview");
-				Zotero.JurisLitPerfLog?.write("Juris-Lit attachment preview snapshot deferred discard: skipped=true, timing=immediate");
+				Zotero.CitatePerfLog?.write("Citate attachment preview snapshot deferred discard: skipped=true, timing=immediate");
 				return false;
 			}
 			return new Promise((resolve) => {
@@ -360,7 +360,7 @@
 					}
 					if (this._reader?.type === "snapshot") {
 						this._debug("Deferred discard aborted for persistent snapshot preview");
-						Zotero.JurisLitPerfLog?.write("Juris-Lit attachment preview snapshot deferred discard: skipped=true, timing=timeout");
+						Zotero.CitatePerfLog?.write("Citate attachment preview snapshot deferred discard: skipped=true, timing=timeout");
 						resolve(false);
 						return;
 					}
@@ -476,14 +476,14 @@
 
 			this._debug(`Task ${task.type} (${uid}) processed`);
 			if (task.type === "render" && ["snapshot", "note"].includes(task.data?.previewType)) {
-				let message = `Juris-Lit reading preview process task: `
+				let message = `Citate reading preview process task: `
 					+ `previewType=${task.data.previewType}, `
 					+ `initWait=${initWait}ms, `
 					+ `queueWait=${queueWait}ms, `
 					+ `taskRun=${Date.now() - taskRunStarted}ms, `
 					+ `total=${Date.now() - started}ms`;
 				Zotero.debug(message, 5);
-				Zotero.JurisLitPerfLog?.write(message);
+				Zotero.CitatePerfLog?.write(message);
 			}
 		}
 
@@ -572,7 +572,7 @@
 
 				this._debug(`Render processed, item ${itemID} ${success ? "succeeded" : "failed"}`);
 				if (["snapshot", "note"].includes(previewType)) {
-					let message = `Juris-Lit reading preview render: `
+					let message = `Citate reading preview render: `
 						+ `previewType=${previewType}, `
 						+ `mode=${renderMode}, `
 						+ `swapEligible=${swapEligible}, `
@@ -582,7 +582,7 @@
 						+ `success=${success}, `
 						+ `current=${this._lastTaskUID === taskUID}`;
 					Zotero.debug(message, 5);
-					Zotero.JurisLitPerfLog?.write(message);
+					Zotero.CitatePerfLog?.write(message);
 				}
 			}
 		}
@@ -811,7 +811,7 @@
 			try {
 				let source = AttachmentPreview._persistentSnapshotPreview;
 				let pane = this.closest("[data-pane]")?.dataset?.pane || "none";
-				let message = `Juris-Lit attachment preview lifecycle: `
+				let message = `Citate attachment preview lifecycle: `
 					+ `event=${event}, `
 					+ `instance=${this._instanceID}, `
 					+ `pane=${pane}, `
@@ -828,10 +828,10 @@
 					+ `persistentInitialized=${source?._isReaderInitialized ?? "n/a"}`
 					+ (extra ? `, ${extra}` : "");
 				Zotero.debug(message, 5);
-				Zotero.JurisLitPerfLog?.write(message);
+				Zotero.CitatePerfLog?.write(message);
 			}
 			catch (e) {
-				Zotero.debug(`Unable to write Juris-Lit attachment preview lifecycle log: ${e}`, 5);
+				Zotero.debug(`Unable to write Citate attachment preview lifecycle log: ${e}`, 5);
 			}
 		}
 
@@ -877,9 +877,11 @@
 		}
 
 		_handleResize() {
-			if (this.disableResize) return;
-			this.style.setProperty("--preview-width", `${this.clientWidth}px`);
-			this.style.setProperty("--screen-height", `${window.screen.availHeight}px`);
+			if (!this.disableResize) {
+				this.style.setProperty("--preview-width", `${this.clientWidth}px`);
+				this.style.setProperty("--screen-height", `${window.screen.availHeight}px`);
+			}
+			this._reader?.refreshSnapshotPreviewLayout?.();
 		}
 
 		_handleDragStart(event) {

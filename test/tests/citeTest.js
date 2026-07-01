@@ -43,14 +43,14 @@ describe("Zotero.Cite", function () {
 		});
 	});
 	
-	describe("Juris-Lit legal jurisdictions", function () {
+	describe("Citate legal jurisdictions", function () {
 		it("should normalize malformed Juris-M jurisdictions before legal abbreviation rendering", async function () {
 			var styleXML = `<?xml version="1.0" encoding="utf-8"?>
 			<style xmlns="http://purl.org/net/xbiblio/csl" class="note" version="1.1mlz1">
 			  <info>
-				<title>Juris-Lit Jurisdiction Test</title>
-				<id>http://www.zotero.org/styles/juris-lit-jurisdiction-test</id>
-				<link href="http://www.zotero.org/styles/juris-lit-jurisdiction-test" rel="self"/>
+				<title>Citate Jurisdiction Test</title>
+				<id>http://www.zotero.org/styles/citate-jurisdiction-test</id>
+				<link href="http://www.zotero.org/styles/citate-jurisdiction-test" rel="self"/>
 				<updated>2026-06-18T00:00:00+00:00</updated>
 			  </info>
 			  <citation>
@@ -61,7 +61,7 @@ describe("Zotero.Cite", function () {
 			</style>`;
 			var item = new Zotero.Item;
 			Zotero.Utilities.Item.itemFromCSLJSON(item, {
-				id: "juris-lit-nc-case",
+				id: "citate-nc-case",
 				type: "legal_case",
 				title: "State v. Sample",
 				volume: "123",
@@ -144,7 +144,7 @@ describe("Zotero.Cite", function () {
 		});
 	});
 
-	describe("Juris-Lit Litigation Indigo cases", function () {
+	describe("Citate Litigation Indigo cases", function () {
 		async function previewLitigationCase(item, citationItem = {}) {
 			var style = Zotero.Styles.get("http://juris-m.github.io/styles/litigation-indigo");
 			assert.isOk(style);
@@ -217,11 +217,11 @@ describe("Zotero.Cite", function () {
 				"State v. Example, 2024 NC 10, at 11; Id. at 12"
 			);
 			assert.equal(
-				await previewLitigationCaseCluster(item, [{}, { "juris-lit-form": "avoid-id" }]),
+				await previewLitigationCaseCluster(item, [{}, { "citate-form": "avoid-id" }]),
 				"State v. Example, 2024 NC 10; Example Short, 2024 NC 10"
 			);
 			assert.equal(
-				await previewLitigationCaseCluster(item, [{}, { "juris-lit-form": "full" }]),
+				await previewLitigationCaseCluster(item, [{}, { "citate-form": "full" }]),
 				"State v. Example, 2024 NC 10; State v. Example, 2024 NC 10"
 			);
 		});
@@ -263,7 +263,7 @@ describe("Zotero.Cite", function () {
 			var output = await previewLitigationCase(item, {
 				locator: "p. 5",
 				label: null,
-				"juris-lit-locators": {
+				"citate-locators": {
 					version: 1,
 					raw: "p. 5",
 					groups: [{
@@ -319,14 +319,14 @@ describe("Zotero.Cite", function () {
 			});
 
 			var citation1 = {
-				citationID: "juris-lit-hereinafter-1",
+				citationID: "citate-hereinafter-1",
 				citationItems: [{ id: item.id }],
 				properties: {
 					noteIndex: 1
 				}
 			};
 			var citation2 = {
-				citationID: "juris-lit-hereinafter-2",
+				citationID: "citate-hereinafter-2",
 				citationItems: [{ id: item.id }],
 				properties: {
 					noteIndex: 2
@@ -364,14 +364,14 @@ describe("Zotero.Cite", function () {
 			});
 
 			var citation1 = {
-				citationID: "juris-lit-rich-hereinafter-1",
+				citationID: "citate-rich-hereinafter-1",
 				citationItems: [{ id: item.id }],
 				properties: {
 					noteIndex: 1
 				}
 			};
 			var citation2 = {
-				citationID: "juris-lit-rich-hereinafter-2",
+				citationID: "citate-rich-hereinafter-2",
 				citationItems: [{ id: item.id }],
 				properties: {
 					noteIndex: 2
@@ -426,14 +426,14 @@ describe("Zotero.Cite", function () {
 			});
 
 			var citation1 = {
-				citationID: "juris-lit-book-section-hereinafter-1",
+				citationID: "citate-book-section-hereinafter-1",
 				citationItems: [{ id: item.id }],
 				properties: {
 					noteIndex: 1
 				}
 			};
 			var citation2 = {
-				citationID: "juris-lit-book-section-hereinafter-2",
+				citationID: "citate-book-section-hereinafter-2",
 				citationItems: [{ id: item.id, locator: "27", label: "page" }],
 				properties: {
 					noteIndex: 2
@@ -469,11 +469,11 @@ describe("Zotero.Cite", function () {
 
 			var output = await previewLitigationCase(item);
 
-			assert.equal(output, "[Juris-Lit: missing case citation data]");
+			assert.equal(output, "[Citate: missing case citation data]");
 		});
 	});
 
-	describe("Juris-Lit Litigation Indigo legal sources", function () {
+	describe("Citate Litigation Indigo legal sources", function () {
 		async function previewLitigationSource(cslItem, citationItem = {}) {
 			var item = new Zotero.Item;
 			Zotero.Utilities.Item.itemFromCSLJSON(item, cslItem);
@@ -502,7 +502,7 @@ describe("Zotero.Cite", function () {
 		it("should render stored code titles without abbreviation normalization", async function () {
 			assert.equal(
 				await previewLitigationSource({
-					id: "juris-lit-ncgs-source-test",
+					id: "citate-ncgs-source-test",
 					type: "legislation",
 					"container-title": "N.C.G.S.",
 					section: "90-21.11"
@@ -514,7 +514,7 @@ describe("Zotero.Cite", function () {
 		it("should render stored rule subdivisions without a rule label", async function () {
 			assert.equal(
 				await previewLitigationSource({
-					id: "juris-lit-admin-code-source-test",
+					id: "citate-admin-code-source-test",
 					type: "regulation",
 					"container-title": "N.C. Admin. Code",
 					section: "r. 10A NCAC 13B .0101"
@@ -523,7 +523,7 @@ describe("Zotero.Cite", function () {
 			);
 			assert.equal(
 				await previewLitigationSource({
-					id: "juris-lit-rules-source-test",
+					id: "citate-rules-source-test",
 					type: "regulation",
 					"container-title": "N.C.R. Civ. P.",
 					section: "r. 9(j)"
@@ -535,7 +535,7 @@ describe("Zotero.Cite", function () {
 		it("should attach suffix-like cite-time pinpoints to stored compound legal locators", async function () {
 			assert.equal(
 				await previewLitigationSource({
-					id: "juris-lit-ncgs-compound-pinpoint-test",
+					id: "citate-ncgs-compound-pinpoint-test",
 					type: "legislation",
 					"container-title": "N.C.G.S.",
 					section: "90-21.11"
@@ -544,7 +544,7 @@ describe("Zotero.Cite", function () {
 			);
 			assert.equal(
 				await previewLitigationSource({
-					id: "juris-lit-rule-compound-pinpoint-test",
+					id: "citate-rule-compound-pinpoint-test",
 					type: "regulation",
 					"container-title": "N.C. Admin. Code",
 					section: "r. 10"
@@ -553,7 +553,7 @@ describe("Zotero.Cite", function () {
 			);
 			assert.equal(
 				await previewLitigationSource({
-					id: "juris-lit-ncgs-compound-section-pinpoint-test",
+					id: "citate-ncgs-compound-section-pinpoint-test",
 					type: "legislation",
 					"container-title": "N.C.G.S.",
 					section: "90-21.11"
@@ -562,7 +562,7 @@ describe("Zotero.Cite", function () {
 			);
 			assert.equal(
 				await previewLitigationSource({
-					id: "juris-lit-ncgs-compound-nested-pinpoint-test",
+					id: "citate-ncgs-compound-nested-pinpoint-test",
 					type: "legislation",
 					"container-title": "N.C.G.S.",
 					section: "90-21.11"
@@ -574,7 +574,7 @@ describe("Zotero.Cite", function () {
 		it("should keep non-suffix cite-time pinpoints separate from stored legal locators", async function () {
 			assert.equal(
 				await previewLitigationSource({
-					id: "juris-lit-ncgs-paragraph-pinpoint-test",
+					id: "citate-ncgs-paragraph-pinpoint-test",
 					type: "legislation",
 					"container-title": "N.C.G.S.",
 					section: "90-21.11"
@@ -594,7 +594,7 @@ describe("Zotero.Cite", function () {
 			for (var fixture of fixtures) {
 				assert.equal(
 					await previewLitigationSource({
-						id: "juris-lit-ncgs-typed-paragraph-pinpoint-test",
+						id: "citate-ncgs-typed-paragraph-pinpoint-test",
 						type: "legislation",
 						"container-title": "N.C.G.S.",
 						section: "90-21.11"
@@ -608,7 +608,7 @@ describe("Zotero.Cite", function () {
 		it("should render legal commentary as volume, publication name, and section only", async function () {
 			assert.equal(
 				await previewLitigationSource({
-					id: "juris-lit-legal-commentary-source-test",
+					id: "citate-legal-commentary-source-test",
 					type: "legal_commentary",
 					title: "Section title should not render",
 					"container-title": "Dobbs Law of Remedies",
@@ -623,7 +623,7 @@ describe("Zotero.Cite", function () {
 			);
 			assert.equal(
 				await previewLitigationSource({
-					id: "juris-lit-legal-commentary-source-no-volume-test",
+					id: "citate-legal-commentary-source-no-volume-test",
 					type: "legal_commentary",
 					title: "Section title should not render",
 					"container-title": "Restatement (Second) of Torts",
@@ -636,7 +636,7 @@ describe("Zotero.Cite", function () {
 		it("should normalize numeric dictionary edition labels before rendering", async function () {
 			assert.equal(
 				await previewLitigationSource({
-					id: "juris-lit-dictionary-edition-normalization-test",
+					id: "citate-dictionary-edition-normalization-test",
 					type: "entry-dictionary",
 					title: "Abandonment",
 					"container-title": "Black's Law Dictionary",
@@ -680,7 +680,7 @@ describe("Zotero.Cite", function () {
 		it("should synthesize display titles for unsaved legal-source surrogates", function () {
 			var item = new Zotero.Item;
 			Zotero.Utilities.Item.itemFromCSLJSON(item, {
-				id: "juris-lit-unsaved-source-display-title-test",
+				id: "citate-unsaved-source-display-title-test",
 				type: "legislation",
 				"container-title": "N.C.G.S.",
 				section: "90-21.11"
@@ -692,7 +692,7 @@ describe("Zotero.Cite", function () {
 		it("should normalize legal range words from imported CSL sections", function () {
 			var item = new Zotero.Item;
 			Zotero.Utilities.Item.itemFromCSLJSON(item, {
-				id: "juris-lit-imported-source-range-test",
+				id: "citate-imported-source-range-test",
 				type: "legislation",
 				"container-title": "N.C.G.S.",
 				section: "90-21.11to12"
@@ -705,7 +705,7 @@ describe("Zotero.Cite", function () {
 		it("should normalize nonbreaking spaces from imported CSL sections", function () {
 			var item = new Zotero.Item;
 			Zotero.Utilities.Item.itemFromCSLJSON(item, {
-				id: "juris-lit-imported-source-nbsp-test",
+				id: "citate-imported-source-nbsp-test",
 				type: "legislation",
 				"container-title": "N.C.G.S.",
 				section: "\u00a7\u00a090-21.11"
@@ -716,7 +716,7 @@ describe("Zotero.Cite", function () {
 		});
 	});
 
-	describe("Juris-Lit citation macros", function () {
+	describe("Citate citation macros", function () {
 		var {
 			DEFAULT_CITATION_MACROS,
 			buildMacroCitation,
@@ -768,7 +768,7 @@ describe("Zotero.Cite", function () {
 					}
 				},
 				uri: {
-					template: "juris-lit:macro:article-test:{section}",
+					template: "citate:macro:article-test:{section}",
 					fields: {
 						section: {
 							capture: "after",
@@ -782,13 +782,13 @@ describe("Zotero.Cite", function () {
 		});
 	});
 
-	describe("Juris-Lit legal sections", function () {
+	describe("Citate legal sections", function () {
 		var styleXML = `<?xml version="1.0" encoding="utf-8"?>
 		<style xmlns="http://purl.org/net/xbiblio/csl" class="note" version="1.1mlz1">
 		  <info>
-			<title>Juris-Lit Legal Section Test</title>
-			<id>http://www.zotero.org/styles/juris-lit-legal-section-test</id>
-			<link href="http://www.zotero.org/styles/juris-lit-legal-section-test" rel="self"/>
+			<title>Citate Legal Section Test</title>
+			<id>http://www.zotero.org/styles/citate-legal-section-test</id>
+			<link href="http://www.zotero.org/styles/citate-legal-section-test" rel="self"/>
 			<updated>2026-06-24T00:00:00+00:00</updated>
 		  </info>
 		  <locale>
@@ -820,7 +820,7 @@ describe("Zotero.Cite", function () {
 		async function renderSection(type, section) {
 			var item = new Zotero.Item;
 			Zotero.Utilities.Item.itemFromCSLJSON(item, {
-				id: "juris-lit-legal-section-test",
+				id: "citate-legal-section-test",
 				type: type,
 				title: "Test Source",
 				section: section
@@ -843,9 +843,9 @@ describe("Zotero.Cite", function () {
 		var locatorStyleXML = `<?xml version="1.0" encoding="utf-8"?>
 		<style xmlns="http://purl.org/net/xbiblio/csl" class="note" version="1.1mlz1">
 		  <info>
-			<title>Juris-Lit Compound Locator Test</title>
-			<id>http://www.zotero.org/styles/juris-lit-compound-locator-test</id>
-			<link href="http://www.zotero.org/styles/juris-lit-compound-locator-test" rel="self"/>
+			<title>Citate Compound Locator Test</title>
+			<id>http://www.zotero.org/styles/citate-compound-locator-test</id>
+			<link href="http://www.zotero.org/styles/citate-compound-locator-test" rel="self"/>
 			<updated>2026-06-26T00:00:00+00:00</updated>
 		  </info>
 		  <locale>
@@ -901,7 +901,7 @@ describe("Zotero.Cite", function () {
 			var cslEngine = style.getCiteProc("en-US", "text");
 			var citationItem = { id: item.id, label: label, locator: locator };
 			if (structuredLocators) {
-				citationItem["juris-lit-locators"] = structuredLocators;
+				citationItem["citate-locators"] = structuredLocators;
 			}
 			var citation = {
 				citationItems: [citationItem],
@@ -917,9 +917,9 @@ describe("Zotero.Cite", function () {
 		var casePageLocatorStyleXML = `<?xml version="1.0" encoding="utf-8"?>
 		<style xmlns="http://purl.org/net/xbiblio/csl" class="note" version="1.1mlz1">
 		  <info>
-			<title>Juris-Lit Case Page Locator Test</title>
-			<id>http://www.zotero.org/styles/juris-lit-case-page-locator-test</id>
-			<link href="http://www.zotero.org/styles/juris-lit-case-page-locator-test" rel="self"/>
+			<title>Citate Case Page Locator Test</title>
+			<id>http://www.zotero.org/styles/citate-case-page-locator-test</id>
+			<link href="http://www.zotero.org/styles/citate-case-page-locator-test" rel="self"/>
 			<updated>2026-06-30T00:00:00+00:00</updated>
 		  </info>
 		  <locale>
@@ -966,7 +966,7 @@ describe("Zotero.Cite", function () {
 			var cslEngine = style.getCiteProc("en-US", "text");
 			var citationItem = { id: item.id, label: label, locator: locator };
 			if (structuredLocators) {
-				citationItem["juris-lit-locators"] = structuredLocators;
+				citationItem["citate-locators"] = structuredLocators;
 			}
 			var citation = {
 				citationItems: [citationItem],

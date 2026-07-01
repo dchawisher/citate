@@ -8,18 +8,18 @@
 # with the taskbar. ExplicitAppUserModelID registration when the app launches is
 # handled in widget/src/windows/WinTaskbar.cpp.
 
-!define AppVendor             "Zotero"
-!define AppName               "Zotero"
+!define AppVendor             "Citate"
+!define AppName               "Citate"
 !define AppVersion            "{{VERSION}}"
 !define AppUserModelID        "${AppVendor}.${AppName}.${AppVersion}"
 !define GREVersion            2.0
 !define AB_CD                 "en-US"
 
 !define FileMainEXE           "zotero.exe"
-!define WindowClass           "ZoteroMessageWindow"
-!define AppRegName            "Zotero"
+!define WindowClass           "CitateMessageWindow"
+!define AppRegName            "Citate"
 
-!define BrandShortName        "Zotero"
+!define BrandShortName        "Citate"
 !define PreReleaseSuffix      ""
 !define BrandFullName         "${BrandFullNameInternal}${PreReleaseSuffix}"
 

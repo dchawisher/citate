@@ -20,10 +20,10 @@ if (!schemaPath) {
 schemaPath = path.resolve(schemaPath);
 Zotero.File = {
     getContentsFromURL: (url) => {
-        if (url == 'resource://zotero/schema/juris-lit/jurisdictions/juris-us-map.json') {
-            let file = path.join(path.dirname(schemaPath), '..', 'juris-lit', 'jurisdictions', 'juris-us-map.json');
+        if (url == 'resource://zotero/schema/citate/jurisdictions/juris-us-map.json') {
+            let file = path.join(path.dirname(schemaPath), '..', 'citate', 'jurisdictions', 'juris-us-map.json');
             if (!fs.existsSync(file)) {
-                file = path.join(process.cwd(), 'resource', 'schema', 'juris-lit', 'jurisdictions', 'juris-us-map.json');
+                file = path.join(process.cwd(), 'resource', 'schema', 'citate', 'jurisdictions', 'juris-us-map.json');
             }
             return fs.readFileSync(file).toString('utf-8');
         }

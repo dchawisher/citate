@@ -67,7 +67,7 @@ if [ $SKIP_BUNDLED_FILES -eq 1 ]; then
 	PARAMS="$PARAMS -ZoteroSkipBundledFiles"
 fi
 if [ $DEBUGGER -eq 1 ]; then
-	PARAMS="$PARAMS -jsdebugger -JurisLitRawHTMLAttachments"
+	PARAMS="$PARAMS -jsdebugger -CitateRawHTMLAttachments"
 else
 	PARAMS="$PARAMS -jsconsole"
 fi

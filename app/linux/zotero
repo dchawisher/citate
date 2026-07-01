@@ -9,7 +9,7 @@
 # Current hard-limit on Ubuntu 16.10 is 4096
 ulimit -n 4096
 
-# Allow profile downgrade for Zotero
+# Allow profile downgrade for Citate
 export MOZ_ALLOW_DOWNGRADE=1
 # Don't create dedicated profile (default-esr)
 export MOZ_LEGACY_PROFILES=1

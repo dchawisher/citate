@@ -4,7 +4,7 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 translators_dir="$repo_root/translators"
 connector_dir="$translators_dir/.ci/pull-request-check/connectors/build/manifestv3"
-windows_extension_dir="/mnt/c/Users/hawisherd/Projects/juris-lit-connector"
+windows_extension_dir="/mnt/c/Users/hawisherd/Projects/citate-connector"
 snapshot_patcher="$repo_root/scripts/patch-westlaw-snapshot-connector.mjs"
 
 if ! command -v jq >/dev/null 2>&1; then
@@ -15,10 +15,10 @@ usage() {
 	cat <<'USAGE'
 Usage: ./scripts/start-translator-dev-server.sh [--build-connector] [--rebuild-connector]
 
-Starts the Zotero translators development server on http://localhost:8085/.
+Starts the Citate translators development server on http://localhost:8085/.
 
 Options:
-  --build-connector    Build the unpacked dev Zotero Connector if needed.
+  --build-connector    Build the unpacked dev Citate Connector if needed.
   --rebuild-connector  Force a fresh dev connector build.
   -h, --help           Show this help.
 USAGE

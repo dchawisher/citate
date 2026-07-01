@@ -81,8 +81,8 @@ var Utilities_Item = {
 			// TEMP: Hard-code a mapping of Place to `event-place` for some item types until we can
 			// properly migrate data to an `eventPlace` field
 			//
-			// https://github.com/zotero/zotero-bits/issues/6
-			// https://github.com/zotero/zotero-schema/commit/7bb35eb8217d37dd0388e011f65837f7b3893821
+			// https://github.com/dchawisher/citate-bits/issues/6
+			// https://github.com/dchawisher/citate-schema/commit/7bb35eb8217d37dd0388e011f65837f7b3893821
 			// https://forums.zotero.org/discussion/129265/location-disappeared-from-presentation-reference-in-apa
 			let eventPlaceTypes = [
 				'audioRecording', 'presentation', 'videoRecording'
@@ -103,7 +103,7 @@ var Utilities_Item = {
 				if(field in zoteroItem) {
 					value = zoteroItem[field];
 				} else {
-					if (field == 'versionNumber') field = 'version'; // Until https://github.com/zotero/zotero/issues/670
+					if (field == 'versionNumber') field = 'version'; // Until https://github.com/dchawisher/citate/issues/670
 					var fieldID = Zotero.ItemFields.getID(field),
 						typeFieldID;
 					if(fieldID
@@ -744,10 +744,10 @@ var Utilities_Item = {
 
 		let json;
 		try {
-			json = Zotero.File.getContentsFromURL("resource://zotero/schema/juris-lit/jurisdictions/juris-us-map.json");
+			json = Zotero.File.getContentsFromURL("resource://zotero/schema/citate/jurisdictions/juris-us-map.json");
 		}
 		catch (e) {
-			Zotero.debug(`Unable to load Juris-Lit jurisdiction map: ${e}`, 2);
+			Zotero.debug(`Unable to load Citate jurisdiction map: ${e}`, 2);
 			return data;
 		}
 
@@ -822,7 +822,7 @@ var Utilities_Item = {
 				return Zotero.Prefs.get('jurisdictions.omitUSFromLabels');
 			}
 			catch (e) {
-				// Fall through to the Juris-Lit default below.
+				// Fall through to the Citate default below.
 			}
 		}
 		return true;
@@ -1315,7 +1315,7 @@ var Utilities_Item = {
 	 * Converts an item from toArray() format to an array of items in
 	 * the content=json format used by the server
 	 *
-	 * (for origin see: https://github.com/zotero/zotero/blob/56f9f043/chrome/content/zotero/xpcom/utilities.js#L1526-L1526)
+	 * (for origin see: https://github.com/dchawisher/citate/blob/56f9f043/chrome/content/zotero/xpcom/utilities.js#L1526-L1526)
 	 *
 	 */
 	itemToAPIJSON: function(item) {
@@ -1538,7 +1538,7 @@ var Utilities_Item = {
 		}
 
 		// seeAlso was always present, but it was always an empty array.
-		// Zotero RDF translator pretended to use it
+		// Citate RDF translator pretended to use it
 		item.seeAlso = [];
 
 		if (item.contentType) {

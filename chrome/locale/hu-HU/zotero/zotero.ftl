@@ -230,7 +230,7 @@ import-window =
 import-where-from = Honnét szeretné importálni?
 import-online-intro-title = Bevezetés
 import-source-file =
-    .label = Egy fájl (BibTeX, RIS, Zotero RDF, stb.)
+    .label = Egy fájl (BibTeX, RIS, Citate RDF, stb.)
 import-source-folder =
     .label = PDF-ek vagy más fájlok mappája
 import-source-online =
@@ -271,7 +271,7 @@ file-interface-items-were-relinked =
         [one] One item was relinked
        *[other] { $numRelinked } items were relinked
     }
-import-mendeley-encrypted = A kiválasztott Mendeley-adatbázis nem olvasható, valószínűleg azért, mert titkosítva van. További információkért lásd: <a data-l10n-name="mendeley-import-kb">Hogyan importálhatok egy Mendeley könyvtárat a Zotero programba?</a>
+import-mendeley-encrypted = A kiválasztott Mendeley-adatbázis nem olvasható, valószínűleg azért, mert titkosítva van. További információkért lásd: <a data-l10n-name="mendeley-import-kb">Hogyan importálhatok egy Mendeley könyvtárat a Citate programba?</a>
 file-interface-import-error-translator = An error occurred importing the selected file with “{ $translator }”. Please ensure that the file is valid and try again.
 import-online-intro = In the next step you will be asked to log in to { $targetAppOnline } and grant { -app-name } access. This is necessary to import your { $targetApp } library into { -app-name }.
 import-online-intro2 = { -app-name } soha nem fogja látni vagy tárolni a { $targetApp } jelszavát.
@@ -605,7 +605,7 @@ attachment-preview-placeholder = Nincs melléklet az előnézethez
 attachment-rename-from-parent =
     .tooltiptext = Rename File to Match Parent Item
 account-log-in = Log In
-account-not-logged-in-text = Log in to your Zotero account to sync your data.
+account-not-logged-in-text = Log in to your Citate account to sync your data.
 account-error-login-session-expired = Your login session has expired. Please try again.
 toggle-preview =
     .label =
@@ -757,7 +757,7 @@ post-upgrade-done =
     .label = { general-done }
 text-action-paste-and-search =
     .label = Beillesztés és keresés
-mac-word-plugin-install-message = A Zotero a Word bővítmény telepítéséhez hozzáférést igényel a Word-fájlokhoz.
+mac-word-plugin-install-message = A Citate a Word bővítmény telepítéséhez hozzáférést igényel a Word-fájlokhoz.
 mac-word-plugin-install-action-button =
     .label = Word plugin telepítése
 mac-word-plugin-install-remind-later-button =

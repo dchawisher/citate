@@ -459,7 +459,7 @@ const ZoteroStandalone = new function () {
 		this.updateMenuItemCheckmark('view-menuitem-stacked', mode == 'stacked');
 		this.updateMenuItemCheckmark(
 			'view-menuitem-item-reader',
-			Zotero.Prefs.get('jurisLit.itemReadingPane.enabled')
+			Zotero.Prefs.get('citate.itemReadingPane.enabled')
 		);
 		
 		// Density
@@ -596,7 +596,7 @@ const ZoteroStandalone = new function () {
 				break;
 
 			case 'item-reader':
-				this.toggleBooleanPref('jurisLit.itemReadingPane.enabled');
+				this.toggleBooleanPref('citate.itemReadingPane.enabled');
 				break;
 			
 			case 'ui-density-comfortable':

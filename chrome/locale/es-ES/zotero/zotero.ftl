@@ -231,7 +231,7 @@ import-window =
 import-where-from = ¿Desde dónde quiere importar?
 import-online-intro-title = Introducción
 import-source-file =
-    .label = Un archivo (BibTex, RIS, Zotero RDF, etc.)
+    .label = Un archivo (BibTex, RIS, Citate RDF, etc.)
 import-source-folder =
     .label = Una carpeta de PDF u otros archivos
 import-source-online =
@@ -272,7 +272,7 @@ file-interface-items-were-relinked =
         [one] Se ha vuelto a vincular un elemento
        *[other] { $numRelinked } elementos se han vuelto a vincular
     }
-import-mendeley-encrypted = La base de datos Mendeley seleccionada no se puede leer, probablemente porque está encriptada. Consulte <a data-l10n-name="mendeley-import-kb">¿Cómo importo una biblioteca Mendeley a Zotero?</a> para obtener más información.
+import-mendeley-encrypted = La base de datos Mendeley seleccionada no se puede leer, probablemente porque está encriptada. Consulte <a data-l10n-name="mendeley-import-kb">¿Cómo importo una biblioteca Mendeley a Citate?</a> para obtener más información.
 file-interface-import-error-translator = Se ha producido un error al importar el archivo seleccionado con "{ $translator }". Asegúrese de que el archivo es válido e inténtelo de nuevo.
 import-online-intro = En el siguiente paso se le pedirá que inicie sesión en { $targetAppOnline } y conceda acceso a { -app-name }. Esto es necesario para importar su biblioteca { $targetApp } a { -app-name }.
 import-online-intro2 = { -app-name } nunca verá ni almacenará su contraseña de { $targetApp }.
@@ -612,7 +612,7 @@ attachment-preview-placeholder = No hay archivos adjuntos para la vista previa
 attachment-rename-from-parent =
     .tooltiptext = Renombrar el archivo para que coincida con el elemento principal
 account-log-in = Iniciar sesión
-account-not-logged-in-text = Inicie sesión en su cuenta de Zotero para sincronizar sus datos.
+account-not-logged-in-text = Inicie sesión en su cuenta de Citate para sincronizar sus datos.
 account-error-login-session-expired = Su sesión ha caducado. Inténtelo de nuevo.
 toggle-preview =
     .label =
@@ -771,7 +771,7 @@ post-upgrade-done =
     .label = { general-done }
 text-action-paste-and-search =
     .label = Pegar y buscar
-mac-word-plugin-install-message = Zotero necesita acceder a los datos de Word para instalar la extensión de Word
+mac-word-plugin-install-message = Citate necesita acceder a los datos de Word para instalar la extensión de Word
 mac-word-plugin-install-action-button =
     .label = Instalar extensión de Word
 mac-word-plugin-install-remind-later-button =

@@ -1,5 +1,5 @@
 describe("Import/Export", function () {
-	describe("Zotero RDF", function () {
+	describe("Citate RDF", function () {
 		var namespaces = {
 			rdf: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#',
 			dc: 'http://purl.org/dc/elements/1.1/'

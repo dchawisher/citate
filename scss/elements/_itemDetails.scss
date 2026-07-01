@@ -78,7 +78,7 @@ item-reading-pane {
 		--max-height: min(70vh, 720px);
 	}
 
-	.juris-lit-reading-empty {
+	.citate-reading-empty {
 		flex: 1 1 auto;
 		display: grid;
 		place-items: center;
@@ -93,13 +93,13 @@ item-reading-pane {
 	}
 }
 
-item-pane.stacked[data-juris-lit-stacked-split] {
-	--juris-lit-stacked-splitter-width: 8px;
-	--juris-lit-stacked-left-width: calc((100% - var(--juris-lit-stacked-splitter-width)) * var(--juris-lit-stacked-left-ratio, .5));
+item-pane.stacked[data-citate-stacked-split] {
+	--citate-stacked-splitter-width: 8px;
+	--citate-stacked-left-width: calc((100% - var(--citate-stacked-splitter-width)) * var(--citate-stacked-left-ratio, .5));
 	position: relative;
 	overflow: hidden;
 
-	&[data-juris-lit-stacked-dragging]::after {
+	&[data-citate-stacked-dragging]::after {
 		content: '';
 		position: fixed;
 		inset: 0;
@@ -117,8 +117,8 @@ item-pane.stacked[data-juris-lit-stacked-split] {
 	.zotero-view-item-container {
 		display: grid;
 		grid-template-columns:
-			minmax(0, var(--juris-lit-stacked-left-width))
-			var(--juris-lit-stacked-splitter-width)
+			minmax(0, var(--citate-stacked-left-width))
+			var(--citate-stacked-splitter-width)
 			minmax(0, 1fr);
 		align-items: stretch;
 		column-gap: 0;
@@ -131,7 +131,7 @@ item-pane.stacked[data-juris-lit-stacked-split] {
 		inset-inline-start: 0;
 		bottom: 0;
 		box-sizing: border-box;
-		width: var(--juris-lit-stacked-left-width);
+		width: var(--citate-stacked-left-width);
 		z-index: 3;
 	}
 
@@ -150,7 +150,7 @@ item-pane.stacked[data-juris-lit-stacked-split] {
 		background: var(--material-sidepane);
 	}
 
-	.zotero-view-item[data-juris-lit-stacked-split] {
+	.zotero-view-item[data-citate-stacked-split] {
 		min-width: 0;
 		min-height: 0;
 		height: 100%;
@@ -158,13 +158,13 @@ item-pane.stacked[data-juris-lit-stacked-split] {
 		overflow-y: auto;
 		padding-bottom: $width-sidenav;
 
-		> :not([data-juris-lit-reading-primary]) {
+		> :not([data-citate-reading-primary]) {
 			min-width: 0;
 			max-width: 100%;
 		}
 	}
 
-	.juris-lit-stacked-primary-host {
+	.citate-stacked-primary-host {
 		grid-column: 3;
 		display: flex;
 		flex-direction: column;
@@ -177,7 +177,7 @@ item-pane.stacked[data-juris-lit-stacked-split] {
 			display: none;
 		}
 
-		> [data-juris-lit-reading-primary] {
+		> [data-citate-reading-primary] {
 			box-sizing: border-box;
 			display: flex;
 			flex: 1 1 auto;
@@ -188,7 +188,7 @@ item-pane.stacked[data-juris-lit-stacked-split] {
 			overflow: hidden;
 		}
 
-		> [data-juris-lit-reading-primary] attachment-preview {
+		> [data-citate-reading-primary] attachment-preview {
 			flex: 1 1 auto;
 			min-height: 0;
 			min-width: 0;
@@ -200,12 +200,12 @@ item-pane.stacked[data-juris-lit-stacked-split] {
 			padding-block: 2px 4px;
 		}
 
-		> [data-juris-lit-reading-primary] attachment-preview #preview {
+		> [data-citate-reading-primary] attachment-preview #preview {
 			min-height: 0;
 		}
 	}
 
-	.juris-lit-stacked-splitter {
+	.citate-stacked-splitter {
 		grid-column: 2;
 		width: 100%;
 		min-height: 0;

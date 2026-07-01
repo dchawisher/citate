@@ -44,7 +44,7 @@ function _init() {
 }
 	
 /**
- * Focus items in Zotero library when double-clicking them in the Retrieve
+ * Focus items in Citate library when double-clicking them in the Retrieve
  * metadata window.
  * @param {Event} event
  * @param {Number[]} indices to activate

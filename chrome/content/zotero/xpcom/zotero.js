@@ -74,13 +74,13 @@ const { CommandLineOptions } = ChromeUtils.importESModule("chrome://zotero/conte
 	this.initialURL; // used by Schema to show the changelog on upgrades
 	this.Promise = BluebirdShimPromise;
 
-	this.JurisLitPerfLog = {
+	this.CitatePerfLog = {
 		_loadBannerWritten: false,
 
 		get _path() {
 			try {
 				return Services.prefs
-					.getStringPref(`${ZOTERO_CONFIG.PREF_BRANCH}jurisLit.perfLogPath`, '')
+					.getStringPref(`${ZOTERO_CONFIG.PREF_BRANCH}citate.perfLogPath`, '')
 					.trim();
 			}
 			catch (_) {
@@ -118,10 +118,10 @@ const { CommandLineOptions } = ChromeUtils.importESModule("chrome://zotero/conte
 			}
 			catch (e) {
 				try {
-					Zotero.debug(`Failed to write Juris-Lit perf log: ${e}`);
+					Zotero.debug(`Failed to write Citate perf log: ${e}`);
 				}
 				catch (_) {
-					dump(`Failed to write Juris-Lit perf log: ${e}\n`);
+					dump(`Failed to write Citate perf log: ${e}\n`);
 				}
 			}
 		},
@@ -131,11 +131,11 @@ const { CommandLineOptions } = ChromeUtils.importESModule("chrome://zotero/conte
 				return;
 			}
 			this._loadBannerWritten = true;
-			this.write('=======JURIS-LIT LOAD=======');
+			this.write('=======CITATE LOAD=======');
 		}
 	};
 
-	this.JurisLitPerfLog.writeLoadBanner();
+	this.CitatePerfLog.writeLoadBanner();
 	
 	this.getMainWindow = function () {
 		return Services.wm.getMostRecentWindow("navigator:browser");
@@ -277,7 +277,7 @@ const { CommandLineOptions } = ChromeUtils.importESModule("chrome://zotero/conte
 				'test',
 				'automatedTest',
 				'skipBundledFiles',
-				'jurisLitRawHTMLAttachments'
+				'citateRawHTMLAttachments'
 			];
 			opts.filter(opt => options[opt]).forEach(opt => this[opt] = true);
 			
@@ -890,11 +890,11 @@ const { CommandLineOptions } = ChromeUtils.importESModule("chrome://zotero/conte
 			
 			let dbfile = Zotero.DataDirectory.getDatabase();
 
-			// Test write access on Zotero data directory
+			// Test write access on Citate data directory
 			if (!Zotero.File.pathToFile(PathUtils.parent(dbfile)).isWritable()) {
 				var msg = 'Cannot write to ' + PathUtils.parent(dbfile) + '/';
 			}
-			// Test write access on Zotero database
+			// Test write access on Citate database
 			else if (!Zotero.File.pathToFile(dbfile).isWritable()) {
 				var msg = 'Cannot write to ' + dbfile;
 			}

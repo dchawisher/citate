@@ -1,11 +1,11 @@
 # Reader Submodule
 
-This file records Juris-Lit changes involving the `reader` submodule and its
+This file records Citate changes involving the `reader` submodule and its
 parent-repo build path.
 
 ## Submodule Policy
 
-- `reader` points at `https://github.com/dchawisher/reader.git`.
+- `reader` points at `https://github.com/dchawisher/citate-reader.git`.
 - The default branch for this fork is `master`, not `main`.
 - The parent repo pins the exact reader commit as a gitlink.
 - Do not run `git submodule update --remote`; work from the pinned commit unless
@@ -28,7 +28,7 @@ The reader webpack build may need network access the first time it runs:
 
 ## Persistent Snapshot Reloads
 
-Juris-Lit added persistent snapshot reload support so the parent item reading
+Citate added persistent snapshot reload support so the parent item reading
 pane can reuse one embedded reader shell across snapshot and note changes.
 
 Important source surfaces:
@@ -43,7 +43,7 @@ The reader-side `reload(data, options = {})` path replaces annotations and
 destroys the old DOM view before creating a new snapshot view. This prevents
 stale `srcDoc` data from being reused during swaps.
 
-The snapshot find-in-page popup is deliberately separate from Juris-Lit semantic
+The snapshot find-in-page popup is deliberately separate from Citate semantic
 snapshot search. Find-in-page builds a fresh context from currently visible DOM
 text, so it can find ordinary text shown in the HTML preview. The
 annotation-gated semantic snapshot context is for Zotero/search-cache style

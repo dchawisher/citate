@@ -949,7 +949,7 @@ Zotero.Utilities.Internal = {
 			// "related" was never used (array of itemIDs)
 
 			// seeAlso was always present, but it was always an empty array.
-			// Zotero RDF translator pretended to use it
+			// Citate RDF translator pretended to use it
 			item.seeAlso = [];
 
 			if (zoteroItem.isAttachment()) {
@@ -3087,7 +3087,7 @@ Zotero.Utilities.Internal.Environment = {
 	 * necessary, since most new launches of Zotero would use the modified launcher, but a restart
 	 * on Linux (e.g., during an upgrade) skips our shell script where we set these variables.
 	 *
-	 * https://github.com/zotero/zotero/issues/4981
+	 * https://github.com/dchawisher/citate/issues/4981
 	 */
 	clearMozillaVariables: function () {
 		const RESTORE_DEBOUNCE_DELAY = 1000;

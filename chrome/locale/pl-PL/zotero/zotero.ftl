@@ -232,7 +232,7 @@ import-window =
 import-where-from = Skąd chcesz zaimportować?
 import-online-intro-title = Wstęp
 import-source-file =
-    .label = Z pliku (BibTeX, RIS, Zotero RDF itp.)
+    .label = Z pliku (BibTeX, RIS, Citate RDF itp.)
 import-source-folder =
     .label = Katalog z plikami PDF i innymi
 import-source-online =
@@ -273,7 +273,7 @@ file-interface-items-were-relinked =
         [one] One item was relinked
        *[other] { $numRelinked } items were relinked
     }
-import-mendeley-encrypted = Nie można odczytać wybranej bazy danych Mendeley, ponieważ jest zaszyfrowana. Aby uzyskać więcej informacji, zobacz <a data-l10n-name="mendeley-import-kb">Jak zaimportować bibliotekę Mendeley do Zotero?</a>.
+import-mendeley-encrypted = Nie można odczytać wybranej bazy danych Mendeley, ponieważ jest zaszyfrowana. Aby uzyskać więcej informacji, zobacz <a data-l10n-name="mendeley-import-kb">Jak zaimportować bibliotekę Mendeley do Citate?</a>.
 file-interface-import-error-translator = Podczas importowania wybranego pliku z “{ $translator }” pojawił się błąd. Proszę, upewnij się, że ten plik jest poprawny i spróbuj ponownie.
 import-online-intro = W następnym kroku zostaniesz poproszony(a), aby zalogować się do { $targetAppOnline } i udzielić dostępu { -app-name }. Jest to niezbędne, aby zaimportować twoją bibliotekę { $targetApp } do { -app-name }.
 import-online-intro2 = { -app-name } nigdy nie zobaczy ani nie zapisze twojego { $targetApp } hasła.
@@ -619,7 +619,7 @@ attachment-preview-placeholder = Brak załącznika do pokazania w podglądzie
 attachment-rename-from-parent =
     .tooltiptext = Zmień nazwę pliku tak, aby odpowiadał elementowi nadrzędnemu
 account-log-in = Zaloguj się
-account-not-logged-in-text = Zaloguj się do swojego konta Zotero, aby zsynchronizować swoje dane.
+account-not-logged-in-text = Zaloguj się do swojego konta Citate, aby zsynchronizować swoje dane.
 account-error-login-session-expired = Twoja sesja logowania wygasła. Proszę spróbuj ponownie.
 toggle-preview =
     .label =
@@ -785,7 +785,7 @@ post-upgrade-done =
     .label = { general-done }
 text-action-paste-and-search =
     .label = Wklej i wyszukaj
-mac-word-plugin-install-message = Do instalacji wtyczki Word wymagany jest dostęp Zotero do danych Word.
+mac-word-plugin-install-message = Do instalacji wtyczki Word wymagany jest dostęp Citate do danych Word.
 mac-word-plugin-install-action-button =
     .label = Zainstaluj wtyczkę Word
 mac-word-plugin-install-remind-later-button =

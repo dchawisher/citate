@@ -64,7 +64,7 @@
 
 						<notes-box id="zotero-editpane-notes" class="zotero-editpane-notes" data-pane="notes"/>
 
-						<item-reading-pane id="zotero-juris-lit-reading-pane" data-pane="juris-lit-reading-pane"
+						<item-reading-pane id="zotero-citate-reading-pane" data-pane="citate-reading-pane"
 							data-sidenav-options='{"l10nID":"sidenav-attachment-preview","icon":"chrome://zotero/skin/itempane/20/attachment-preview.svg"}'/>
 
 						<note-box id="zotero-note-box" data-pane="note-info" hidden="true"/>
@@ -80,8 +80,8 @@
 						<related-box id="zotero-editpane-related" class="zotero-editpane-related" data-pane="related"/>
 					</html:div>
 				</html:div>
-				<html:div class="juris-lit-stacked-splitter" role="separator" aria-orientation="vertical" tabindex="0" hidden="true"/>
-				<html:div class="juris-lit-stacked-primary-host" hidden="true"/>
+				<html:div class="citate-stacked-splitter" role="separator" aria-orientation="vertical" tabindex="0" hidden="true"/>
+				<html:div class="citate-stacked-primary-host" hidden="true"/>
 			</hbox>
 		`);
 
@@ -221,23 +221,23 @@
 			this._container = this.querySelector('#zotero-view-item-container');
 			this._header = this.querySelector('#zotero-item-pane-header');
 			this._paneParent = this.querySelector('#zotero-view-item');
-			this._readingPane = this.querySelector('#zotero-juris-lit-reading-pane');
-			this._stackedSplitter = this.querySelector('.juris-lit-stacked-splitter');
-			this._stackedPrimaryHost = this.querySelector('.juris-lit-stacked-primary-host');
+			this._readingPane = this.querySelector('#zotero-citate-reading-pane');
+			this._stackedSplitter = this.querySelector('.citate-stacked-splitter');
+			this._stackedPrimaryHost = this.querySelector('.citate-stacked-primary-host');
 			this._itemPane = this.closest('item-pane');
 
 			this._container.addEventListener("keydown", this._handleKeydown);
-			this._container.addEventListener('juris-lit-reading-document-select', this._handleJurisLitReadingDocumentSelect);
+			this._container.addEventListener('citate-reading-document-select', this._handleCitateReadingDocumentSelect);
 			this._paneParent.addEventListener('scroll', this._handleContainerScroll);
-			this._stackedSplitter.addEventListener('mousedown', this._handleJurisLitStackedSplitterMouseDown);
-			this._stackedSplitter.addEventListener('keydown', this._handleJurisLitStackedSplitterKeyDown);
-			this._jurisLitItemPaneClassObserver = new MutationObserver(() => {
+			this._stackedSplitter.addEventListener('mousedown', this._handleCitateStackedSplitterMouseDown);
+			this._stackedSplitter.addEventListener('keydown', this._handleCitateStackedSplitterKeyDown);
+			this._citateItemPaneClassObserver = new MutationObserver(() => {
 				if (this.item) {
-					this._setJurisLitReadingPanePlacement();
-					this._applyJurisLitPaneOrder(this.item);
+					this._setCitateReadingPanePlacement();
+					this._applyCitatePaneOrder(this.item);
 				}
 			});
-			this._itemPane && this._jurisLitItemPaneClassObserver.observe(this._itemPane, {
+			this._itemPane && this._citateItemPaneClassObserver.observe(this._itemPane, {
 				attributes: true,
 				attributeFilter: ["class"],
 			});
@@ -255,8 +255,8 @@
 			this._prefsObserverIDs = [
 				Zotero.Prefs.registerObserver('pinnedPane', this._restorePinnedPane.bind(this)),
 				Zotero.Prefs.registerObserver(
-					'jurisLit.itemReadingPane.enabled',
-					this._handleJurisLitReadingPaneEnabledChange
+					'citate.itemReadingPane.enabled',
+					this._handleCitateReadingPaneEnabledChange
 				),
 			];
 
@@ -276,12 +276,12 @@
 
 		destroy() {
 			this._container.removeEventListener("keydown", this._handleKeydown);
-			this._container.removeEventListener('juris-lit-reading-document-select', this._handleJurisLitReadingDocumentSelect);
+			this._container.removeEventListener('citate-reading-document-select', this._handleCitateReadingDocumentSelect);
 			this._paneParent.removeEventListener('scroll', this._handleContainerScroll);
-			this._stackedSplitter?.removeEventListener('mousedown', this._handleJurisLitStackedSplitterMouseDown);
-			this._stackedSplitter?.removeEventListener('keydown', this._handleJurisLitStackedSplitterKeyDown);
-			this._jurisLitItemPaneClassObserver?.disconnect();
-			this._restoreJurisLitReadingPane();
+			this._stackedSplitter?.removeEventListener('mousedown', this._handleCitateStackedSplitterMouseDown);
+			this._stackedSplitter?.removeEventListener('keydown', this._handleCitateStackedSplitterKeyDown);
+			this._citateItemPaneClassObserver?.disconnect();
+			this._restoreCitateReadingPane();
 
 			this._paneHiddenOb.disconnect();
 			this._intersectionOb.disconnect();
@@ -312,7 +312,7 @@
 
 			this.renderCustomSections();
 			this._restorePinnedPane();
-			await this._updateJurisLitReadingPane(item);
+			await this._updateCitateReadingPane(item);
 
 			let panes = this.getPanes();
 
@@ -502,42 +502,42 @@
 		}
 
 		getPane(id) {
-			return this._container.querySelector(`:scope .zotero-view-item > [data-pane="${CSS.escape(id)}"], :scope .juris-lit-stacked-primary-host > [data-pane="${CSS.escape(id)}"]`);
+			return this._container.querySelector(`:scope .zotero-view-item > [data-pane="${CSS.escape(id)}"], :scope .citate-stacked-primary-host > [data-pane="${CSS.escape(id)}"]`);
 		}
 
-		_applyJurisLitPaneOrder(item) {
+		_applyCitatePaneOrder(item) {
 			let order = this._readingPane?.parentElement === this._stackedPrimaryHost
 				? ['info', 'abstract', 'attachments', 'notes', 'libraries-collections', 'tags', 'related']
-				: ['info', 'abstract', 'attachments', 'notes', 'juris-lit-reading-pane',
+				: ['info', 'abstract', 'attachments', 'notes', 'citate-reading-pane',
 					'libraries-collections', 'tags', 'related'];
 			this.initPaneOrder(order);
 		}
 
-		async _updateJurisLitReadingPane(item) {
-			let readingItem = await this._getJurisLitReadingItem(item);
+		async _updateCitateReadingPane(item) {
+			let readingItem = await this._getCitateReadingItem(item);
 			this._readingPane.item = item;
 			this._readingPane.readingItem = readingItem;
-			this._setJurisLitReadingPanePlacement();
-			this._applyJurisLitPaneOrder(item);
+			this._setCitateReadingPanePlacement();
+			this._applyCitatePaneOrder(item);
 			await waitDOMUpdate();
 			if (readingItem && !this._collapsed) {
 				await waitNoLongerThan(this._readingPane.asyncRender(), 500);
 			}
-			this.sidenav?.updatePaneStatus('juris-lit-reading-pane');
+			this.sidenav?.updatePaneStatus('citate-reading-pane');
 		}
 
-		async _getJurisLitReadingItem(item) {
+		async _getCitateReadingItem(item) {
 			if (!item?.isRegularItem() || item.isFeedItem) {
 				return null;
 			}
 
-			let persisted = await this._getPersistedJurisLitReadingDocument(item);
-			let persistedItem = this._resolveJurisLitReadingDocument(item, persisted);
+			let persisted = await this._getPersistedCitateReadingDocument(item);
+			let persistedItem = this._resolveCitateReadingDocument(item, persisted);
 			if (persistedItem) {
 				return persistedItem;
 			}
 
-			let snapshot = (await this._getJurisLitSnapshotAttachments(item))[0];
+			let snapshot = (await this._getCitateSnapshotAttachments(item))[0];
 			if (snapshot) {
 				return snapshot;
 			}
@@ -545,19 +545,19 @@
 			let noteIDs = item.getNotes();
 			if (noteIDs.length == 1) {
 				let note = Zotero.Items.get(noteIDs[0]);
-				if (this._isJurisLitReadingItemForParent(item, note)) {
+				if (this._isCitateReadingItemForParent(item, note)) {
 					return note;
 				}
 			}
 			return null;
 		}
 
-		_resolveJurisLitReadingDocument(parentItem, data) {
+		_resolveCitateReadingDocument(parentItem, data) {
 			if (!data?.key || !['note', 'snapshot'].includes(data.type)) {
 				return null;
 			}
 			let item = Zotero.Items.getByLibraryAndKey(parentItem.libraryID, data.key);
-			if (!this._isJurisLitReadingItemForParent(parentItem, item)) {
+			if (!this._isCitateReadingItemForParent(parentItem, item)) {
 				return null;
 			}
 			if (data.type == 'note' && item.isNote()) {
@@ -569,55 +569,55 @@
 			return null;
 		}
 
-		_isJurisLitReadingItemForParent(parentItem, item) {
+		_isCitateReadingItemForParent(parentItem, item) {
 			return item
 				&& !item.deleted
 				&& item.parentID == parentItem.id
 				&& (item.isNote?.() || item.isSnapshotAttachment?.());
 		}
 
-		async _getJurisLitSnapshotAttachments(item) {
+		async _getCitateSnapshotAttachments(item) {
 			let attachments = Zotero.Items.get(item.getAttachments(true)) || [];
 			if (!Array.isArray(attachments)) {
 				attachments = [attachments];
 			}
 			let snapshots = attachments.filter(attachment => {
-				return this._isJurisLitReadingItemForParent(item, attachment)
+				return this._isCitateReadingItemForParent(item, attachment)
 					&& attachment.isSnapshotAttachment()
-					&& !Zotero.Attachments.isJurisLitRawHTMLDebugAttachment(attachment);
+					&& !Zotero.Attachments.isCitateRawHTMLDebugAttachment(attachment);
 			});
 			let withMetadata = await Promise.all(snapshots.map(async attachment => ({
 				attachment,
-				semantic: await this._isJurisLitSemanticSnapshotAttachment(attachment)
+				semantic: await this._isCitateSemanticSnapshotAttachment(attachment)
 			})));
 			return withMetadata
 				.sort((a, b) => Number(b.semantic) - Number(a.semantic))
 				.map(({ attachment }) => attachment);
 		}
 
-		async _isJurisLitSemanticSnapshotAttachment(attachment) {
+		async _isCitateSemanticSnapshotAttachment(attachment) {
 			try {
 				let path = await attachment.getFilePathAsync();
 				if (!path) {
 					return false;
 				}
 				let html = await Zotero.File.getContentsAsync(path, attachment.attachmentCharset || 'utf-8', 262144);
-				return /<body\b[^>]*\bclass\s*=\s*["'][^"']*\b(juris-lit-semantic-snapshot|westlaw-snapshot)\b/i.test(html);
+				return /<body\b[^>]*\bclass\s*=\s*["'][^"']*\b(citate-semantic-snapshot|westlaw-snapshot)\b/i.test(html);
 			}
 			catch (e) {
-				Zotero.debug(`Unable to inspect Juris-Lit snapshot attachment ${attachment.id}: ${e}`, 2);
+				Zotero.debug(`Unable to inspect Citate snapshot attachment ${attachment.id}: ${e}`, 2);
 				return false;
 			}
 		}
 
-		_getJurisLitReadingSettingKey(item) {
+		_getCitateReadingSettingKey(item) {
 			return `${item.libraryID}/${item.key}`;
 		}
 
-		async _getPersistedJurisLitReadingDocument(item) {
+		async _getPersistedCitateReadingDocument(item) {
 			let value = await Zotero.DB.valueQueryAsync(
 				"SELECT value FROM settings WHERE setting=? AND key=?",
-				['jurisLitReadingDocument', this._getJurisLitReadingSettingKey(item)]
+				['citateReadingDocument', this._getCitateReadingSettingKey(item)]
 			);
 			if (!value) {
 				return null;
@@ -631,56 +631,56 @@
 			}
 		}
 
-		async _setPersistedJurisLitReadingDocument(parentItem, readingItem) {
+		async _setPersistedCitateReadingDocument(parentItem, readingItem) {
 			let value = {
 				type: readingItem.isNote() ? 'note' : 'snapshot',
 				key: readingItem.key
 			};
 			await Zotero.DB.queryAsync(
 				"REPLACE INTO settings (setting, key, value) VALUES (?, ?, ?)",
-				['jurisLitReadingDocument', this._getJurisLitReadingSettingKey(parentItem), JSON.stringify(value)]
+				['citateReadingDocument', this._getCitateReadingSettingKey(parentItem), JSON.stringify(value)]
 			);
 		}
 
-		_handleJurisLitReadingDocumentSelect = async (event) => {
+		_handleCitateReadingDocumentSelect = async (event) => {
 			event.stopPropagation();
 			let parentItem = this.item;
 			let readingItem = Zotero.Items.get(event.detail?.itemID);
-			if (!this._isJurisLitReadingItemForParent(parentItem, readingItem)) {
+			if (!this._isCitateReadingItemForParent(parentItem, readingItem)) {
 				return;
 			}
-			await this._setPersistedJurisLitReadingDocument(parentItem, readingItem);
+			await this._setPersistedCitateReadingDocument(parentItem, readingItem);
 			this._readingPane.item = parentItem;
 			this._readingPane.readingItem = readingItem;
-			this._setJurisLitReadingPanePlacement();
-			this._applyJurisLitPaneOrder(parentItem);
+			this._setCitateReadingPanePlacement();
+			this._applyCitatePaneOrder(parentItem);
 			await this._readingPane._forceRenderAll();
-			this.sidenav?.updatePaneStatus('juris-lit-reading-pane');
+			this.sidenav?.updatePaneStatus('citate-reading-pane');
 		};
 
-		_handleJurisLitReadingPaneEnabledChange = () => {
+		_handleCitateReadingPaneEnabledChange = () => {
 			if (!this.item) {
 				return;
 			}
-			this._setJurisLitReadingPanePlacement();
-			this._applyJurisLitPaneOrder(this.item);
-			this.sidenav?.updatePaneStatus('juris-lit-reading-pane');
+			this._setCitateReadingPanePlacement();
+			this._applyCitatePaneOrder(this.item);
+			this.sidenav?.updatePaneStatus('citate-reading-pane');
 		};
 
-		_isJurisLitReadingPaneEnabled() {
-			return Zotero.Prefs.get('jurisLit.itemReadingPane.enabled') !== false;
+		_isCitateReadingPaneEnabled() {
+			return Zotero.Prefs.get('citate.itemReadingPane.enabled') !== false;
 		}
 
-		_setJurisLitReadingPanePlacement() {
-			let readerEnabled = this._isJurisLitReadingPaneEnabled();
+		_setCitateReadingPanePlacement() {
+			let readerEnabled = this._isCitateReadingPaneEnabled();
 			let useSplit = readerEnabled && this._itemPane?.classList.contains('stacked');
 			if (this._readingPane) {
 				this._readingPane.readerEnabled = readerEnabled;
 				this._readingPane.showEmptyState = useSplit && !this._readingPane.readingItem;
 			}
-			this._container.toggleAttribute('data-juris-lit-stacked-split', useSplit);
-			this._paneParent.toggleAttribute('data-juris-lit-stacked-split', useSplit);
-			this._itemPane?.toggleAttribute('data-juris-lit-stacked-split', useSplit);
+			this._container.toggleAttribute('data-citate-stacked-split', useSplit);
+			this._paneParent.toggleAttribute('data-citate-stacked-split', useSplit);
+			this._itemPane?.toggleAttribute('data-citate-stacked-split', useSplit);
 			this._stackedSplitter.hidden = !useSplit;
 			this._stackedPrimaryHost.hidden = !useSplit;
 
@@ -692,59 +692,59 @@
 				return;
 			}
 
-			this._restoreJurisLitReadingPane();
+			this._restoreCitateReadingPane();
 			if (!useSplit) {
 				return;
 			}
 			this._minScrollHeight = 0;
-			this._readingPane.setAttribute('data-juris-lit-reading-primary', '');
+			this._readingPane.setAttribute('data-citate-reading-primary', '');
 			this._stackedPrimaryHost.append(this._readingPane);
 		}
 
-		_restoreJurisLitReadingPane() {
+		_restoreCitateReadingPane() {
 			if (!this._readingPane || this._readingPane.parentElement !== this._stackedPrimaryHost) {
 				return;
 			}
-			this._readingPane.removeAttribute('data-juris-lit-reading-primary');
+			this._readingPane.removeAttribute('data-citate-reading-primary');
 			this._paneParent.append(this._readingPane);
 		}
 
-		_handleJurisLitStackedSplitterMouseDown = (event) => {
+		_handleCitateStackedSplitterMouseDown = (event) => {
 			if (event.button !== 0) {
 				return;
 			}
 			event.preventDefault();
-			this._draggingJurisLitStackedSplitter = true;
-			this._jurisLitStackedDragItemPane = this.closest('item-pane');
-			this._jurisLitStackedDragItemPane?.setAttribute('data-juris-lit-stacked-dragging', '');
-			document.addEventListener('mousemove', this._handleJurisLitStackedSplitterMouseMove, true);
-			document.addEventListener('mouseup', this._handleJurisLitStackedSplitterMouseUp, true);
-			this._setJurisLitStackedSplitFromClientX(event.clientX);
+			this._draggingCitateStackedSplitter = true;
+			this._citateStackedDragItemPane = this.closest('item-pane');
+			this._citateStackedDragItemPane?.setAttribute('data-citate-stacked-dragging', '');
+			document.addEventListener('mousemove', this._handleCitateStackedSplitterMouseMove, true);
+			document.addEventListener('mouseup', this._handleCitateStackedSplitterMouseUp, true);
+			this._setCitateStackedSplitFromClientX(event.clientX);
 		};
 
-		_handleJurisLitStackedSplitterMouseMove = (event) => {
-			if (!this._draggingJurisLitStackedSplitter) {
+		_handleCitateStackedSplitterMouseMove = (event) => {
+			if (!this._draggingCitateStackedSplitter) {
 				return;
 			}
 			event.preventDefault();
-			this._setJurisLitStackedSplitFromClientX(event.clientX);
+			this._setCitateStackedSplitFromClientX(event.clientX);
 		};
 
-		_handleJurisLitStackedSplitterMouseUp = () => {
-			this._draggingJurisLitStackedSplitter = false;
-			this._jurisLitStackedDragItemPane?.removeAttribute('data-juris-lit-stacked-dragging');
-			this._jurisLitStackedDragItemPane = null;
-			document.removeEventListener('mousemove', this._handleJurisLitStackedSplitterMouseMove, true);
-			document.removeEventListener('mouseup', this._handleJurisLitStackedSplitterMouseUp, true);
+		_handleCitateStackedSplitterMouseUp = () => {
+			this._draggingCitateStackedSplitter = false;
+			this._citateStackedDragItemPane?.removeAttribute('data-citate-stacked-dragging');
+			this._citateStackedDragItemPane = null;
+			document.removeEventListener('mousemove', this._handleCitateStackedSplitterMouseMove, true);
+			document.removeEventListener('mouseup', this._handleCitateStackedSplitterMouseUp, true);
 		};
 
-		_handleJurisLitStackedSplitterKeyDown = (event) => {
+		_handleCitateStackedSplitterKeyDown = (event) => {
 			if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
 				return;
 			}
 			event.preventDefault();
 			let itemPane = this.closest('item-pane');
-			let current = parseFloat(itemPane?.style.getPropertyValue('--juris-lit-stacked-left-ratio')) || 0.5;
+			let current = parseFloat(itemPane?.style.getPropertyValue('--citate-stacked-left-ratio')) || 0.5;
 			let next = current;
 			if (event.key === 'Home') {
 				next = 0.25;
@@ -755,33 +755,33 @@
 			else {
 				next += (event.key === 'ArrowLeft' ? -0.05 : 0.05);
 			}
-			this._setJurisLitStackedSplitRatio(next);
+			this._setCitateStackedSplitRatio(next);
 		};
 
-		_setJurisLitStackedSplitFromClientX(clientX) {
+		_setCitateStackedSplitFromClientX(clientX) {
 			let rect = this._container.getBoundingClientRect();
 			if (!rect.width) {
 				return;
 			}
 			let ratio = (clientX - rect.left) / rect.width;
-			this._setJurisLitStackedSplitRatio(ratio);
+			this._setCitateStackedSplitRatio(ratio);
 		}
 
-		_setJurisLitStackedSplitRatio(ratio) {
+		_setCitateStackedSplitRatio(ratio) {
 			ratio = Math.min(0.75, Math.max(0.25, ratio));
-			this._itemPane?.style.setProperty('--juris-lit-stacked-left-ratio', ratio.toFixed(3));
+			this._itemPane?.style.setProperty('--citate-stacked-left-ratio', ratio.toFixed(3));
 		}
 
 		getEnabledPane(id) {
-			return this._container.querySelector(`:scope .zotero-view-item > [data-pane="${CSS.escape(id)}"]:not([hidden]), :scope .juris-lit-stacked-primary-host > [data-pane="${CSS.escape(id)}"]:not([hidden])`);
+			return this._container.querySelector(`:scope .zotero-view-item > [data-pane="${CSS.escape(id)}"]:not([hidden]), :scope .citate-stacked-primary-host > [data-pane="${CSS.escape(id)}"]:not([hidden])`);
 		}
 
 		getPanes() {
-			return Array.from(this._container.querySelectorAll(':scope .zotero-view-item > [data-pane], :scope .juris-lit-stacked-primary-host > [data-pane]'));
+			return Array.from(this._container.querySelectorAll(':scope .zotero-view-item > [data-pane], :scope .citate-stacked-primary-host > [data-pane]'));
 		}
 
 		getEnabledPanes() {
-			return Array.from(this._container.querySelectorAll(':scope .zotero-view-item > [data-pane]:not([hidden]), :scope .juris-lit-stacked-primary-host > [data-pane]:not([hidden])'));
+			return Array.from(this._container.querySelectorAll(':scope .zotero-view-item > [data-pane]:not([hidden]), :scope .citate-stacked-primary-host > [data-pane]:not([hidden])'));
 		}
 
 		getVisiblePanes() {

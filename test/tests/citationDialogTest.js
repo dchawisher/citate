@@ -601,7 +601,7 @@ describe("Citation Dialog", function () {
 				{
 					id: itemTwo.id,
 					"suppress-author": true,
-					"juris-lit-form": "full"
+					"citate-form": "full"
 				}
 			];
 			assert.deepEqual(io.citation.citationItems, expected);
@@ -617,8 +617,8 @@ describe("Citation Dialog", function () {
 			let citationItem = io.citation.citationItems[0];
 			assert.equal(citationItem.label, "page");
 			assert.equal(citationItem.locator, "10 n. 3");
-			assert.equal(citationItem["juris-lit-locators"].groups[0].entries[0].value, "10");
-			assert.equal(citationItem["juris-lit-locators"].groups[0].entries[0].sublocators[0].label, "note");
+			assert.equal(citationItem["citate-locators"].groups[0].entries[0].value, "10");
+			assert.equal(citationItem["citate-locators"].groups[0].entries[0].sublocators[0].label, "note");
 		});
 
 		it("should add a locator to a just added bubble", async function () {

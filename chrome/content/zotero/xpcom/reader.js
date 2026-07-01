@@ -45,10 +45,10 @@ const READ_ALOUD_VOICE_DEFAULTS_PATH = PathUtils.join(Zotero.Profile.dir, 'readA
 
 class ReaderInstance {
 	static SEMANTIC_SNAPSHOT_CSS = `
-	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) {
-		font-size: var(--juris-lit-note-font-size, 14px) !important;
+	body:is(.citate-semantic-snapshot, .westlaw-snapshot) {
+		font-size: var(--citate-note-font-size, 14px) !important;
 	}
-	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .footnote {
+	body:is(.citate-semantic-snapshot, .westlaw-snapshot) .footnote {
 		font-size: .9em !important;
 	}`;
 
@@ -653,7 +653,7 @@ class ReaderInstance {
 				+ `create=${now - snapshotOpenTiming.setup}ms, `
 				+ `total=${now - snapshotOpenTiming.start}ms`;
 			Zotero.debug(message, 5);
-			Zotero.JurisLitPerfLog?.write(message);
+			Zotero.CitatePerfLog?.write(message);
 		}
 
 		this._resolveInitPromise();
@@ -696,7 +696,7 @@ class ReaderInstance {
 	<meta charset="utf-8">
 	<title>${title}</title>
 </head>
-<body class="juris-lit-note-preview">
+<body class="citate-note-preview">
 	<div class="document">${item.getNote()}</div>
 </body>
 </html>`,
@@ -1554,7 +1554,7 @@ class ReaderInstance {
 
 	_setSemanticSnapshotFontSize(doc) {
 		doc?.documentElement?.style.setProperty(
-			'--juris-lit-note-font-size',
+			'--citate-note-font-size',
 			this._getSemanticSnapshotNoteFontSize()
 		);
 	}
@@ -1583,7 +1583,7 @@ class ReaderInstance {
 			this._injectCSS(
 				doc,
 				ReaderInstance.SEMANTIC_SNAPSHOT_CSS,
-				"juris-lit-semantic-snapshot-css"
+				"citate-semantic-snapshot-css"
 			);
 		}
 		catch (e) {
@@ -2369,50 +2369,50 @@ class ReaderPreview extends ReaderInstance {
 			overflow-anchor: none;
 		}
 
-		html.juris-lit-semantic-snapshot-preview {
+		html.citate-semantic-snapshot-preview {
 			min-width: 0 !important;
 		}
 
-		html.juris-lit-semantic-snapshot-preview body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) > .document {
-			width: var(--juris-lit-snapshot-layout-width, auto) !important;
+		html.citate-semantic-snapshot-preview body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document {
+			width: var(--citate-snapshot-layout-width, auto) !important;
 			max-width: none !important;
 		}
 
-		body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot),
-		body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) * {
+		body:is(.citate-semantic-snapshot, .westlaw-snapshot),
+		body:is(.citate-semantic-snapshot, .westlaw-snapshot) * {
 			pointer-events: auto !important;
 			user-select: text !important;
 		}
 
-		body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) #annotation-overlay,
-		body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) #annotation-overlay * {
+		body:is(.citate-semantic-snapshot, .westlaw-snapshot) #annotation-overlay,
+		body:is(.citate-semantic-snapshot, .westlaw-snapshot) #annotation-overlay * {
 			pointer-events: none !important;
 		}
 
-		body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) > .document {
+		body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document {
 			box-sizing: border-box;
 			margin-inline: 0 !important;
 			padding-inline: .5rem !important;
 		}
 
-		body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot).juris-lit-condensed-snapshot .documentHeader,
-		body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot).juris-lit-condensed-snapshot .juris-lit-condensed-hidden {
+		body:is(.citate-semantic-snapshot, .westlaw-snapshot).citate-condensed-snapshot .documentHeader,
+		body:is(.citate-semantic-snapshot, .westlaw-snapshot).citate-condensed-snapshot .citate-condensed-hidden {
 			display: none !important;
 		}
 
-		body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot).juris-lit-condensed-snapshot > .document {
+		body:is(.citate-semantic-snapshot, .westlaw-snapshot).citate-condensed-snapshot > .document {
 			padding-block-start: 0 !important;
 		}
 
-		body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot).juris-lit-condensed-snapshot > .document > .opinion:first-of-type {
+		body:is(.citate-semantic-snapshot, .westlaw-snapshot).citate-condensed-snapshot > .document > .opinion:first-of-type {
 			margin-block-start: 0 !important;
 		}
 
-		body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot).juris-lit-condensed-snapshot > .document > .opinion:first-of-type > [data-juris-lit-condensed-head]:first-of-type {
+		body:is(.citate-semantic-snapshot, .westlaw-snapshot).citate-condensed-snapshot > .document > .opinion:first-of-type > [data-citate-condensed-head]:first-of-type {
 			margin-block-start: 0 !important;
 		}
 
-		body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .juris-lit-snapshot-omission {
+		body:is(.citate-semantic-snapshot, .westlaw-snapshot) .citate-snapshot-omission {
 			display: block;
 			box-sizing: border-box;
 			width: 100%;
@@ -2429,13 +2429,13 @@ class ReaderPreview extends ReaderInstance {
 			text-align: center;
 		}
 
-		body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .juris-lit-snapshot-reveal {
-			animation: juris-lit-snapshot-reveal 180ms ease-out both;
+		body:is(.citate-semantic-snapshot, .westlaw-snapshot) .citate-snapshot-reveal {
+			animation: citate-snapshot-reveal 180ms ease-out both;
 			transform-origin: top center;
 			will-change: filter, opacity, transform;
 		}
 
-		@keyframes juris-lit-snapshot-reveal {
+		@keyframes citate-snapshot-reveal {
 			from {
 				filter: blur(2px);
 				opacity: .28;
@@ -2453,16 +2453,16 @@ class ReaderPreview extends ReaderInstance {
 			overflow-x: hidden;
 		}
 
-		body.juris-lit-note-preview {
+		body.citate-note-preview {
 			box-sizing: border-box;
 			margin: 0;
 			padding: 12px;
-			font-size: var(--juris-lit-note-font-size, 14px);
+			font-size: var(--citate-note-font-size, 14px);
 			line-height: 1.45;
 			user-select: text !important;
 		}
 
-		body.juris-lit-note-preview > .document {
+		body.citate-note-preview > .document {
 			box-sizing: border-box;
 			max-width: none;
 			margin: 0;
@@ -2688,7 +2688,7 @@ class ReaderPreview extends ReaderInstance {
 			return false;
 		}
 		finally {
-			let message = `Juris-Lit snapshot preview swap: `
+			let message = `Citate snapshot preview swap: `
 				+ `fromItemID=${previousItemID}, `
 				+ `fromKey=${previousItemKey}, `
 				+ `toItemID=${itemID}, `
@@ -2707,7 +2707,7 @@ class ReaderPreview extends ReaderInstance {
 				+ `total=${Date.now() - started}ms, `
 				+ `success=${success}`;
 			Zotero.debug(message, 5);
-			Zotero.JurisLitPerfLog?.write(message);
+			Zotero.CitatePerfLog?.write(message);
 		}
 	}
 
@@ -2876,7 +2876,7 @@ class ReaderPreview extends ReaderInstance {
 		if (!this._isSemanticSnapshotDocument(doc)) {
 			return;
 		}
-		if (event.target?.closest?.('.juris-lit-snapshot-omission')) {
+		if (event.target?.closest?.('.citate-snapshot-omission')) {
 			return;
 		}
 		event.stopImmediatePropagation();
@@ -2901,10 +2901,10 @@ class ReaderPreview extends ReaderInstance {
 				overlay.style.pointerEvents = '';
 			}
 		}
-		if (target.classList?.contains('juris-lit-snapshot-omission')) {
+		if (target.classList?.contains('citate-snapshot-omission')) {
 			target = this._getSnapshotOmittedBlockForMarker(target) || target;
 		}
-		let annotationTarget = target.closest?.('[data-juris-lit-annotation], [id^="wl-annotation-"]');
+		let annotationTarget = target.closest?.('[data-citate-annotation], [id^="wl-annotation-"]');
 		target = this._snapshotCondensedBlock(annotationTarget || target);
 		let selector = this._getSnapshotSelectorForElement(target);
 		return selector ? {
@@ -2963,23 +2963,32 @@ class ReaderPreview extends ReaderInstance {
 			let availableWidth = Math.max(1, previewWidth - padding);
 			let layoutWidth = Math.min(defaultWidth, Math.max(minReflowWidth, availableWidth));
 			let scale = Math.min(1, availableWidth / layoutWidth);
-			root.classList.add('juris-lit-semantic-snapshot-preview');
-			root.style.setProperty('--juris-lit-snapshot-layout-width', `${layoutWidth}px`);
+			root.classList.add('citate-semantic-snapshot-preview');
+			root.style.setProperty('--citate-snapshot-layout-width', `${layoutWidth}px`);
 			// Use the snapshot reader's scale path so annotation rects and text share coordinates.
 			root.style.setProperty('--scale', String(scale));
 			return;
 		}
 
-		root.classList.remove('juris-lit-semantic-snapshot-preview');
-		root.style.removeProperty('--juris-lit-snapshot-layout-width');
-		this._snapshotPreviewContentBounds ||= this._getSnapshotPreviewContentBounds(win);
-		let fitWidth = this._snapshotPreviewContentBounds.width + padding * 2;
+		root.classList.remove('citate-semantic-snapshot-preview');
+		root.style.removeProperty('--citate-snapshot-layout-width');
+		this._snapshotPreviewContentBounds = this._getSnapshotPreviewContentBounds(win);
+		let fitWidth = this._getSnapshotPreviewFitWidth(win, this._snapshotPreviewContentBounds, padding);
 		if (fitWidth > 0) {
 			let scale = Math.min(1, previewWidth / fitWidth);
 			// Use the snapshot reader's scale path so annotation rects and text share coordinates.
 			root.style.setProperty('--scale', String(scale));
+			this._resetSnapshotPreviewHorizontalScroll(win);
 		}
 	};
+
+	refreshSnapshotPreviewLayout() {
+		if (this._type !== "snapshot" || this._item?.isNote?.()) {
+			return;
+		}
+		this.updateSnapshotAttr();
+		this._internalReader?._primaryView?._handleViewUpdate(false);
+	}
 
 	_handleSnapshotPreviewBlur = () => {
 		if (!this._snapshotPreviewExpanded) {
@@ -3007,9 +3016,9 @@ class ReaderPreview extends ReaderInstance {
 		this.updateSnapshotAttr();
 		this._internalReader?._primaryView?._handleViewUpdate(false);
 		if (started && this._isSemanticSnapshotDocument(win.document)) {
-			let message = `Juris-Lit semantic snapshot preview refresh took ${Date.now() - started}ms`;
+			let message = `Citate semantic snapshot preview refresh took ${Date.now() - started}ms`;
 			Zotero.debug(message, 5);
-			Zotero.JurisLitPerfLog?.write(message);
+			Zotero.CitatePerfLog?.write(message);
 		}
 	}
 
@@ -3040,8 +3049,8 @@ class ReaderPreview extends ReaderInstance {
 				.map(block => block.closest?.('.opinion'))
 				.filter(Boolean)
 		);
-		for (let head of doc.querySelectorAll('[data-juris-lit-condensed-head]')) {
-			let kind = head.getAttribute('data-juris-lit-condensed-head');
+		for (let head of doc.querySelectorAll('[data-citate-condensed-head]')) {
+			let kind = head.getAttribute('data-citate-condensed-head');
 			let opinion = head.closest('.opinion');
 			if (kind === 'opinion-author' && opinion && !includedOpinions.has(opinion)) {
 				continue;
@@ -3054,11 +3063,11 @@ class ReaderPreview extends ReaderInstance {
 		}
 
 		for (let block of blocks) {
-			block.classList.toggle('juris-lit-condensed-hidden', !keptBlocks.has(block));
+			block.classList.toggle('citate-condensed-hidden', !keptBlocks.has(block));
 		}
 
 		this._insertSnapshotOmissionMarkers(doc, blocks, keptBlocks);
-		body.classList.add('juris-lit-condensed-snapshot');
+		body.classList.add('citate-condensed-snapshot');
 	}
 
 	_clearSnapshotPreviewMode(doc, { preserveExpansionAnchor = false } = {}) {
@@ -3066,18 +3075,18 @@ class ReaderPreview extends ReaderInstance {
 		if (!body) {
 			return;
 		}
-		body.classList.remove('juris-lit-condensed-snapshot');
-		for (let elem of doc.querySelectorAll('.juris-lit-condensed-hidden')) {
-			elem.classList.remove('juris-lit-condensed-hidden');
+		body.classList.remove('citate-condensed-snapshot');
+		for (let elem of doc.querySelectorAll('.citate-condensed-hidden')) {
+			elem.classList.remove('citate-condensed-hidden');
 		}
-		for (let elem of doc.querySelectorAll('.juris-lit-snapshot-omission')) {
+		for (let elem of doc.querySelectorAll('.citate-snapshot-omission')) {
 			elem.remove();
 		}
-		for (let elem of doc.querySelectorAll('.juris-lit-snapshot-reveal')) {
-			elem.classList.remove('juris-lit-snapshot-reveal');
+		for (let elem of doc.querySelectorAll('.citate-snapshot-reveal')) {
+			elem.classList.remove('citate-snapshot-reveal');
 		}
 		if (!preserveExpansionAnchor) {
-			for (let elem of doc.querySelectorAll('.juris-lit-snapshot-expansion-anchor')) {
+			for (let elem of doc.querySelectorAll('.citate-snapshot-expansion-anchor')) {
 				elem.remove();
 			}
 		}
@@ -3148,17 +3157,17 @@ class ReaderPreview extends ReaderInstance {
 		}
 
 		this._snapshotPreviewCondensedBlocks = Array.from(doc.querySelectorAll(
-			'body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) > .document h1, '
-			+ 'body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) > .document h2, '
-			+ 'body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) > .document h3, '
-			+ 'body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) > .document h4, '
-			+ 'body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) > .document h5, '
-			+ 'body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) > .document h6, '
-			+ 'body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) > .document p, '
-			+ 'body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) > .document blockquote, '
-			+ 'body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) > .document li, '
-			+ 'body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) > .document .footnote'
-		)).filter(block => !block.closest('.documentHeader, .juris-lit-snapshot-omission'));
+			'body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document h1, '
+			+ 'body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document h2, '
+			+ 'body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document h3, '
+			+ 'body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document h4, '
+			+ 'body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document h5, '
+			+ 'body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document h6, '
+			+ 'body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document p, '
+			+ 'body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document blockquote, '
+			+ 'body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document li, '
+			+ 'body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document .footnote'
+		)).filter(block => !block.closest('.documentHeader, .citate-snapshot-omission'));
 		this._snapshotPreviewCondensedBlocksDocument = doc;
 		return this._snapshotPreviewCondensedBlocks;
 	}
@@ -3310,8 +3319,8 @@ class ReaderPreview extends ReaderInstance {
 			if (!block.isConnected) {
 				continue;
 			}
-			block.classList.add('juris-lit-snapshot-reveal');
-			let clear = () => block.classList.remove('juris-lit-snapshot-reveal');
+			block.classList.add('citate-snapshot-reveal');
+			let clear = () => block.classList.remove('citate-snapshot-reveal');
 			block.addEventListener('animationend', clear, { once: true });
 			win.setTimeout(clear, 320);
 		}
@@ -3341,7 +3350,7 @@ class ReaderPreview extends ReaderInstance {
 	_createSnapshotOmissionMarker(doc) {
 		let marker = doc.createElement('button');
 		marker.type = 'button';
-		marker.className = 'juris-lit-snapshot-omission';
+		marker.className = 'citate-snapshot-omission';
 		marker.textContent = '* * *';
 		marker.setAttribute('aria-label', 'Show full snapshot');
 		marker.addEventListener('click', (event) => {
@@ -3357,7 +3366,7 @@ class ReaderPreview extends ReaderInstance {
 		let previousBlock = this._getSnapshotExpansionPreviousBlock(marker);
 		let previousRect = previousBlock?.getBoundingClientRect();
 		let sentinel = marker.ownerDocument.createElement('span');
-		sentinel.className = 'juris-lit-snapshot-expansion-anchor';
+		sentinel.className = 'citate-snapshot-expansion-anchor';
 		sentinel.setAttribute('aria-hidden', 'true');
 		sentinel.style.cssText = 'display:block;height:0;margin:0;padding:0;border:0;overflow:hidden;pointer-events:none;';
 		marker.parentElement?.insertBefore(sentinel, marker);
@@ -3372,7 +3381,7 @@ class ReaderPreview extends ReaderInstance {
 	_getSnapshotOmittedBlocksForMarker(marker, limit = Infinity) {
 		let blocks = [];
 		let node = marker.nextElementSibling;
-		while (node?.classList.contains('juris-lit-condensed-hidden')
+		while (node?.classList.contains('citate-condensed-hidden')
 				&& blocks.length < limit) {
 			blocks.push(node);
 			node = node.nextElementSibling;
@@ -3383,9 +3392,9 @@ class ReaderPreview extends ReaderInstance {
 	_getSnapshotExpansionPreviousBlock(marker) {
 		let node = marker.previousElementSibling;
 		while (node) {
-			if (!node.classList.contains('juris-lit-condensed-hidden')
-					&& !node.classList.contains('juris-lit-snapshot-omission')
-					&& !node.classList.contains('juris-lit-snapshot-expansion-anchor')
+			if (!node.classList.contains('citate-condensed-hidden')
+					&& !node.classList.contains('citate-snapshot-omission')
+					&& !node.classList.contains('citate-snapshot-expansion-anchor')
 					&& node.getBoundingClientRect().height > 0) {
 				return node;
 			}
@@ -3398,7 +3407,7 @@ class ReaderPreview extends ReaderInstance {
 			if (!(block.compareDocumentPosition(marker) & Node.DOCUMENT_POSITION_FOLLOWING)) {
 				continue;
 			}
-			if (block.classList.contains('juris-lit-condensed-hidden')
+			if (block.classList.contains('citate-condensed-hidden')
 					|| block.getBoundingClientRect().height <= 0) {
 				continue;
 			}
@@ -3440,7 +3449,7 @@ class ReaderPreview extends ReaderInstance {
 	_isSemanticSnapshotDocument(doc) {
 		let body = doc?.body;
 		return !!body
-			&& (body.classList.contains('juris-lit-semantic-snapshot')
+			&& (body.classList.contains('citate-semantic-snapshot')
 				|| body.classList.contains('westlaw-snapshot'));
 	}
 
@@ -3450,19 +3459,19 @@ class ReaderPreview extends ReaderInstance {
 		}
 		let doc = win.document;
 		let root = doc.documentElement;
-		let hadSemanticPreview = root.classList.contains('juris-lit-semantic-snapshot-preview');
-		let previousLayoutWidth = root.style.getPropertyValue('--juris-lit-snapshot-layout-width');
-		root.classList.remove('juris-lit-semantic-snapshot-preview');
-		root.style.removeProperty('--juris-lit-snapshot-layout-width');
+		let hadSemanticPreview = root.classList.contains('citate-semantic-snapshot-preview');
+		let previousLayoutWidth = root.style.getPropertyValue('--citate-snapshot-layout-width');
+		root.classList.remove('citate-semantic-snapshot-preview');
+		root.style.removeProperty('--citate-snapshot-layout-width');
 		try {
 			this._snapshotPreviewDefaultWidth = this._getSnapshotPreviewContentBounds(win).width;
 		}
 		finally {
 			if (hadSemanticPreview) {
-				root.classList.add('juris-lit-semantic-snapshot-preview');
+				root.classList.add('citate-semantic-snapshot-preview');
 			}
 			if (previousLayoutWidth) {
-				root.style.setProperty('--juris-lit-snapshot-layout-width', previousLayoutWidth);
+				root.style.setProperty('--citate-snapshot-layout-width', previousLayoutWidth);
 			}
 		}
 		return this._snapshotPreviewDefaultWidth || 1024;
@@ -3475,7 +3484,7 @@ class ReaderPreview extends ReaderInstance {
 		root.style.setProperty('--scale', '1');
 		try {
 			let candidates = Array.from(doc.querySelectorAll(
-				'body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) > .document'
+				'body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document'
 			));
 			if (!candidates.length) {
 				candidates = Array.from(doc.body?.children || []).filter((elem) => {
@@ -3499,12 +3508,12 @@ class ReaderPreview extends ReaderInstance {
 			}).filter(rect => rect.width > 0 && rect.height > 0);
 
 			if (!bounds.length) {
-				return { left: 0, width: 1024 };
+				return { left: 0, right: 1024, width: 1024 };
 			}
 
 			let left = Math.min(...bounds.map(rect => rect.left));
 			let right = Math.max(...bounds.map(rect => rect.right));
-			return { left, width: Math.max(1, right - left) };
+			return { left, right, width: Math.max(1, right - left) };
 		}
 		finally {
 			if (previousScale) {
@@ -3514,6 +3523,51 @@ class ReaderPreview extends ReaderInstance {
 				root.style.removeProperty('--scale');
 			}
 		}
+	}
+
+	_getSnapshotPreviewFitWidth(win, bounds, padding) {
+		let doc = win.document;
+		let root = doc.documentElement;
+		let body = doc.body;
+		let previousScale = root.style.getPropertyValue('--scale');
+		root.style.setProperty('--scale', '1');
+		try {
+			let layoutWidth = Math.max(
+				bounds.width || 0,
+				bounds.right || 0,
+				root.scrollWidth || 0,
+				root.offsetWidth || 0,
+				root.clientWidth || 0,
+				body?.scrollWidth || 0,
+				body?.offsetWidth || 0,
+				body?.clientWidth || 0,
+				win.innerWidth || 0
+			);
+			return Math.max(1, layoutWidth + padding * 2);
+		}
+		finally {
+			if (previousScale) {
+				root.style.setProperty('--scale', previousScale);
+			}
+			else {
+				root.style.removeProperty('--scale');
+			}
+		}
+	}
+
+	_resetSnapshotPreviewHorizontalScroll(win) {
+		let scroller = win.document.scrollingElement || win.document.documentElement;
+		if (!win.scrollX && !scroller?.scrollLeft) {
+			return;
+		}
+		if (scroller) {
+			scroller.scrollLeft = 0;
+		}
+		win.scrollTo({
+			left: 0,
+			top: scroller?.scrollTop ?? win.scrollY,
+			behavior: 'instant'
+		});
 	}
 
 	updateEPUBAttr() {

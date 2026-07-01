@@ -499,10 +499,10 @@ Zotero.Server.Connector.SaveAttachment.prototype = {
 			return [200, 'text/plain', 'Library files are not editable.'];
 		}
 
-		let allowJurisLitRawHTML = Zotero.jurisLitRawHTMLAttachments && metadata.jurisLitRawHTML;
-		if (metadata.jurisLitRawHTML) {
-			Zotero.debug('[Juris-Lit Raw HTML] /connector/saveAttachment received: ' + JSON.stringify({
-				enabled: !!Zotero.jurisLitRawHTMLAttachments,
+		let allowCitateRawHTML = Zotero.citateRawHTMLAttachments && metadata.citateRawHTML;
+		if (metadata.citateRawHTML) {
+			Zotero.debug('[Citate Raw HTML] /connector/saveAttachment received: ' + JSON.stringify({
+				enabled: !!Zotero.citateRawHTMLAttachments,
 				sessionID,
 				parentItemID: metadata.parentItemID,
 				filename: metadata.filename,
@@ -513,15 +513,15 @@ Zotero.Server.Connector.SaveAttachment.prototype = {
 
 		// Save attachment based on provided parent id from stream
 		let parentItem = session.getItemByConnectorKey(metadata.parentItemID);
-		if (!parentItem && allowJurisLitRawHTML) {
+		if (!parentItem && allowCitateRawHTML) {
 			let sessionItems = Object.values(session._items || {});
 			if (sessionItems.length == 1) {
 				parentItem = sessionItems[0];
 			}
 		}
 		if (!parentItem) {
-			if (metadata.jurisLitRawHTML) {
-				Zotero.debug('[Juris-Lit Raw HTML] Parent item not found for connector key: ' + metadata.parentItemID, 1);
+			if (metadata.citateRawHTML) {
+				Zotero.debug('[Citate Raw HTML] Parent item not found for connector key: ' + metadata.parentItemID, 1);
 			}
 			return [400, "application/json", JSON.stringify({
 				error: "PARENT_ITEM_NOT_FOUND",
@@ -536,16 +536,16 @@ Zotero.Server.Connector.SaveAttachment.prototype = {
 				contentType: requestData.headers['Content-Type'],
 				stream: requestData.data,
 				byteCount: requestData.headers['Content-Length'],
-				filename: allowJurisLitRawHTML && metadata.filename ? metadata.filename : undefined,
-				skipFullText: allowJurisLitRawHTML,
+				filename: allowCitateRawHTML && metadata.filename ? metadata.filename : undefined,
+				skipFullText: allowCitateRawHTML,
 			});
-			if (metadata.jurisLitRawHTML) {
-				Zotero.debug('[Juris-Lit Raw HTML] /connector/saveAttachment succeeded for parent item ' + parentItem.id, 1);
+			if (metadata.citateRawHTML) {
+				Zotero.debug('[Citate Raw HTML] /connector/saveAttachment succeeded for parent item ' + parentItem.id, 1);
 			}
 		}
 		catch (e) {
-			if (metadata.jurisLitRawHTML) {
-				Zotero.debug('[Juris-Lit Raw HTML] /connector/saveAttachment failed: ' + e, 1);
+			if (metadata.citateRawHTML) {
+				Zotero.debug('[Citate Raw HTML] /connector/saveAttachment failed: ' + e, 1);
 			}
 			throw e;
 		}
@@ -1129,7 +1129,7 @@ Zotero.Server.Connector.Ping.prototype = {
 	init: async function (req) {
 		if (req.method == 'GET') {
 			return [200, "text/html", '<!DOCTYPE html><html>'
-				+ '<body>Zotero is running</body></html>'];
+				+ '<body>Citate is running</body></html>'];
 		} else {
 			// Store the active URL so it can be used for site-specific Quick Copy
 			if (req.data.activeURL) {
@@ -1149,7 +1149,7 @@ Zotero.Server.Connector.Ping.prototype = {
 					googleDocsAddAnnotationEnabled: true,
 					canUserAddNote: true,
 					googleDocsCitationExplorerEnabled: false,
-					jurisLitRawHTMLAttachments: !!Zotero.jurisLitRawHTMLAttachments,
+					citateRawHTMLAttachments: !!Zotero.citateRawHTMLAttachments,
 					translatorsHash,
 					sortedTranslatorHash
 				}

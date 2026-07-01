@@ -547,7 +547,7 @@ Zotero.Server.RequestHandler.prototype._requestFinished = function (responseBody
 
 Zotero.Server.RequestHandler.prototype._cancelResponse = function () {
 	// Close the connection without sending anything back, so web content can't
-	// get any information about whether Zotero is running.
+	// get any information about whether Citate is running.
 	//
 	// This causes fetch() to throw a TypeError with the message
 	// "NetworkError when attempting to fetch resource.", exactly the same as

@@ -1246,7 +1246,7 @@ describe("Zotero.Translate", function () {
 			assert.isTrue(await attachment.fileExists());
 		});
 		
-		it("should round-trip collections via Zotero RDF", async function () {
+		it("should round-trip collections via Citate RDF", async function () {
 			this.timeout(60000);
 			await resetDB();
 			
@@ -1284,7 +1284,7 @@ describe("Zotero.Translate", function () {
 				exportFileData: true,
 				exportNotes: true
 			});
-			translation.setTranslator('14763d24-8ba0-45df-8f52-b8d1108e7ac9'); // Zotero RDF
+			translation.setTranslator('14763d24-8ba0-45df-8f52-b8d1108e7ac9'); // Citate RDF
 			await translation.translate();
 			
 			// Export top-most collection
@@ -1295,7 +1295,7 @@ describe("Zotero.Translate", function () {
 				exportFileData: true,
 				exportNotes: true
 			});
-			translation.setTranslator('14763d24-8ba0-45df-8f52-b8d1108e7ac9'); // Zotero RDF
+			translation.setTranslator('14763d24-8ba0-45df-8f52-b8d1108e7ac9'); // Citate RDF
 			await translation.translate();
 			
 			async function check(file, mode) {
@@ -1648,7 +1648,7 @@ describe("Zotero.Translate", function () {
 				await Zotero.DB.queryAsync(
 					"REPLACE INTO settings (setting, key, value) VALUES (?, ?, ?)",
 					[
-						'jurisLitReadingDocument',
+						'citateReadingDocument',
 						`${existingItem.libraryID}/${existingItem.key}`,
 						JSON.stringify({ type: "note", key: note.key })
 					]
@@ -1684,7 +1684,7 @@ describe("Zotero.Translate", function () {
 				assert.notInclude(note.getNote(), newSnapshot.key);
 				let readingDocument = JSON.parse(await Zotero.DB.valueQueryAsync(
 					"SELECT value FROM settings WHERE setting=? AND key=?",
-					['jurisLitReadingDocument', `${existingItem.libraryID}/${existingItem.key}`]
+					['citateReadingDocument', `${existingItem.libraryID}/${existingItem.key}`]
 				));
 				assert.deepEqual(readingDocument, { type: "snapshot", key: newSnapshot.key });
 				assert.equal(existingItem.numAttachments(true), 1);
@@ -2563,7 +2563,7 @@ describe("Zotero.Translate.ItemGetter", function () {
 			var exportDir = OS.Path.join(tmpDir, 'export');
 			translation.setLocation(Zotero.File.pathToFile(exportDir));
 			translation.setItems([item]);
-			translation.setTranslator('14763d24-8ba0-45df-8f52-b8d1108e7ac9'); // Zotero RDF
+			translation.setTranslator('14763d24-8ba0-45df-8f52-b8d1108e7ac9'); // Citate RDF
 			translation.setDisplayOptions({
 				exportFileData: true
 			});
@@ -2583,7 +2583,7 @@ describe("Zotero.Translate.ItemGetter", function () {
 			var exportDir = OS.Path.join(tmpDir, 'export');
 			translation.setLocation(Zotero.File.pathToFile(exportDir));
 			translation.setItems([item]);
-			translation.setTranslator('14763d24-8ba0-45df-8f52-b8d1108e7ac9'); // Zotero RDF
+			translation.setTranslator('14763d24-8ba0-45df-8f52-b8d1108e7ac9'); // Citate RDF
 			translation.setDisplayOptions({
 				exportFileData: true
 			});
@@ -2606,7 +2606,7 @@ describe("Zotero.Translate.ItemGetter", function () {
 			var exportDir = OS.Path.join(tmpDir, 'export');
 			translation.setLocation(Zotero.File.pathToFile(exportDir));
 			translation.setItems([attachment]);
-			translation.setTranslator('14763d24-8ba0-45df-8f52-b8d1108e7ac9'); // Zotero RDF
+			translation.setTranslator('14763d24-8ba0-45df-8f52-b8d1108e7ac9'); // Citate RDF
 			translation.setDisplayOptions({
 				exportFileData: true
 			});

@@ -366,7 +366,7 @@
 		"string": "Introduction"
 	},
 	"import-source-file.label": {
-		"string": "A file (BibTeX, RIS, Zotero RDF, etc.)"
+		"string": "A file (BibTeX, RIS, Citate RDF, etc.)"
 	},
 	"import-source-folder.label": {
 		"string": "A folder of PDFs or other files"
@@ -432,7 +432,7 @@
 		"string": "{numRelinked, plural, =0 {No items were relinked} one {One item was relinked} other {{ numRelinked } items were relinked}}"
 	},
 	"import-mendeley-encrypted": {
-		"string": "The selected Mendeley database cannot be read, likely because it is encrypted. See <a data-l10n-name=\"mendeley-import-kb\">How do I import a Mendeley library into Zotero?</a> for more information."
+		"string": "The selected Mendeley database cannot be read, likely because it is encrypted. See <a data-l10n-name=\"mendeley-import-kb\">How do I import a Mendeley library into Citate?</a> for more information."
 	},
 	"file-interface-import-error-translator": {
 		"string": "An error occurred importing the selected file with “{ translator }”. Please ensure that the file is valid and try again."
@@ -918,7 +918,7 @@
 		"string": "Log In"
 	},
 	"account-not-logged-in-text": {
-		"string": "Log in to your Zotero account to sync your data."
+		"string": "Log in to your Citate account to sync your data."
 	},
 	"account-error-login-session-expired": {
 		"string": "Your login session has expired. Please try again."
@@ -1134,7 +1134,7 @@
 		"string": "Paste and Search"
 	},
 	"mac-word-plugin-install-message": {
-		"string": "Zotero needs access to Word data to install the Word plugin."
+		"string": "Citate needs access to Word data to install the Word plugin."
 	},
 	"mac-word-plugin-install-action-button.label": {
 		"string": "Install Word plugin"

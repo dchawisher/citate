@@ -194,7 +194,7 @@ Zotero.Translate.ItemSaver.prototype = {
 
 		try {
 			let { autoMergeTranslatedItems } = ChromeUtils.importESModule(
-				"chrome://zotero/content/jurisLitAutoMerge.mjs"
+				"chrome://zotero/content/citateAutoMerge.mjs"
 			);
 			items = await autoMergeTranslatedItems(items);
 		}
@@ -237,7 +237,7 @@ Zotero.Translate.ItemSaver.prototype = {
 			return false;
 		}
 		let { replaceMatchingWestlawSnapshots } = ChromeUtils.importESModule(
-			"chrome://zotero/content/jurisLitAutoMerge.mjs"
+			"chrome://zotero/content/citateAutoMerge.mjs"
 		);
 		await replaceMatchingWestlawSnapshots(parentItemID, newAttachment);
 		return newAttachment;

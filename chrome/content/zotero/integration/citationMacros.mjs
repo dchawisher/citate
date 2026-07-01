@@ -14,7 +14,7 @@ import {
 
 const CORE_FIELD_NAMES = new Set(["id", "type"]);
 
-export const JurisLitCitationMacros = {
+export const CitateCitationMacros = {
 	async init() {
 		await this.ensureSeeded();
 	},

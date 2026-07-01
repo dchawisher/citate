@@ -230,7 +230,7 @@ import-window =
 import-where-from = Hvor ønsker du å importere fra?
 import-online-intro-title = Introduksjon
 import-source-file =
-    .label = En fil (BibTeX, RIS, Zotero RDF, etc.)
+    .label = En fil (BibTeX, RIS, Citate RDF, etc.)
 import-source-folder =
     .label = En mappe med PDF-filer eller andre filer
 import-source-online =
@@ -271,7 +271,7 @@ file-interface-items-were-relinked =
         [one] Ett elementer ble koblet sammen
        *[other] { $numRelinked } elementer ble koblet sammen
     }
-import-mendeley-encrypted = Den valgte Mendeley-databasen kan ikke leses, sannsynligvis fordi den er kryptert. Se  <a data-l10n-name="mendeley-import-kb">How do I import a Mendeley library into Zotero? (Engelsk)</a> for mer informasjon.
+import-mendeley-encrypted = Den valgte Mendeley-databasen kan ikke leses, sannsynligvis fordi den er kryptert. Se  <a data-l10n-name="mendeley-import-kb">How do I import a Mendeley library into Citate? (Engelsk)</a> for mer informasjon.
 file-interface-import-error-translator = Det oppstod en feil ved import av den valgte filen med "{ $translator }". Kontroller at filen er gyldig, og prøv på nytt.
 import-online-intro = I neste trinn blir du bedt om å logge inn på { $targetAppOnline } og gi { -app-name } tilgang. Dette er nødvendig for å importere { $targetApp }-biblioteket ditt til { -app-name }.
 import-online-intro2 = { -app-name } vil aldri se eller lagre passordet ditt { $targetApp }.
@@ -315,7 +315,7 @@ rtfScan-style-page = Dokument formatering
 rtfScan-format-page = Formaterer henvisninger
 rtfScan-format-page-description = { -app-name } behandler og formaterer RTF-filen din. Vennligst vær tålmodig.
 rtfScan-complete-page = RTF skann komplett
-rtfScan-complete-page-description = Zotero har nå gått gjennom dokumentet ditt. Sjekk at det er korrekt formatert.
+rtfScan-complete-page-description = Citate har nå gått gjennom dokumentet ditt. Sjekk at det er korrekt formatert.
 rtfScan-action-find-match =
     .title = Velg matchende element
 rtfScan-action-accept-match =
@@ -605,7 +605,7 @@ attachment-preview-placeholder = Intet vedlegg å forhåndsvise
 attachment-rename-from-parent =
     .tooltiptext = Endre navn på fil for å samsvare med overordnet element
 account-log-in = Logg inn
-account-not-logged-in-text = Logg inn på Zotero-kontoen din for å synkronisere dataene dine.
+account-not-logged-in-text = Logg inn på Citate-kontoen din for å synkronisere dataene dine.
 account-error-login-session-expired = Påloggingsøkten din har utløpt. Prøv på nytt.
 toggle-preview =
     .label =
@@ -757,7 +757,7 @@ post-upgrade-done =
     .label = { general-done }
 text-action-paste-and-search =
     .label = Lim inn og søk
-mac-word-plugin-install-message = Zotero trenger tilgang til Word-data for å installere Word-programtillegget.
+mac-word-plugin-install-message = Citate trenger tilgang til Word-data for å installere Word-programtillegget.
 mac-word-plugin-install-action-button =
     .label = Installer Word-programtillegget
 mac-word-plugin-install-remind-later-button =

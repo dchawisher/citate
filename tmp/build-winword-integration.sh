@@ -5,8 +5,6 @@ configuration="${1:-Release}"
 platform="${2:-x64}"
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-solution_dir="$repo_root/app/modules/zotero-word-for-windows-integration/build/zoteroWinWordIntegration"
-solution_dir_win="$(wslpath -w "$solution_dir")"
 bat="$repo_root/tmp/build-winword-integration.cmd"
 bat_win="$(wslpath -w "$bat")"
 
@@ -35,7 +33,8 @@ setlocal
 set "CONFIGURATION=$configuration"
 set "PLATFORM=$platform"
 set "DEV_ARCH=$dev_arch"
-set "SOLUTION_DIR=$solution_dir_win"
+for %%I in ("%~dp0..") do set "REPO_ROOT=%%~fI"
+set "SOLUTION_DIR=%REPO_ROOT%\app\modules\zotero-word-for-windows-integration\build\zoteroWinWordIntegration"
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
 
 if not exist "%VSWHERE%" (

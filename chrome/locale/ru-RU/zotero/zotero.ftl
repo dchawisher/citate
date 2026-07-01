@@ -232,7 +232,7 @@ import-window =
 import-where-from = Откуда вы хотите импортировать?
 import-online-intro-title = Введение
 import-source-file =
-    .label = Файл (BibTeX, RIS, Zotero RDF, etc.)
+    .label = Файл (BibTeX, RIS, Citate RDF, etc.)
 import-source-folder =
     .label = Каталог файлов PDF и прочих
 import-source-online =
@@ -273,7 +273,7 @@ file-interface-items-were-relinked =
         [one] One item was relinked
        *[other] { $numRelinked } items were relinked
     }
-import-mendeley-encrypted = The selected Mendeley database cannot be read, likely because it is encrypted. See <a data-l10n-name="mendeley-import-kb">How do I import a Mendeley library into Zotero?</a> for more information.
+import-mendeley-encrypted = The selected Mendeley database cannot be read, likely because it is encrypted. See <a data-l10n-name="mendeley-import-kb">How do I import a Mendeley library into Citate?</a> for more information.
 file-interface-import-error-translator = An error occurred importing the selected file with “{ $translator }”. Please ensure that the file is valid and try again.
 import-online-intro = In the next step you will be asked to log in to { $targetAppOnline } and grant { -app-name } access. This is necessary to import your { $targetApp } library into { -app-name }.
 import-online-intro2 = { -app-name } will never see or store your { $targetApp } password.
@@ -619,7 +619,7 @@ attachment-preview-placeholder = Нет вложений для предпрос
 attachment-rename-from-parent =
     .tooltiptext = Переименовать файл в соответствии с родительской записью
 account-log-in = Log In
-account-not-logged-in-text = Log in to your Zotero account to sync your data.
+account-not-logged-in-text = Log in to your Citate account to sync your data.
 account-error-login-session-expired = Your login session has expired. Please try again.
 toggle-preview =
     .label =
@@ -789,7 +789,7 @@ post-upgrade-done =
     .label = { general-done }
 text-action-paste-and-search =
     .label = Paste and Search
-mac-word-plugin-install-message = Zotero необходим доступ к данным Word для установки плагина для Word.
+mac-word-plugin-install-message = Citate необходим доступ к данным Word для установки плагина для Word.
 mac-word-plugin-install-action-button =
     .label = Установить плагин для Word
 mac-word-plugin-install-remind-later-button =

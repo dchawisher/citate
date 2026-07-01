@@ -230,7 +230,7 @@ import-window =
 import-where-from = Von wo aus möchten Sie importieren?
 import-online-intro-title = Einführung
 import-source-file =
-    .label = Einer Datei (BibTeX, RIS, Zotero RDF, etc.)
+    .label = Einer Datei (BibTeX, RIS, Citate RDF, etc.)
 import-source-folder =
     .label = Ein Ordner mit PDFs oder anderen Dateien
 import-source-online =
@@ -271,7 +271,7 @@ file-interface-items-were-relinked =
         [one] Ein Eintrag wurde erneut verknüpft
        *[other] { $numRelinked } Einträge wurden erneut verknüpft
     }
-import-mendeley-encrypted = Die ausgewählte Mendeley-Datenbank kann nicht gelesen werden, wahrscheinlich weil sie verschlüsselt ist. Lesen Sie <a data-l10n-name="mendeley-import-kb">How do I import a Mendeley library into Zotero? (Englisch)</a> für mehr Informationen.
+import-mendeley-encrypted = Die ausgewählte Mendeley-Datenbank kann nicht gelesen werden, wahrscheinlich weil sie verschlüsselt ist. Lesen Sie <a data-l10n-name="mendeley-import-kb">How do I import a Mendeley library into Citate? (Englisch)</a> für mehr Informationen.
 file-interface-import-error-translator = Beim Importieren der ausgewählten Datei mit „{ $translator }“ ist ein Fehler aufgetreten. Bitte überprüfen Sie, ob die Datei korrekt ist, und versuchen Sie es erneut.
 import-online-intro = Im nächsten Schritt werden Sie gebeten, sich in { $targetAppOnline } einzuloggen und { -app-name } Zugriff zu gewähren. Dies ist notwendig, um Ihre { $targetApp }-Bibliothek in { -app-name } zu importieren.
 import-online-intro2 = { -app-name } wird ihr { $targetApp }-Passwort niemals sehen oder speichern.
@@ -367,7 +367,7 @@ styleEditor-editor =
 styleEditor-preview =
     .aria-label = Vorschau
 publications-intro-page = Meine Veröffentlichungen
-publications-intro = Einträge, die Sie zu Meine Veröffentlichungen hinzufügen, werden auf Ihrer Profilseite auf Zotero.org angezeigt. Wenn Sie die Option "Dateien verfügbar machen" auswählen, werden die Dateianhänge unter der von Ihnen gewählten Lizenz öffentlich verfügbar gemacht. Fügen Sie nur Werke hinzu, die Sie selbst erstellt haben, und laden wählen Sie diese Option nur dann, wenn Sie zur Verbreitung der Dateien berechtigt sind und sie öffentlich verfügbar machen wollen.
+publications-intro = Einträge, die Sie zu Meine Veröffentlichungen hinzufügen, werden auf Ihrer Profilseite auf Citate.org angezeigt. Wenn Sie die Option "Dateien verfügbar machen" auswählen, werden die Dateianhänge unter der von Ihnen gewählten Lizenz öffentlich verfügbar gemacht. Fügen Sie nur Werke hinzu, die Sie selbst erstellt haben, und laden wählen Sie diese Option nur dann, wenn Sie zur Verbreitung der Dateien berechtigt sind und sie öffentlich verfügbar machen wollen.
 publications-include-checkbox-files =
     .label = Anhänge verfügbar machen
 publications-include-checkbox-notes =
@@ -605,7 +605,7 @@ attachment-preview-placeholder = Kein Anhang für die Vorschau
 attachment-rename-from-parent =
     .tooltiptext = Dateien nach übergeordnetem Eintrag umbenennen
 account-log-in = Log In
-account-not-logged-in-text = Log in to your Zotero account to sync your data.
+account-not-logged-in-text = Log in to your Citate account to sync your data.
 account-error-login-session-expired = Your login session has expired. Please try again.
 toggle-preview =
     .label =
@@ -757,7 +757,7 @@ post-upgrade-done =
     .label = { general-done }
 text-action-paste-and-search =
     .label = Einfügen und suchen
-mac-word-plugin-install-message = Zotero muss auf die Daten von Word zugreifen, um das Word-Plugin zu installieren.
+mac-word-plugin-install-message = Citate muss auf die Daten von Word zugreifen, um das Word-Plugin zu installieren.
 mac-word-plugin-install-action-button =
     .label = Word-Plugin installieren
 mac-word-plugin-install-remind-later-button =

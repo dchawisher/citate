@@ -62,7 +62,7 @@ describe("Zotero_File_Interface", function () {
     });
     
     
-	it('should import an item and snapshot from Zotero RDF', async function () {
+	it('should import an item and snapshot from Citate RDF', async function () {
 		var tmpDir = await getTempDirectory();
 		var rdfFile = OS.Path.join(tmpDir, 'test.rdf');
 		await OS.File.copy(OS.Path.join(getTestDataDirectory().path, 'book_and_snapshot.rdf'), rdfFile);

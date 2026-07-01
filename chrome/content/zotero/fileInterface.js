@@ -58,7 +58,7 @@ Zotero_File_Exporter.prototype.save = async function () {
 	let exportingNotes = false;
 	if (this.items) {
 		exportingNotes = this.items.every(item => item.isNote() || item.isAttachment());
-		// Keep only note export and Zotero RDF translators, if all items are notes or attachments
+		// Keep only note export and Citate RDF translators, if all items are notes or attachments
 		if (exportingNotes) {
 			translators = translators.filter((translator) => {
 				return (

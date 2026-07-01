@@ -25,8 +25,8 @@
 
 Zotero.Attachments = new function () {
 	const { HiddenBrowser } = ChromeUtils.importESModule("chrome://zotero/content/HiddenBrowser.mjs");
-	const JURIS_LIT_RAW_HTML_ATTACHMENT_TITLE = '[Juris-Lit Debug] Raw Page HTML';
-	const JURIS_LIT_RAW_HTML_ATTACHMENT_FILENAME_PREFIX = 'juris-lit-raw-page-html-';
+	const CITATE_RAW_HTML_ATTACHMENT_TITLE = '[Citate Debug] Raw Page HTML';
+	const CITATE_RAW_HTML_ATTACHMENT_FILENAME_PREFIX = 'citate-raw-page-html-';
 	
 	// Keep in sync with Zotero.Schema.integrityCheck() and this.linkModeToName()
 	this.LINK_MODE_IMPORTED_FILE = 0;
@@ -1075,38 +1075,38 @@ Zotero.Attachments = new function () {
 		return attachmentItem;
 	};
 
-	this.isJurisLitRawHTMLDebugAttachment = function (item) {
+	this.isCitateRawHTMLDebugAttachment = function (item) {
 		return item
 			&& item.isAttachment()
 			&& item.parentID
 			&& item.attachmentContentType == 'text/html'
-			&& item.attachmentPath?.startsWith(`storage:${JURIS_LIT_RAW_HTML_ATTACHMENT_FILENAME_PREFIX}`)
-			&& item.getField('title') == JURIS_LIT_RAW_HTML_ATTACHMENT_TITLE;
+			&& item.attachmentPath?.startsWith(`storage:${CITATE_RAW_HTML_ATTACHMENT_FILENAME_PREFIX}`)
+			&& item.getField('title') == CITATE_RAW_HTML_ATTACHMENT_TITLE;
 	};
 
-	this.getJurisLitRawHTMLDebugAttachmentIDs = async function () {
+	this.getCitateRawHTMLDebugAttachmentIDs = async function () {
 		let ids = await Zotero.DB.columnQueryAsync(
 			"SELECT itemID FROM itemAttachments "
 			+ "WHERE parentItemID IS NOT NULL AND contentType='text/html' AND path LIKE ?",
-			[`storage:${JURIS_LIT_RAW_HTML_ATTACHMENT_FILENAME_PREFIX}%`]
+			[`storage:${CITATE_RAW_HTML_ATTACHMENT_FILENAME_PREFIX}%`]
 		);
 		let items = await Zotero.Items.getAsync(ids);
-		return items.filter(item => this.isJurisLitRawHTMLDebugAttachment(item)).map(item => item.id);
+		return items.filter(item => this.isCitateRawHTMLDebugAttachment(item)).map(item => item.id);
 	};
 
-	this.deleteJurisLitRawHTMLDebugAttachments = async function () {
-		let ids = await this.getJurisLitRawHTMLDebugAttachmentIDs();
+	this.deleteCitateRawHTMLDebugAttachments = async function () {
+		let ids = await this.getCitateRawHTMLDebugAttachmentIDs();
 		if (ids.length) {
 			await Zotero.Items.erase(ids, { skipEditCheck: true });
 		}
 		return ids.length;
 	};
 
-	this.promptToDeleteJurisLitRawHTMLDebugAttachments = async function () {
-		let ids = await this.getJurisLitRawHTMLDebugAttachmentIDs();
+	this.promptToDeleteCitateRawHTMLDebugAttachments = async function () {
+		let ids = await this.getCitateRawHTMLDebugAttachmentIDs();
 		let index = Zotero.Prompt.confirm({
-			title: 'Delete Juris-Lit Raw HTML Attachments',
-			text: `Delete ${ids.length} Juris-Lit raw HTML debug attachment${ids.length == 1 ? '' : 's'} from this data directory? Only attachments with the exact Juris-Lit debug title and storage filename marker will be deleted.`,
+			title: 'Delete Citate Raw HTML Attachments',
+			text: `Delete ${ids.length} Citate raw HTML debug attachment${ids.length == 1 ? '' : 's'} from this data directory? Only attachments with the exact Citate debug title and storage filename marker will be deleted.`,
 			button0: 'Delete',
 			button1: Zotero.Prompt.BUTTON_TITLE_CANCEL,
 			defaultButton: 1,
@@ -1117,16 +1117,16 @@ Zotero.Attachments = new function () {
 		}
 
 		try {
-			let count = await this.deleteJurisLitRawHTMLDebugAttachments();
+			let count = await this.deleteCitateRawHTMLDebugAttachments();
 			Services.prompt.alert(
 				null,
-				'Delete Juris-Lit Raw HTML Attachments',
-				`Deleted ${count} Juris-Lit raw HTML debug attachment${count == 1 ? '' : 's'}.`
+				'Delete Citate Raw HTML Attachments',
+				`Deleted ${count} Citate raw HTML debug attachment${count == 1 ? '' : 's'}.`
 			);
 		}
 		catch (e) {
 			Zotero.logError(e);
-			Services.prompt.alert(null, 'Delete Juris-Lit Raw HTML Attachments', e.message);
+			Services.prompt.alert(null, 'Delete Citate Raw HTML Attachments', e.message);
 		}
 	};
 	
@@ -1201,7 +1201,7 @@ Zotero.Attachments = new function () {
 			await OS.File.move(tmpDirectory, destDirectory);
 			
 			await Zotero.FullText.queueItem(attachmentItem);
-			await _importJurisLitSnapshotAnnotations(attachmentItem, snapshotContent, saveOptions);
+			await _importCitateSnapshotAnnotations(attachmentItem, snapshotContent, saveOptions);
 		}
 		catch (e) {
 			Zotero.debug(e, 1);
@@ -1225,26 +1225,26 @@ Zotero.Attachments = new function () {
 		return attachmentItem;
 	};
 
-	async function _importJurisLitSnapshotAnnotations(attachmentItem, snapshotContent, saveOptions = {}) {
+	async function _importCitateSnapshotAnnotations(attachmentItem, snapshotContent, saveOptions = {}) {
 		let parser = new DOMParser();
 		let doc = parser.parseFromString(snapshotContent, 'text/html');
-		let nodes = doc.querySelectorAll('[data-juris-lit-annotation]');
+		let nodes = doc.querySelectorAll('[data-citate-annotation]');
 		if (!nodes.length) return;
 
 		let annotationSaveOptions = Object.assign({}, saveOptions, { skipSelect: true });
 		for (let node of nodes) {
-			let encoded = node.getAttribute('data-juris-lit-annotation');
+			let encoded = node.getAttribute('data-citate-annotation');
 			let json;
 			try {
 				json = JSON.parse(decodeURIComponent(encoded));
 			}
 			catch (e) {
-				Zotero.debug(`Skipping invalid Juris-Lit snapshot annotation metadata: ${e}`, 2);
+				Zotero.debug(`Skipping invalid Citate snapshot annotation metadata: ${e}`, 2);
 				continue;
 			}
 
 			if (!json.type || !json.text || !json.color || !json.position || !json.sortIndex) {
-				Zotero.debug("Skipping incomplete Juris-Lit snapshot annotation metadata", 2);
+				Zotero.debug("Skipping incomplete Citate snapshot annotation metadata", 2);
 				continue;
 			}
 			json.key = Zotero.DataObjectUtilities.generateKey();

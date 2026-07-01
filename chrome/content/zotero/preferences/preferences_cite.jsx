@@ -26,7 +26,7 @@
 "use strict";
 
 var { FilePicker } = ChromeUtils.importESModule('chrome://zotero/content/modules/filePicker.mjs');
-var { JurisLitCitationMacros } = ChromeUtils.importESModule('chrome://zotero/content/integration/citationMacros.mjs');
+var { CitateCitationMacros } = ChromeUtils.importESModule('chrome://zotero/content/integration/citationMacros.mjs');
 
 var React = require('react');
 var ReactDOM = require('react-dom');
@@ -324,7 +324,7 @@ Zotero_Preferences.Cite = {
 	},
 
 	refreshCitationMacros: async function (selectedID = null) {
-		this.citationMacros = await JurisLitCitationMacros.getDefinitions();
+		this.citationMacros = await CitateCitationMacros.getDefinitions();
 		if (selectedID) {
 			this.selectedCitationMacroID = selectedID;
 		}
@@ -362,7 +362,7 @@ Zotero_Preferences.Cite = {
 				}
 			},
 			uri: {
-				template: `juris-lit:macro:${id}:{jurisdiction}:{value}`,
+				template: `citate:macro:${id}:{jurisdiction}:{value}`,
 				fields: {
 					jurisdiction: {
 						value: "us",
@@ -397,7 +397,7 @@ Zotero_Preferences.Cite = {
 			return;
 		}
 		try {
-			let saved = await JurisLitCitationMacros.saveDefinition(definition);
+			let saved = await CitateCitationMacros.saveDefinition(definition);
 			await this.refreshCitationMacros(saved.id);
 			this._setCitationMacroValidation([`Saved '${saved.label || saved.id}'.`], "info");
 		}
@@ -416,7 +416,7 @@ Zotero_Preferences.Cite = {
 		if (!Services.prompt.confirm(window, "", `Delete citation macro '${id}'?`)) {
 			return;
 		}
-		await JurisLitCitationMacros.deleteDefinition(id);
+		await CitateCitationMacros.deleteDefinition(id);
 		await this.refreshCitationMacros();
 	},
 
@@ -432,7 +432,7 @@ Zotero_Preferences.Cite = {
 		try {
 			let file = Zotero.File.pathToFile(fp.file);
 			let data = JSON.parse(Zotero.File.getContents(file));
-			let imported = await JurisLitCitationMacros.importDefinitions(data);
+			let imported = await CitateCitationMacros.importDefinitions(data);
 			await this.refreshCitationMacros(imported[0]?.id);
 			this._setCitationMacroValidation([`Imported ${imported.length} citation macro${imported.length == 1 ? "" : "s"}.`], "info");
 		}
@@ -447,21 +447,21 @@ Zotero_Preferences.Cite = {
 		fp.init(window, "Export Citation Macros", fp.modeSave);
 		fp.appendFilter("JSON", "*.json");
 		fp.defaultExtension = "json";
-		fp.defaultString = "juris-lit-citation-macros.json";
+		fp.defaultString = "citate-citation-macros.json";
 		let rv = await fp.show();
 		if (rv != fp.returnOK && rv != fp.returnReplace) {
 			return;
 		}
-		let definitions = await JurisLitCitationMacros.getDefinitions();
+		let definitions = await CitateCitationMacros.getDefinitions();
 		await Zotero.File.putContentsAsync(fp.file, JSON.stringify(definitions, null, 2));
 		this._setCitationMacroValidation([`Exported ${definitions.length} citation macro${definitions.length == 1 ? "" : "s"}.`], "info");
 	},
 
 	resetCitationMacros: async function () {
-		if (!Services.prompt.confirm(window, "", "Reset citation macros to the Juris-Lit defaults?")) {
+		if (!Services.prompt.confirm(window, "", "Reset citation macros to the Citate defaults?")) {
 			return;
 		}
-		await JurisLitCitationMacros.resetDefaults();
+		await CitateCitationMacros.resetDefaults();
 		await this.refreshCitationMacros();
 		this._setCitationMacroValidation(["Restored default citation macros."], "info");
 	},
@@ -484,7 +484,7 @@ Zotero_Preferences.Cite = {
 		if (!fromJSON) {
 			this._syncCitationMacroJSON(definition);
 		}
-		let errors = JurisLitCitationMacros.validateDefinition(definition);
+		let errors = CitateCitationMacros.validateDefinition(definition);
 		let messages = [];
 		if (errors.length) {
 			messages.push(...errors);
@@ -492,7 +492,7 @@ Zotero_Preferences.Cite = {
 		else {
 			messages.push("Definition is valid.");
 		}
-		let fields = JurisLitCitationMacros.getKnownFieldInfo(definition.itemType).map(field => field.cslField);
+		let fields = CitateCitationMacros.getKnownFieldInfo(definition.itemType).map(field => field.cslField);
 		if (fields.length) {
 			messages.push(`Valid fields for ${definition.itemType}: ${fields.join(", ")}`);
 		}
@@ -528,7 +528,7 @@ Zotero_Preferences.Cite = {
 			checkbox.addEventListener("change", async event => {
 				let updated = { ...macro, enabled: event.target.checked };
 				try {
-					await JurisLitCitationMacros.saveDefinition(updated);
+					await CitateCitationMacros.saveDefinition(updated);
 					await this.refreshCitationMacros(updated.id);
 				}
 				catch (e) {
@@ -624,27 +624,27 @@ Zotero_Preferences.Cite = {
 
 	_appendCitationMacroTypeControls: function (grid, definition) {
 		let itemTypeID = this._getCitationMacroItemTypeID(definition.itemType || definition.type);
-		let familyID = Zotero.JurisLitItemTypeFamilies.getFamilyIDForType(itemTypeID);
+		let familyID = Zotero.CitateItemTypeFamilies.getFamilyIDForType(itemTypeID);
 
 		grid.append(this._createHTMLNode("label", { for: "citationMacroItemTypeFamily" }, "Family"));
 		let familyMenu = this._createHTMLNode("select", { id: "citationMacroItemTypeFamily" });
-		for (let family of Zotero.JurisLitItemTypeFamilies.getFamilies()) {
+		for (let family of Zotero.CitateItemTypeFamilies.getFamilies()) {
 			familyMenu.append(this._createHTMLNode("option", { value: family.id }, family.label));
 		}
 		familyMenu.value = familyID;
 		familyMenu.addEventListener("change", event => {
-			let itemTypeName = Zotero.JurisLitItemTypeFamilies.getDefaultTypeForFamily(event.target.value);
+			let itemTypeName = Zotero.CitateItemTypeFamilies.getDefaultTypeForFamily(event.target.value);
 			this._setCitationMacroItemType(itemTypeName);
 		});
 		grid.append(familyMenu);
 
 		grid.append(this._createHTMLNode("label", { for: "citationMacroItemType" }, "Type"));
 		let typeMenu = this._createHTMLNode("select", { id: "citationMacroItemType" });
-		for (let itemType of Zotero.JurisLitItemTypeFamilies.getTypesForFamily(familyID)) {
+		for (let itemType of Zotero.CitateItemTypeFamilies.getTypesForFamily(familyID)) {
 			typeMenu.append(this._createHTMLNode("option", { value: itemType.id }, itemType.localized));
 		}
 		typeMenu.value = itemTypeID;
-		typeMenu.hidden = Zotero.JurisLitItemTypeFamilies.getTypesForFamily(familyID).length <= 1;
+		typeMenu.hidden = Zotero.CitateItemTypeFamilies.getTypesForFamily(familyID).length <= 1;
 		typeMenu.addEventListener("change", event => {
 			this._setCitationMacroItemType(Zotero.ItemTypes.getName(event.target.value));
 		});
@@ -1004,7 +1004,7 @@ Zotero_Preferences.Cite = {
 	},
 
 	_createCitationMacroNormalizerSelect: function (selectedNormalizers = []) {
-		let options = Object.entries(JurisLitCitationMacros.normalizers)
+		let options = Object.entries(CitateCitationMacros.normalizers)
 			.filter(([id]) => id == "uri-component")
 			.map(([id, normalizer]) => [id, normalizer.label || id]);
 		return this._createCitationMacroMultiSelect(options, selectedNormalizers, {
@@ -1074,7 +1074,7 @@ Zotero_Preferences.Cite = {
 
 	_createCitationMacroDefaultLocatorTypeSelect: function (selectedType = "") {
 		let select = this._createHTMLNode("select");
-		for (let [id, locatorType] of Object.entries(JurisLitCitationMacros.defaultLocatorTypes)) {
+		for (let [id, locatorType] of Object.entries(CitateCitationMacros.defaultLocatorTypes)) {
 			select.append(this._createHTMLNode("option", { value: id }, locatorType.label || id));
 		}
 		select.value = selectedType || "none";
@@ -1105,9 +1105,9 @@ Zotero_Preferences.Cite = {
 		let itemTypeID = this._getCitationMacroItemTypeID(itemType);
 		let order = new Map();
 		let visibleFields = [];
-		if (itemTypeID && Zotero.JurisLitItemTypeFamilies) {
+		if (itemTypeID && Zotero.CitateItemTypeFamilies) {
 			let itemTypeName = Zotero.ItemTypes.getName(itemTypeID);
-			let familyID = Zotero.JurisLitItemTypeFamilies.getFamilyIDForType(itemTypeID);
+			let familyID = Zotero.CitateItemTypeFamilies.getFamilyIDForType(itemTypeID);
 			visibleFields = CITATION_MACRO_ABOVE_LINE_FIELDS[itemTypeName]
 				|| CITATION_MACRO_ABOVE_LINE_FIELDS[familyID]
 				|| [];
@@ -1118,7 +1118,7 @@ Zotero_Preferences.Cite = {
 				}
 			}
 		}
-		let fieldInfo = JurisLitCitationMacros.getKnownFieldInfo(itemType);
+		let fieldInfo = CitateCitationMacros.getKnownFieldInfo(itemType);
 		let availableFields = new Set(fieldInfo.map(field => field.cslField));
 		return fieldInfo
 			.filter(field => {
@@ -1164,7 +1164,7 @@ Zotero_Preferences.Cite = {
 	},
 
 	_ensureCitationMacroItemTypeFamilies: function () {
-		if (!Zotero.JurisLitItemTypeFamilies) {
+		if (!Zotero.CitateItemTypeFamilies) {
 			Services.scriptloader.loadSubScript(
 				"chrome://zotero/content/elements/itemTypeFamilies.js",
 				window

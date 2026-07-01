@@ -16,14 +16,14 @@ Caching of snippets for partial search
 
 Dedupe of macro cites.
 
-Citation macro expansion from the main Word editing surface: detect completed `\...` macro tokens typed directly in Word, send the macro text to Zotero through the Word integration, reuse the citation macro engine to insert the embedded source/citation field, and remove the typed token. Start with conversion on trailing space/Enter rather than globally hijacking the `\` key.
+Citation macro expansion from the main Word editing surface: detect completed `\...` macro tokens typed directly in Word, send the macro text to Citate through the Word integration, reuse the citation macro engine to insert the embedded source/citation field, and remove the typed token. Start with conversion on trailing space/Enter rather than globally hijacking the `\` key.
 
 
 Collection-associated snapshots??
 
 Improve abbreviations filter (ask me about this)
 
-Eventually nice to have: Juris-M-style collapsing for consecutive citations to related statute/regulation sources. Juris-M appears to do this through related-item/`seeAlso` parallel-citation machinery plus CSL-M `parallel-*` style markers, not by automatically merging adjacent unrelated items. For Juris-Lit, investigate restoring related items into citeproc `seeAlso`, adding safe parallel markers to legislation/regulation source groups, and deciding whether related sections should render as comma-separated parallels or as a compact `§§ 90-21.11–21.12` range.
+Eventually nice to have: Juris-M-style collapsing for consecutive citations to related statute/regulation sources. Juris-M appears to do this through related-item/`seeAlso` parallel-citation machinery plus CSL-M `parallel-*` style markers, not by automatically merging adjacent unrelated items. For Citate, investigate restoring related items into citeproc `seeAlso`, adding safe parallel markers to legislation/regulation source groups, and deciding whether related sections should render as comma-separated parallels or as a compact `§§ 90-21.11–21.12` range.
 History prompt for red flag?
 published/unpublished indicator?
 IN PROGRESS:
@@ -59,7 +59,7 @@ URLs inserted in citations should have zero-width spaces at least after every sl
 
 The full snapshot viewer tab currently displays "Westlaw Snapshot" as the tab name. I think that the snapshot viewer/attachment viewer should display the title of the parent, not the title of the snapshot.
 
-Remove "save westlaw HTML" button from juris-lit connector since we have incorporated similar functionality more elegantly.
+Remove "save westlaw HTML" button from citate connector since we have incorporated similar functionality more elegantly.
 
 Case metadata schema and display:
     * Subsequent history should be above the line in the "history" field, where "author" is currently.

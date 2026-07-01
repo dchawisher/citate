@@ -23,7 +23,7 @@
 	***** END LICENSE BLOCK *****
 */
 
-export const JURIS_LIT_LOCATORS_KEY = "juris-lit-locators";
+export const CITATE_LOCATORS_KEY = "citate-locators";
 
 const STRUCTURED_LOCATOR_VERSION = 1;
 const RANGE_DASH = "\u2013";

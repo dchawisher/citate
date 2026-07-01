@@ -800,7 +800,7 @@ Zotero.Schema = new function () {
 		});
 
 		if (changed) {
-			Zotero.debug(`Normalized ${changed} Juris-Lit jurisdiction field value${changed == 1 ? "" : "s"}`);
+			Zotero.debug(`Normalized ${changed} Citate jurisdiction field value${changed == 1 ? "" : "s"}`);
 		}
 	};
 	
@@ -3589,14 +3589,66 @@ Zotero.Schema = new function () {
 			}
 
 			else if (i == 126) {
-				await Zotero.DB.queryAsync("CREATE TABLE jurisLitAnnotatedSnapshotText (\n    itemID INTEGER PRIMARY KEY,\n    text TEXT,\n    FOREIGN KEY (itemID) REFERENCES itemAttachments(itemID) ON DELETE CASCADE\n)");
+				await Zotero.DB.queryAsync("CREATE TABLE citateAnnotatedSnapshotText (\n    itemID INTEGER PRIMARY KEY,\n    text TEXT,\n    FOREIGN KEY (itemID) REFERENCES itemAttachments(itemID) ON DELETE CASCADE\n)");
 			}
 
 			else if (i == 127) {
-				await Zotero.DB.queryAsync("CREATE TABLE jurisLitWorkspaceNodes (\n    nodeID TEXT PRIMARY KEY,\n    parentNodeID TEXT DEFAULT NULL,\n    nodeType TEXT NOT NULL,\n    name TEXT,\n    orderIndex INT NOT NULL DEFAULT 0,\n    FOREIGN KEY (parentNodeID) REFERENCES jurisLitWorkspaceNodes(nodeID) ON DELETE CASCADE\n)");
-				await Zotero.DB.queryAsync("CREATE INDEX jurisLitWorkspaceNodes_parentNodeID_orderIndex ON jurisLitWorkspaceNodes(parentNodeID, orderIndex)");
-				await Zotero.DB.queryAsync("CREATE TABLE jurisLitWorkspaceCollectionRefs (\n    nodeID TEXT PRIMARY KEY,\n    collectionID INT NOT NULL,\n    FOREIGN KEY (nodeID) REFERENCES jurisLitWorkspaceNodes(nodeID) ON DELETE CASCADE,\n    FOREIGN KEY (collectionID) REFERENCES collections(collectionID) ON DELETE CASCADE\n)");
-				await Zotero.DB.queryAsync("CREATE INDEX jurisLitWorkspaceCollectionRefs_collectionID ON jurisLitWorkspaceCollectionRefs(collectionID)");
+				await Zotero.DB.queryAsync("CREATE TABLE citateWorkspaceNodes (\n    nodeID TEXT PRIMARY KEY,\n    parentNodeID TEXT DEFAULT NULL,\n    nodeType TEXT NOT NULL,\n    name TEXT,\n    orderIndex INT NOT NULL DEFAULT 0,\n    FOREIGN KEY (parentNodeID) REFERENCES citateWorkspaceNodes(nodeID) ON DELETE CASCADE\n)");
+				await Zotero.DB.queryAsync("CREATE INDEX citateWorkspaceNodes_parentNodeID_orderIndex ON citateWorkspaceNodes(parentNodeID, orderIndex)");
+				await Zotero.DB.queryAsync("CREATE TABLE citateWorkspaceCollectionRefs (\n    nodeID TEXT PRIMARY KEY,\n    collectionID INT NOT NULL,\n    FOREIGN KEY (nodeID) REFERENCES citateWorkspaceNodes(nodeID) ON DELETE CASCADE,\n    FOREIGN KEY (collectionID) REFERENCES collections(collectionID) ON DELETE CASCADE\n)");
+				await Zotero.DB.queryAsync("CREATE INDEX citateWorkspaceCollectionRefs_collectionID ON citateWorkspaceCollectionRefs(collectionID)");
+			}
+
+			else if (i == 128) {
+				let quoteIdentifier = name => '"' + name.replace(/"/g, '""') + '"';
+				let getLegacyTable = async suffix => {
+					let legacyPrefixes = [
+						['juris', 'Lit'].join(''),
+						['juris', 'lit'].join('')
+					];
+					for (let prefix of legacyPrefixes) {
+						let table = prefix + suffix;
+						if (await Zotero.DB.tableExists(table)) {
+							return table;
+						}
+					}
+					return false;
+				};
+
+				if (!(await Zotero.DB.tableExists('citateAnnotatedSnapshotText'))) {
+					await Zotero.DB.queryAsync("CREATE TABLE citateAnnotatedSnapshotText (\n    itemID INTEGER PRIMARY KEY,\n    text TEXT,\n    FOREIGN KEY (itemID) REFERENCES itemAttachments(itemID) ON DELETE CASCADE\n)");
+				}
+				if (!(await Zotero.DB.tableExists('citateWorkspaceNodes'))) {
+					await Zotero.DB.queryAsync("CREATE TABLE citateWorkspaceNodes (\n    nodeID TEXT PRIMARY KEY,\n    parentNodeID TEXT DEFAULT NULL,\n    nodeType TEXT NOT NULL,\n    name TEXT,\n    orderIndex INT NOT NULL DEFAULT 0,\n    FOREIGN KEY (parentNodeID) REFERENCES citateWorkspaceNodes(nodeID) ON DELETE CASCADE\n)");
+					await Zotero.DB.queryAsync("CREATE INDEX citateWorkspaceNodes_parentNodeID_orderIndex ON citateWorkspaceNodes(parentNodeID, orderIndex)");
+				}
+				if (!(await Zotero.DB.tableExists('citateWorkspaceCollectionRefs'))) {
+					await Zotero.DB.queryAsync("CREATE TABLE citateWorkspaceCollectionRefs (\n    nodeID TEXT PRIMARY KEY,\n    collectionID INT NOT NULL,\n    FOREIGN KEY (nodeID) REFERENCES citateWorkspaceNodes(nodeID) ON DELETE CASCADE,\n    FOREIGN KEY (collectionID) REFERENCES collections(collectionID) ON DELETE CASCADE\n)");
+					await Zotero.DB.queryAsync("CREATE INDEX citateWorkspaceCollectionRefs_collectionID ON citateWorkspaceCollectionRefs(collectionID)");
+				}
+
+				let legacySnapshotTable = await getLegacyTable('AnnotatedSnapshotText');
+				if (legacySnapshotTable) {
+					let source = quoteIdentifier(legacySnapshotTable);
+					await Zotero.DB.queryAsync(`INSERT OR IGNORE INTO citateAnnotatedSnapshotText SELECT * FROM ${source}`);
+					await Zotero.DB.queryAsync(`DROP TABLE ${source}`);
+				}
+
+				let legacyWorkspaceNodesTable = await getLegacyTable('WorkspaceNodes');
+				if (legacyWorkspaceNodesTable) {
+					let source = quoteIdentifier(legacyWorkspaceNodesTable);
+					await Zotero.DB.queryAsync(`INSERT OR IGNORE INTO citateWorkspaceNodes SELECT * FROM ${source}`);
+				}
+
+				let legacyWorkspaceCollectionRefsTable = await getLegacyTable('WorkspaceCollectionRefs');
+				if (legacyWorkspaceCollectionRefsTable) {
+					let source = quoteIdentifier(legacyWorkspaceCollectionRefsTable);
+					await Zotero.DB.queryAsync(`INSERT OR IGNORE INTO citateWorkspaceCollectionRefs SELECT * FROM ${source}`);
+					await Zotero.DB.queryAsync(`DROP TABLE ${source}`);
+				}
+				if (legacyWorkspaceNodesTable) {
+					await Zotero.DB.queryAsync(`DROP TABLE ${quoteIdentifier(legacyWorkspaceNodesTable)}`);
+				}
 			}
 
 			// If breaking compatibility or doing anything dangerous, clear minorUpdateFrom

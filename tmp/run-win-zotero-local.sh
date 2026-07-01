@@ -3,15 +3,15 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 src="$repo_root/app/staging/Zotero_win-x64"
-profiles_root="${ZOTERO_PROFILES_DIR:-$HOME/.zotero/zotero}"
-data_mode="${ZOTERO_WIN_DATA_MODE:-native}"
+profiles_root="${CITATE_PROFILES_DIR:-${ZOTERO_PROFILES_DIR:-$HOME/.zotero/zotero}}"
+data_mode="${CITATE_WIN_DATA_MODE:-${ZOTERO_WIN_DATA_MODE:-native}}"
 debugger=0
 
 case "${data_mode,,}" in
 	native|auto|link|mirror)
 		;;
 	*)
-		echo "Unknown ZOTERO_WIN_DATA_MODE: $data_mode" >&2
+		echo "Unknown CITATE_WIN_DATA_MODE: $data_mode" >&2
 		echo "Use native, auto, link, or mirror." >&2
 		exit 2
 		;;
@@ -36,7 +36,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ ! -x "$src/zotero.exe" ]]; then
-	echo "Could not find Windows Zotero build at $src/zotero.exe" >&2
+	echo "Could not find Windows Citate build at $src/zotero.exe" >&2
 	echo "Build it first, then rerun this script." >&2
 	exit 1
 fi
@@ -79,13 +79,14 @@ resolve_profile_from_ini() {
 }
 
 resolve_linux_profile() {
-	if [[ -n "${ZOTERO_PROFILE:-}" ]]; then
-		if [[ "$ZOTERO_PROFILE" = /* ]]; then
-			printf '%s\n' "$ZOTERO_PROFILE"
+	local requested_profile="${CITATE_PROFILE:-${ZOTERO_PROFILE:-}}"
+	if [[ -n "$requested_profile" ]]; then
+		if [[ "$requested_profile" = /* ]]; then
+			printf '%s\n' "$requested_profile"
 			return
 		fi
 		local profile_path
-		profile_path="$(resolve_profile_from_ini "$ZOTERO_PROFILE" || true)"
+		profile_path="$(resolve_profile_from_ini "$requested_profile" || true)"
 		if [[ -n "$profile_path" ]]; then
 			if [[ "$profile_path" = /* ]]; then
 				printf '%s\n' "$profile_path"
@@ -94,7 +95,7 @@ resolve_linux_profile() {
 			fi
 			return
 		fi
-		echo "Could not resolve ZOTERO_PROFILE='$ZOTERO_PROFILE' in $profiles_root/profiles.ini" >&2
+		echo "Could not resolve CITATE_PROFILE='$requested_profile' in $profiles_root/profiles.ini" >&2
 		exit 1
 	fi
 	local profile_path
@@ -144,12 +145,12 @@ read_profile_pref() {
 }
 
 resolve_linux_data_dir() {
-	if [[ -n "${ZOTERO_WIN_DATA_DIR:-}" ]]; then
-		printf '%s\n' "$ZOTERO_WIN_DATA_DIR"
+	if [[ -n "${CITATE_WIN_DATA_DIR:-${ZOTERO_WIN_DATA_DIR:-}}" ]]; then
+		printf '%s\n' "${CITATE_WIN_DATA_DIR:-$ZOTERO_WIN_DATA_DIR}"
 		return
 	fi
-	if [[ -n "${ZOTERO_DATA_DIR:-}" ]]; then
-		printf '%s\n' "$ZOTERO_DATA_DIR"
+	if [[ -n "${CITATE_DATA_DIR:-${ZOTERO_DATA_DIR:-}}" ]]; then
+		printf '%s\n' "${CITATE_DATA_DIR:-$ZOTERO_DATA_DIR}"
 		return
 	fi
 
@@ -192,30 +193,30 @@ to_windows_path() {
 
 profile="$(resolve_linux_profile || true)"
 if [[ -z "$profile" ]]; then
-	echo "Warning: could not resolve a Linux Zotero profile from $profiles_root/profiles.ini" >&2
+	echo "Warning: could not resolve a Linux Citate profile from $profiles_root/profiles.ini" >&2
 fi
 data_dir="$(resolve_linux_data_dir "$profile")"
 workspace_pref=""
 if [[ -n "$profile" ]]; then
-	workspace_pref="$(read_profile_pref "$profile" "extensions.zotero.jurisLit.workspaces")"
+	workspace_pref="$(read_profile_pref "$profile" "extensions.zotero.citate.workspaces")"
 fi
 
 src_win="$(wslpath -w "$src")"
 source_data_dir_win="$(to_windows_path "$data_dir")"
-win_profile_dir="${ZOTERO_WIN_PROFILE_DIR:-}"
+win_profile_dir="${CITATE_WIN_PROFILE_DIR:-${ZOTERO_WIN_PROFILE_DIR:-}}"
 if [[ -n "$win_profile_dir" ]]; then
 	win_profile_dir="$(to_windows_path "$win_profile_dir")"
 fi
-win_data_dir="${ZOTERO_WIN_NATIVE_DATA_DIR:-}"
+win_data_dir="${CITATE_WIN_NATIVE_DATA_DIR:-${ZOTERO_WIN_NATIVE_DATA_DIR:-}}"
 if [[ -n "$win_data_dir" ]]; then
 	win_data_dir="$(to_windows_path "$win_data_dir")"
 fi
 
 if [[ "$data_dir" != "$source_data_dir_win" && ! -f "$data_dir/zotero.sqlite" ]]; then
-	echo "Warning: shared Zotero data directory has no zotero.sqlite: $data_dir" >&2
+	echo "Warning: shared Citate data directory has no zotero.sqlite: $data_dir" >&2
 fi
 
-echo "Using Linux Zotero data directory source: $data_dir"
+echo "Using Linux Citate data directory source: $data_dir"
 echo "Using Windows source path: $source_data_dir_win"
 echo "Using Windows data mode: ${data_mode,,}"
 
@@ -238,17 +239,17 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $src = $Source
-$dst = Join-Path $env:LOCALAPPDATA 'JurisLit\Zotero_win-x64'
-$zoteroExe = Join-Path $dst 'zotero.exe'
+$dst = Join-Path $env:LOCALAPPDATA 'Citate\Citate_win-x64'
+$citateExe = Join-Path $dst 'zotero.exe'
 $profile = $WinProfileDir
 if ([string]::IsNullOrWhiteSpace($profile)) {
-	$profile = Join-Path $env:LOCALAPPDATA 'JurisLit\Profile'
+	$profile = Join-Path $env:LOCALAPPDATA 'Citate\Profile'
 }
 $sourceDataDir = $SourceDataDir
 $dataModeNormalized = $DataMode.ToLowerInvariant()
 $dataDir = $WinDataDir
 if ([string]::IsNullOrWhiteSpace($dataDir)) {
-	$dataDir = Join-Path $env:LOCALAPPDATA 'JurisLit\Data'
+	$dataDir = Join-Path $env:LOCALAPPDATA 'Citate\Data'
 }
 
 function Mirror-Directory([string] $from, [string] $to) {
@@ -358,10 +359,10 @@ function Use-NativeDataDirectory([string] $source, [string] $target) {
 		$backup = Get-LatestBackupDirectory $target
 		if ($null -ne $backup) {
 			Move-Item -LiteralPath $backup.FullName -Destination $target
-			Write-Host "Restored native Zotero data directory from backup: $($backup.FullName)"
+			Write-Host "Restored native Citate data directory from backup: $($backup.FullName)"
 		}
 		elseif (Test-Path -LiteralPath $source) {
-			Write-Host "Seeding native Windows Zotero data directory from Linux source: $target"
+			Write-Host "Seeding native Windows Citate data directory from Linux source: $target"
 			Mirror-Directory $source $target
 		}
 		else {
@@ -369,20 +370,20 @@ function Use-NativeDataDirectory([string] $source, [string] $target) {
 		}
 	}
 
-	Write-Host "Using native Windows Zotero data directory: $target"
+	Write-Host "Using native Windows Citate data directory: $target"
 }
 
 function Link-DataDirectory([string] $from, [string] $to, [bool] $requireLink) {
 	New-Item -ItemType Directory -Force $from | Out-Null
 	$fromResolved = (Resolve-Path -LiteralPath $from).ProviderPath.TrimEnd('\')
 	if ($fromResolved -ieq $to.TrimEnd('\')) {
-		Write-Host "Using Zotero data directory directly: $fromResolved"
+		Write-Host "Using Citate data directory directly: $fromResolved"
 		return $true
 	}
 
 	$parent = Split-Path $to
 	New-Item -ItemType Directory -Force $parent | Out-Null
-	$testLink = Join-Path $parent ".zotero-data-link-test-$PID"
+	$testLink = Join-Path $parent ".citate-data-link-test-$PID"
 	$linkError = ""
 	try {
 		Remove-PathForReplacement $testLink
@@ -395,7 +396,7 @@ function Link-DataDirectory([string] $from, [string] $to, [bool] $requireLink) {
 		Remove-PathForReplacement $testLink
 	}
 	if (![string]::IsNullOrWhiteSpace($linkError)) {
-		$message = "Could not create Zotero data-directory symlink with mklink. $linkError"
+		$message = "Could not create Citate data-directory symlink with mklink. $linkError"
 		if ($requireLink) {
 			throw $message
 		}
@@ -403,15 +404,15 @@ function Link-DataDirectory([string] $from, [string] $to, [bool] $requireLink) {
 		return $false
 	}
 
-	Move-PathAsideForReplacement $to "native Zotero data directory"
+	Move-PathAsideForReplacement $to "native Citate data directory"
 	try {
 		New-DirectorySymlink $to $fromResolved
-		Write-Host "Linked Zotero data directory: $to -> $fromResolved"
+		Write-Host "Linked Citate data directory: $to -> $fromResolved"
 		return $true
 	}
 	catch {
-		Move-PathAsideForReplacement $to "failed Zotero data-directory link"
-		$message = "Could not replace Zotero data directory with a symlink. $($_.Exception.Message)"
+		Move-PathAsideForReplacement $to "failed Citate data-directory link"
+		$message = "Could not replace Citate data directory with a symlink. $($_.Exception.Message)"
 		if ($requireLink) {
 			throw $message
 		}
@@ -420,9 +421,9 @@ function Link-DataDirectory([string] $from, [string] $to, [bool] $requireLink) {
 	}
 }
 
-function Get-JurisLitZoteroProcess {
+function Get-CitateProcess {
 	Get-CimInstance Win32_Process -Filter "Name = 'zotero.exe'" |
-		Where-Object { $_.ExecutablePath -ieq $zoteroExe }
+		Where-Object { $_.ExecutablePath -ieq $citateExe }
 }
 
 function Write-UserPrefString([string] $path, [string] $pref, [string] $value) {
@@ -431,9 +432,9 @@ function Write-UserPrefString([string] $path, [string] $pref, [string] $value) {
 }
 
 New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
-$running = Get-JurisLitZoteroProcess
+$running = Get-CitateProcess
 if ($running) {
-	throw "A Juris-Lit Windows Zotero process is still running from $zoteroExe. Close it and rerun."
+	throw "A Citate Windows process is still running from $citateExe. Close it and rerun."
 }
 New-Item -ItemType Directory -Force $profile | Out-Null
 $userJs = Join-Path $profile 'user.js'
@@ -441,7 +442,7 @@ if (Test-Path $userJs) {
 	Remove-Item -Force $userJs
 }
 if (![string]::IsNullOrWhiteSpace($WorkspacePref)) {
-	Write-UserPrefString $userJs 'extensions.zotero.jurisLit.workspaces' $WorkspacePref
+	Write-UserPrefString $userJs 'extensions.zotero.citate.workspaces' $WorkspacePref
 }
 Copy-AppBundle $src $dst
 
@@ -461,31 +462,31 @@ switch ($dataModeNormalized) {
 	}
 }
 if ($dataUsesMirror) {
-	Write-Host "Mirroring Zotero data to native Windows directory: $dataDir"
+	Write-Host "Mirroring Citate data to native Windows directory: $dataDir"
 	Mirror-Directory $sourceDataDir $dataDir
 }
 
-$zoteroArgs = @('-profile', $profile, '-datadir', $dataDir, '-ZoteroDebugText', '-purgecaches')
+$citateArgs = @('-profile', $profile, '-datadir', $dataDir, '-ZoteroDebugText', '-purgecaches')
 if ($Debugger) {
-	$zoteroArgs += @('-jsdebugger', '-JurisLitRawHTMLAttachments')
+	$citateArgs += @('-jsdebugger', '-CitateRawHTMLAttachments')
 }
 
 $proc = Start-Process `
-	-FilePath $zoteroExe `
-	-ArgumentList $zoteroArgs `
+	-FilePath $citateExe `
+	-ArgumentList $citateArgs `
 	-PassThru
 $proc.WaitForExit()
-while (Get-JurisLitZoteroProcess) {
+while (Get-CitateProcess) {
 	Start-Sleep -Seconds 1
 }
 
 if ($proc.ExitCode -eq 0) {
 	if ($dataUsesMirror) {
-		Write-Host "Mirroring Zotero data back to WSL source: $sourceDataDir"
+		Write-Host "Mirroring Citate data back to WSL source: $sourceDataDir"
 		Mirror-Directory $dataDir $sourceDataDir
 	}
 	else {
-		Write-Host "Linked Zotero data directory was used; no sync-back needed."
+		Write-Host "Linked Citate data directory was used; no sync-back needed."
 	}
 }
 else {

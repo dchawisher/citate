@@ -26,7 +26,7 @@
 "use strict";
 
 {
-	if (!Zotero.JurisLitItemTypeFamilies) {
+	if (!Zotero.CitateItemTypeFamilies) {
 		const EXCLUDED_ITEM_TYPES = new Set(['attachment', 'note', 'annotation']);
 		const FAMILY_DEFINITIONS = [
 			{
@@ -126,7 +126,7 @@
 			}
 		}
 
-		Zotero.JurisLitItemTypeFamilies = {
+		Zotero.CitateItemTypeFamilies = {
 			getFamilies() {
 				return FAMILY_DEFINITIONS.filter(family => this.getTypesForFamily(family.id).length);
 			},

@@ -607,7 +607,7 @@ describe("Zotero.Attachments", function () {
 			assert.equal(contents, expectedContents);
 		});
 
-		it("should import Juris-Lit snapshot annotations", async function () {
+		it("should import Citate snapshot annotations", async function () {
 			let item = await createDataObject('item');
 			let metadata = encodeURIComponent(JSON.stringify({
 				type: "highlight",
@@ -620,7 +620,7 @@ describe("Zotero.Attachments", function () {
 					value: "#wl-annotation-1"
 				}
 			}));
-			let snapshotContent = `<!DOCTYPE html><html><head><title>Testing Title</title></head><body><p><span id="wl-annotation-1" data-juris-lit-annotation="${metadata}">highlighted text</span></p></body></html>`;
+			let snapshotContent = `<!DOCTYPE html><html><head><title>Testing Title</title></head><body><p><span id="wl-annotation-1" data-citate-annotation="${metadata}">highlighted text</span></p></body></html>`;
 
 			let attachment = await Zotero.Attachments.importFromSnapshotContent({
 				parentItemID: item.id,

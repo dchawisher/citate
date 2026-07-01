@@ -3,8 +3,8 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 submodule="$repo_root/app/modules/zotero-word-for-windows-integration"
-template="$submodule/install/Zotero.dotm"
-source_dir="$submodule/build/template/Zotero.dotm/word/vbaProject.bin"
+template="$submodule/install/Citate.dotm"
+source_dir="$submodule/build/template/Citate.dotm/word/vbaProject.bin"
 ps1="$repo_root/tmp/rebuild-word-template-vba.ps1"
 visible=0
 skip_compile=0
@@ -14,12 +14,12 @@ usage() {
 Usage: $0 [--visible] [--skip-compile]
 
 Imports extracted VBA sources from:
-  app/modules/zotero-word-for-windows-integration/build/template/Zotero.dotm/word/vbaProject.bin
+  app/modules/zotero-word-for-windows-integration/build/template/Citate.dotm/word/vbaProject.bin
 
 into:
-  app/modules/zotero-word-for-windows-integration/install/Zotero.dotm
+  app/modules/zotero-word-for-windows-integration/install/Citate.dotm
 
-Then syncs build/template/Zotero.dotm/customUI/customUI.xml into the template
+Then syncs build/template/Citate.dotm/customUI/customUI.xml into the template
 using tmp/rebuild-word-template-ribbon.sh.
 
 Word must be installed on Windows, and Trust Center > Macro Settings >
@@ -87,10 +87,10 @@ if [[ "$skip_compile" == "1" ]]; then
 	args+=(-SkipCompile)
 fi
 
-echo "==> Importing VBA sources into install/Zotero.dotm"
+echo "==> Importing VBA sources into install/Citate.dotm"
 powershell.exe "${args[@]}"
 
-echo "==> Syncing ribbon XML into install/Zotero.dotm"
+echo "==> Syncing ribbon XML into install/Citate.dotm"
 "$repo_root/tmp/rebuild-word-template-ribbon.sh" --update
 "$repo_root/tmp/rebuild-word-template-ribbon.sh" --check
 

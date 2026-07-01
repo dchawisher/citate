@@ -1,12 +1,12 @@
 # Translators Submodule
 
-Juris-Lit carries legal-source translator work in the `translators` submodule.
+Citate carries legal-source translator work in the `translators` submodule.
 These translators are part of this fork's workflow and are not assumed to be
 upstream Zotero PR material.
 
 ## Submodule Policy
 
-- `translators` points at `https://github.com/dchawisher/translators.git`.
+- `translators` points at `https://github.com/dchawisher/citate-translators.git`.
 - The parent repo pins the exact translators commit as a gitlink.
 - Do not run `git submodule update --remote`; work from the pinned commit unless
   the user asks to move it.
@@ -16,7 +16,7 @@ upstream Zotero PR material.
 Current Westlaw branch:
 
 ```sh
-git -C translators switch juris-lit-westlaw
+git -C translators switch citate-westlaw
 ```
 
 ## Current Westlaw State
@@ -92,7 +92,7 @@ The duplicate merge and removed-annotation preservation policy is documented in
 
 Westlaw snapshots are generated as cleaned semantic HTML with imported Zotero
 annotations, quieter generated page prefixes, and preview-specific item-pane
-behavior. New snapshots mark the body with `juris-lit-semantic-snapshot`; older
+behavior. New snapshots mark the body with `citate-semantic-snapshot`; older
 `westlaw-snapshot` bodies are still treated as semantic snapshots for
 compatibility.
 
@@ -108,7 +108,7 @@ item-pane width without applying the behavior to generic SingleFile snapshots,
 where fixed layout is often part of the saved page's fidelity.
 
 Westlaw snapshot CSS sizes the document body with
-`--juris-lit-note-font-size`, which the reader sets from Zotero's note font-size
+`--citate-note-font-size`, which the reader sets from Zotero's note font-size
 preference. Footnotes, headings, and source/citation metadata use `em` sizing so
 they scale from the snapshot body instead of the iframe root. The core reader
 also injects the footnote `em` rule for existing saved semantic snapshots whose
@@ -122,7 +122,7 @@ paragraphs.
 Watch future legal-source semantic snapshot work for annotation range drift,
 changed line breaks around highlights, and page-image fidelity tradeoffs.
 
-The generated Zotero Connector must preserve translator-provided
+The generated Citate Connector must preserve translator-provided
 `snapshotContent`. Without this, the connector routes every HTML snapshot
 through SingleFile and silently replaces the translator's slim Westlaw snapshot
 with a full-page browser capture.
@@ -180,7 +180,7 @@ clones/builds `zotero-connectors`. Later runs can usually skip the build:
 The build step copies the patched unpacked connector to:
 
 ```text
-C:\Users\hawisherd\Projects\juris-lit-connector
+C:\Users\hawisherd\Projects\citate-connector
 ```
 
 The script still prints the WSL build path, but the copied Windows path is the
@@ -189,7 +189,7 @@ easiest one to load in the browser. In the Windows browser:
 1. Open `chrome://extensions` or `edge://extensions`.
 2. Enable Developer mode.
 3. Choose "Load unpacked".
-4. Select `C:\Users\hawisherd\Projects\juris-lit-connector`.
+4. Select `C:\Users\hawisherd\Projects\citate-connector`.
 5. Keep the WSL server running while testing.
 
 The dev connector fetches translator metadata and code from:
@@ -208,20 +208,20 @@ Because the connector is unpacked, `start-translator-dev-server.sh` patches the
 generated extension so it is clearly separate from the official Zotero
 Connector. The patcher:
 
-- renames the extension to `Juris-Lit Connector`
-- changes the browser action title to `Save to Juris-Lit`
+- renames the extension to `Citate Connector`
+- changes the browser action title to `Save to Citate`
 - removes the generated Chrome extension `key`, so the unpacked extension does
   not reuse the official Zotero Connector extension ID
 - preserves translator-provided `snapshotContent`
 
-When Zotero runs via `build_and_run -d`, the patched connector sends a raw
+When Citate runs via `build_and_run -d`, the patched connector sends a raw
 rendered-DOM HTML sidecar through Zotero's normal `saveAttachment` path. It is
-titled `[Juris-Lit Debug] Raw Page HTML`, uses a
-`juris-lit-raw-page-html-` storage filename, and is not full-text indexed. Use
+titled `[Citate Debug] Raw Page HTML`, uses a
+`citate-raw-page-html-` storage filename, and is not full-text indexed. Use
 the Developer menu cleanup command to remove these private debugging artifacts.
 
-When debugging a Westlaw import issue, look first for the Zotero database item
-for the citation in question and its attached `[Juris-Lit Debug] Raw Page HTML`
+When debugging a Westlaw import issue, look first for the Citate database item
+for the citation in question and its attached `[Citate Debug] Raw Page HTML`
 sidecar. If either cannot be found or does not exist, ask the user for the item
 and debug HTML attachment.
 
@@ -307,8 +307,8 @@ For translator source changes:
 git -C translators status --short --branch
 git -C translators add Westlaw.js
 git -C translators commit -m "Update Westlaw translator"
-git -C translators push origin juris-lit-westlaw
-git -C translators ls-remote origin refs/heads/juris-lit-westlaw
+git -C translators push origin citate-westlaw
+git -C translators ls-remote origin refs/heads/citate-westlaw
 ```
 
 Then commit the parent repo gitlink and any workflow docs/scripts:

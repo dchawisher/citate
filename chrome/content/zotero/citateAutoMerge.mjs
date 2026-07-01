@@ -54,7 +54,7 @@ export async function replaceMatchingWestlawSnapshots(parentItemID, newAttachmen
 		|| !parentItemID
 		|| !newAttachment
 		|| newAttachment.deleted
-		|| isJurisLitDebugAttachment(newAttachment)) {
+		|| isCitateDebugAttachment(newAttachment)) {
 		return false;
 	}
 
@@ -63,7 +63,7 @@ export async function replaceMatchingWestlawSnapshots(parentItemID, newAttachmen
 		return false;
 	}
 
-	await setJurisLitReadingDocument(parentItem, newAttachment);
+	await setCitateReadingDocument(parentItem, newAttachment);
 
 	let attachments = (await Zotero.Items.getAsync(parentItem.getAttachments(true)))
 		.filter(attachment => {
@@ -71,7 +71,7 @@ export async function replaceMatchingWestlawSnapshots(parentItemID, newAttachmen
 				&& attachment.id != newAttachment.id
 				&& !attachment.deleted
 				&& attachment.isWebAttachment()
-				&& !isJurisLitDebugAttachment(attachment)
+				&& !isCitateDebugAttachment(attachment)
 				&& getWestlawDocumentKey(attachment.getField('url')) == key;
 		});
 	if (!attachments.length) {
@@ -93,14 +93,14 @@ export async function replaceMatchingWestlawSnapshots(parentItemID, newAttachmen
 	return true;
 }
 
-async function setJurisLitReadingDocument(parentItem, readingItem) {
+async function setCitateReadingDocument(parentItem, readingItem) {
 	if (!parentItem?.key || !readingItem?.key || !readingItem.isSnapshotAttachment?.()) {
 		return;
 	}
 	await Zotero.DB.queryAsync(
 		"REPLACE INTO settings (setting, key, value) VALUES (?, ?, ?)",
 		[
-			'jurisLitReadingDocument',
+			'citateReadingDocument',
 			`${parentItem.libraryID}/${parentItem.key}`,
 			JSON.stringify({ type: 'snapshot', key: readingItem.key })
 		]
@@ -144,7 +144,7 @@ async function autoMergeTranslatedItem(item) {
 	await moveNewWestlawSnapshotsToMaster(masterItem, otherItems);
 
 	Zotero.debug(
-		`Juris-Lit: auto-merging translated item ${item.key} into ${masterItem.key} by ${key}`
+		`Citate: auto-merging translated item ${item.key} into ${masterItem.key} by ${key}`
 	);
 	await mergeItems(masterItem, otherItems);
 	return masterItem;
@@ -191,7 +191,7 @@ async function moveNewWestlawSnapshotsToMaster(masterItem, otherItems) {
 				continue;
 			}
 
-			if (isJurisLitDebugAttachment(attachment)) {
+			if (isCitateDebugAttachment(attachment)) {
 				attachment.parentItemID = masterItem.id;
 				await attachment.save();
 				continue;
@@ -347,7 +347,7 @@ function serializeRemovedAnnotationParagraph(paragraph, annotationColors) {
 		let selector = node.id ? `#${node.id}` : "";
 		if (selector && annotationColors.has(selector)) {
 			node.removeAttribute('id');
-			node.removeAttribute('data-juris-lit-annotation');
+			node.removeAttribute('data-citate-annotation');
 			node.removeAttribute('class');
 			node.setAttribute('style', `background-color: ${annotationColors.get(selector)}`);
 		}
@@ -355,7 +355,7 @@ function serializeRemovedAnnotationParagraph(paragraph, annotationColors) {
 			node.removeAttribute('id');
 			node.removeAttribute('class');
 			node.removeAttribute('style');
-			node.removeAttribute('data-juris-lit-annotation');
+			node.removeAttribute('data-citate-annotation');
 		}
 	}
 	return sanitizeRemovedAnnotationHTML(clone.outerHTML);
@@ -467,8 +467,8 @@ function getAttachmentParentItemID(...attachments) {
 	return false;
 }
 
-function isJurisLitDebugAttachment(attachment) {
-	return /^\[juris-lit debug\]/i.test(attachment.getField('title') || '');
+function isCitateDebugAttachment(attachment) {
+	return /^\[citate debug\]/i.test(attachment.getField('title') || '');
 }
 
 function parseURL(url) {

@@ -1,12 +1,12 @@
 # Windows Word Integration Submodule
 
-This file records Juris-Lit changes involving
+This file records Citate changes involving
 `app/modules/zotero-word-for-windows-integration`.
 
 ## Submodule Policy
 
 - `app/modules/zotero-word-for-windows-integration` points at
-  `https://github.com/dchawisher/zotero-word-for-windows-integration.git`.
+  `https://github.com/dchawisher/citate-word-for-windows-integration.git`.
 - The fork's default branch is `main`.
 - The parent repo pins the exact Windows integration commit as a gitlink.
 - Do not run `git submodule update --remote`; work from the pinned commit unless
@@ -26,9 +26,9 @@ Do not hand-edit generated binaries. Source/template changes should be made in
 the Windows integration submodule, then rebuilt through the normal pipeline.
 The runner does not install the Word template into Word. After rebuilding the
 staged Windows app, it copies the packaged submodule template
-`install/Zotero.dotm` to
-`app/staging/Zotero_win-x64/integration/word-for-windows/Zotero.dotm`, which is
-the path Zotero's built-in Word template installer reads from. Use Zotero's
+`install/Citate.dotm` to
+`app/staging/Zotero_win-x64/integration/word-for-windows/Citate.dotm`, which is
+the path Citate's built-in Word template installer reads from. Use Citate's
 Word Processors "Reinstall" button, or the normal automatic installer path, to
 copy that template into Word's Startup folder.
 
@@ -39,13 +39,13 @@ Template-only edits can be rebuilt without running the full app build:
 ./tmp/rebuild-word-template-ribbon.sh --check
 ```
 
-That helper syncs `build/template/Zotero.dotm/customUI/customUI.xml` into
-`install/Zotero.dotm`, validates the XML, and verifies that `word/vbaProject.bin`
+That helper syncs `build/template/Citate.dotm/customUI/customUI.xml` into
+`install/Citate.dotm`, validates the XML, and verifies that `word/vbaProject.bin`
 does not change. Use it for ribbon XML edits only.
 
 For VBA source edits, `tmp/rebuild-word-template-vba.sh` imports the extracted
-`.bas`/`.cls` files from `build/template/Zotero.dotm/word/vbaProject.bin` into
-`install/Zotero.dotm` through Word COM automation, invokes Word's VBA compile
+`.bas`/`.cls` files from `build/template/Citate.dotm/word/vbaProject.bin` into
+`install/Citate.dotm` through Word COM automation, invokes Word's VBA compile
 command, saves the template, then runs the ribbon XML helper. This still
 requires Word on Windows and Word's "Trust access to the VBA project object
 model" setting. It is the headless-ish path for editing VBA sources from the
@@ -53,58 +53,58 @@ repo, but it is not a pure Linux compiler.
 
 The Windows launcher copies the staged Windows app bundle to native Windows
 storage before running it. Launching the app bundle through a symlink to the WSL
-tree can trigger Windows side-by-side loader failures before Zotero starts. The
+tree can trigger Windows side-by-side loader failures before Citate starts. The
 launcher intentionally uses a native Windows profile at
-`%LOCALAPPDATA%\JurisLit\Profile`, because passing a WSL/UNC profile to Gecko
-can break Zotero startup data-directory checks.
+`%LOCALAPPDATA%\Citate\Profile`, because passing a WSL/UNC profile to Gecko
+can break Citate startup data-directory checks.
 
-The shared state is the Zotero data directory, not the whole profile. The
+The shared state is the Citate data directory, not the whole profile. The
 launcher resolves the Linux source data directory from the profile selected by
-`ZOTERO_PROFILE`, falling back to the default profile in
+`CITATE_PROFILE`, falling back to the default profile in
 `~/.zotero/zotero/profiles.ini`, then to `~/Zotero`. By default, it runs in
-`ZOTERO_WIN_DATA_MODE=native`: Windows Zotero uses a real native data directory
-at `%LOCALAPPDATA%\JurisLit\Data`. If that path is still a symlink from an
+`CITATE_WIN_DATA_MODE=native`: Windows Citate uses a real native data directory
+at `%LOCALAPPDATA%\Citate\Data`. If that path is still a symlink from an
 earlier `link`/`auto` run, the launcher removes the symlink and restores the
 newest `Data.backup-...` directory if one exists; otherwise it seeds the native
 directory once from the resolved Linux source. There is no per-run mirror or
 sync-back in native mode.
 
 For a no-copy shared setup, make this native Windows data directory the
-canonical data directory and point Linux Zotero at the same directory through
-WSL's `/mnt/c/...` path. Windows Zotero should not use a symlink that points
-back into `\\wsl.localhost`; Zotero/SQLite can report a false "database is
+canonical data directory and point Linux Citate at the same directory through
+WSL's `/mnt/c/...` path. Windows Citate should not use a symlink that points
+back into `\\wsl.localhost`; Citate/SQLite can report a false "database is
 currently in use" on that path.
 
-Use `ZOTERO_WIN_DATA_MODE=mirror` to force the older copy-back behavior: mirror
+Use `CITATE_WIN_DATA_MODE=mirror` to force the older copy-back behavior: mirror
 the Linux data directory to native Windows storage before launch, run Windows
-Zotero against the native copy, then mirror it back to the WSL source after
-Zotero exits successfully. `ZOTERO_WIN_DATA_MODE=link` still requires a
-`mklink /D` symlink to the Linux source, and `ZOTERO_WIN_DATA_MODE=auto` tries
+Citate against the native copy, then mirror it back to the WSL source after
+Citate exits successfully. `CITATE_WIN_DATA_MODE=link` still requires a
+`mklink /D` symlink to the Linux source, and `CITATE_WIN_DATA_MODE=auto` tries
 that link first before falling back to mirror, but both are mainly diagnostic
 modes after the SQLite locking failure on linked WSL data.
 
-`ZOTERO_WIN_DATA_DIR` or `ZOTERO_DATA_DIR` can override the Linux source data
-directory. `ZOTERO_WIN_NATIVE_DATA_DIR` can override the Windows data path,
-and `ZOTERO_WIN_PROFILE_DIR` can override the native Windows
+`CITATE_WIN_DATA_DIR` or `CITATE_DATA_DIR` can override the Linux source data
+directory. `CITATE_WIN_NATIVE_DATA_DIR` can override the Windows data path,
+and `CITATE_WIN_PROFILE_DIR` can override the native Windows
 profile directory. Do not run the Linux and Windows builds against the shared
 data directory at the same time. In native or linked mode they are using the
 same database directly; in mirrored mode the Windows runner's sync-back step
-assumes it owns the source while Windows Zotero is open. For older profiles,
-the runner also copies the legacy Linux `jurisLit.workspaces` pref into the
+assumes it owns the source while Windows Citate is open. For older profiles,
+the runner also copies the legacy Linux `citate.workspaces` pref into the
 native Windows profile so the app can import it into the selected data
 directory on first launch. Current Workspaces storage lives in `zotero.sqlite`
 tables, not that profile pref.
 
 ## Small Caps Character Style
 
-Juris-Lit changes Word small-caps handling so the Zotero integration can emit a
+Citate changes Word small-caps handling so the Citate integration can emit a
 named Word character style instead of direct small-caps formatting.
 
 Core side:
 
 - `chrome/content/zotero/xpcom/integration.js` translates citeproc output spans
   into word-processor formatting.
-- The Zotero Cite settings pane provides the default small-caps style name.
+- The Citate Cite settings pane provides the default small-caps style name.
 - Document Preferences store a per-document override.
 - A blank per-document value means "do not use a style; fall back to Word
   small-caps formatting."
@@ -118,11 +118,11 @@ Windows submodule side:
 
 ## Table Of Authorities
 
-Juris-Lit adds opt-in Word Table of Authorities support for eligible citations.
+Citate adds opt-in Word Table of Authorities support for eligible citations.
 
 Core side:
 
-- `chrome/content/zotero/xpcom/integration.js` computes Juris-Lit
+- `chrome/content/zotero/xpcom/integration.js` computes Citate
   Table-of-Authorities marks for eligible Word citations.
 - The feature is controlled by a document-level "Generate table of authorities
   entries" preference.
@@ -160,7 +160,7 @@ Windows submodule side:
 
 ## Citation Tools
 
-The Windows Word ribbon's large Document Tools button calls the Zotero-side
+The Windows Word ribbon's large Document Tools button calls the Citate-side
 `addEditBibliography` integration command, which now opens the combined
 document manager window. The window has Citations, Authorities, and Preferences
 tabs. The Citations tab is the existing Citation Explorer document list and
@@ -170,19 +170,19 @@ category mappings, a reviewable Split Authorities helper for stored
 statute/regulation section ranges, and collision review. It also keeps the
 Insert Bibliography button, which runs the original add/edit bibliography flow
 after the window is accepted. The Insert Table of Authorities button accepts
-the window, lets Zotero persist any pending document-manager changes and refresh
+the window, lets Citate persist any pending document-manager changes and refresh
 TA marks, then opens Word's built-in Insert Table of Authorities dialog. The
 Preferences tab reuses the Document Preferences settings in a wider two-pane
 layout.
 
-The Juris-Lit Abbreviations editor is exposed from Citation Explorer, where it
+The Citate Abbreviations editor is exposed from Citation Explorer, where it
 can receive the document's cited items and default to document-scoped
 abbreviation candidates. The old Document Preferences abbreviations button is
 not shown in the combined Preferences tab.
 
 ## Current Commit Shape
 
-The fork currently contains the Juris-Lit Word work followed by several binary
+The fork currently contains the Citate Word work followed by several binary
 rebuild commits:
 
 - `Apply Caps style to Word small caps`
@@ -208,7 +208,7 @@ Then commit the parent repo gitlink and any core/docs changes:
 
 ```sh
 git status --short
-git add app/modules/zotero-word-for-windows-integration docs/zotero-word-for-windows-integration.md docs/core.md
+git add app/modules/zotero-word-for-windows-integration docs/citate-word-for-windows-integration.md docs/core.md
 git commit -m "Update Windows Word integration"
 git push origin main
 git ls-remote origin refs/heads/main

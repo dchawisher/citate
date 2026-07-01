@@ -29,7 +29,7 @@
 <!ENTITY zotero.errorReport.submissionInProgress "Моля изчакайте докато бъде подаден отчета с грешките.">
 <!ENTITY zotero.errorReport.submitted "Отчета с грешките беше подаден.">
 <!ENTITY zotero.errorReport.reportID "Идентификационен номер на отчета:">
-<!ENTITY zotero.errorReport.postToForums "Моля оставете съобщение във форумите на Zotero (forums.zotero.org) с идентификационият номер на отчета, описание на проблема и стъпките необходими, за да бъде възпроизведен.">
+<!ENTITY zotero.errorReport.postToForums "Моля оставете съобщение във форумите на Citate (forums.zotero.org) с идентификационият номер на отчета, описание на проблема и стъпките необходими, за да бъде възпроизведен.">
 <!ENTITY zotero.errorReport.notReviewed "В общия случай, отчетите с грешки няма да бъдат разглеждани, освен ако не са оповестени във форумите.">
 
 <!ENTITY zotero.upgrade.title "Помощник за актуализиране на Зотеро">
@@ -172,7 +172,7 @@
 
 <!ENTITY zotero.import "Внасяне">
 <!ENTITY zotero.import.whereToImportFrom "Откъде желаете да извършите внасянето?">
-<!ENTITY zotero.import.source.file "Файл (BibTeX, RIS, Zotero RDF, и др.)">
+<!ENTITY zotero.import.source.file "Файл (BibTeX, RIS, Citate RDF, и др.)">
 <!ENTITY zotero.import.source.folder "A folder of PDFs or other files">
 <!ENTITY zotero.import.onlineImport "online import">
 <!ENTITY zotero.import.importing "Внасяне...">

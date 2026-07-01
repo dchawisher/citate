@@ -230,7 +230,7 @@ import-window =
 import-where-from = Odkud chcete importovat?
 import-online-intro-title = Představení
 import-source-file =
-    .label = Soubor (BibTeX, RIS, Zotero RDF, atd.)
+    .label = Soubor (BibTeX, RIS, Citate RDF, atd.)
 import-source-folder =
     .label = Složka PDF či jiných souborů
 import-source-online =
@@ -271,7 +271,7 @@ file-interface-items-were-relinked =
         [one] Jedna položka byla znovu propojena
        *[other] { $numRelinked } položky byly znovu propojeny
     }
-import-mendeley-encrypted = Vybranou databázi Mendeley nelze přečíst, pravděpodobně proto, že je zašifrovaná. Viz <a data-l10n-name="mendeley-import-kb">Jak naimportuji knihovnu Mendeley do Zotero?</a> pro další informace.
+import-mendeley-encrypted = Vybranou databázi Mendeley nelze přečíst, pravděpodobně proto, že je zašifrovaná. Viz <a data-l10n-name="mendeley-import-kb">Jak naimportuji knihovnu Mendeley do Citate?</a> pro další informace.
 file-interface-import-error-translator = Při importu vybraného souboru pomocí “{ $translator }” došlo k chybě. Přesvědčte se, prosím, že je soubor v pořádku, a zkuste import znovu.
 import-online-intro = V dalším kroku budete vyzváni, abyste se přihlásili do { $targetAppOnline } a povolili { -app-name } přístup. Je to nutné pro import vaší knihovny  { $targetApp } do { -app-name }.
 import-online-intro2 = { -app-name } nikdy neuvidí ani neuloží vaše heslo pro { $targetApp }.
@@ -617,7 +617,7 @@ attachment-preview-placeholder = Žádná příloha k náhledu
 attachment-rename-from-parent =
     .tooltiptext = Rename File to Match Parent Item
 account-log-in = Log In
-account-not-logged-in-text = Log in to your Zotero account to sync your data.
+account-not-logged-in-text = Log in to your Citate account to sync your data.
 account-error-login-session-expired = Your login session has expired. Please try again.
 toggle-preview =
     .label =
@@ -783,7 +783,7 @@ post-upgrade-done =
     .label = { general-done }
 text-action-paste-and-search =
     .label = Vložit a vyhledat
-mac-word-plugin-install-message = K instalaci doplňku pro Word potřebuje Zotero přístup k datům Wordu.
+mac-word-plugin-install-message = K instalaci doplňku pro Word potřebuje Citate přístup k datům Wordu.
 mac-word-plugin-install-action-button =
     .label = Instalovat doplněk pro Word
 mac-word-plugin-install-remind-later-button =

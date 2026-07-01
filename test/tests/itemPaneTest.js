@@ -1481,7 +1481,7 @@ describe("Item pane", function () {
 		});
 
 		afterEach(async function () {
-			await Zotero.DB.queryAsync("DELETE FROM settings WHERE setting='jurisLitReadingDocument'");
+			await Zotero.DB.queryAsync("DELETE FROM settings WHERE setting='citateReadingDocument'");
 			Zotero_Tabs.select("zotero-pane");
 			Zotero_Tabs.closeAll();
 		});
@@ -1519,7 +1519,7 @@ describe("Item pane", function () {
 			assert.notExists(notesBox.querySelector("note-editor.single-note-editor"));
 			assert.exists(notesBox.querySelector(".row .label"));
 
-			let readingPane = itemDetails.getPane("juris-lit-reading-pane");
+			let readingPane = itemDetails.getPane("citate-reading-pane");
 			assert.equal(readingPane.readingItem.id, note.id);
 		});
 
@@ -1527,8 +1527,8 @@ describe("Item pane", function () {
 			let item = await createDataObject('item');
 			await Zotero.Attachments.importFromSnapshotContent({
 				parentItemID: item.id,
-				url: 'https://example.com/juris-lit-raw-page-html-debug.html',
-				title: '[Juris-Lit Debug] Raw Page HTML',
+				url: 'https://example.com/citate-raw-page-html-debug.html',
+				title: '[Citate Debug] Raw Page HTML',
 				snapshotContent: '<!doctype html><html><body><p>Debug HTML</p></body></html>'
 			});
 			let genericSnapshot = await Zotero.Attachments.importFromSnapshotContent({
@@ -1541,14 +1541,14 @@ describe("Item pane", function () {
 				parentItemID: item.id,
 				url: 'https://example.com/semantic.html',
 				title: 'Westlaw Snapshot',
-				snapshotContent: '<!doctype html><html><body class="juris-lit-semantic-snapshot"><div class="document">Semantic HTML</div></body></html>'
+				snapshotContent: '<!doctype html><html><body class="citate-semantic-snapshot"><div class="document">Semantic HTML</div></body></html>'
 			});
 
 			let itemDetails = ZoteroPane.itemPane._itemDetails;
 			await ZoteroPane.selectItem(item.id);
 			await itemDetails._renderPromise;
 
-			let readingPane = itemDetails.getPane("juris-lit-reading-pane");
+			let readingPane = itemDetails.getPane("citate-reading-pane");
 			assert.equal(readingPane.readingItem.id, semanticSnapshot.id);
 			assert.notEqual(readingPane.readingItem.id, genericSnapshot.id);
 		});
@@ -1565,7 +1565,7 @@ describe("Item pane", function () {
 			await ZoteroPane.selectItem(item.id);
 			await itemDetails._renderPromise;
 
-			let readingPane = itemDetails.getPane("juris-lit-reading-pane");
+			let readingPane = itemDetails.getPane("citate-reading-pane");
 			assert.equal(readingPane.readingItem.id, snapshot.id);
 
 			let notesBox = itemDetails.getPane("notes");
@@ -1577,7 +1577,7 @@ describe("Item pane", function () {
 			let settingKey = `${item.libraryID}/${item.key}`;
 			let value = JSON.parse(await Zotero.DB.valueQueryAsync(
 				"SELECT value FROM settings WHERE setting=? AND key=?",
-				['jurisLitReadingDocument', settingKey]
+				['citateReadingDocument', settingKey]
 			));
 			assert.deepEqual(value, { type: "note", key: note.key });
 
@@ -1587,7 +1587,7 @@ describe("Item pane", function () {
 
 			value = JSON.parse(await Zotero.DB.valueQueryAsync(
 				"SELECT value FROM settings WHERE setting=? AND key=?",
-				['jurisLitReadingDocument', settingKey]
+				['citateReadingDocument', settingKey]
 			));
 			assert.deepEqual(value, { type: "snapshot", key: snapshot.key });
 		});
@@ -1603,7 +1603,7 @@ describe("Item pane", function () {
 			await Zotero.DB.queryAsync(
 				"REPLACE INTO settings (setting, key, value) VALUES (?, ?, ?)",
 				[
-					'jurisLitReadingDocument',
+					'citateReadingDocument',
 					`${item.libraryID}/${item.key}`,
 					JSON.stringify({ type: "note", key: note.key })
 				]
@@ -1613,7 +1613,7 @@ describe("Item pane", function () {
 			await ZoteroPane.selectItem(item.id);
 			await itemDetails._renderPromise;
 
-			let readingPane = itemDetails.getPane("juris-lit-reading-pane");
+			let readingPane = itemDetails.getPane("citate-reading-pane");
 			assert.equal(readingPane.readingItem.id, note.id);
 
 			await Zotero.Items.trashTx(note.id);
@@ -1632,7 +1632,7 @@ describe("Item pane", function () {
 				"abstract",
 				"attachments",
 				"notes",
-				"juris-lit-reading-pane",
+				"citate-reading-pane",
 				"libraries-collections",
 				"tags",
 				"related"

@@ -7,11 +7,11 @@ if (cmdLine.state != Ci.nsICommandLine.STATE_INITIAL_LAUNCH) {
 }
 
 // Force debug output to window
-if (cmdLine.handleFlag("ZoteroDebug", false)) {
+if (cmdLine.handleFlag("CitateDebug", false)) {
 	CommandLineOptions.forceDebugLog = 2;
 }
 // Force debug output to text console
-else if (cmdLine.handleFlag("ZoteroDebugText", false)) {
+else if (cmdLine.handleFlag("CitateDebugText", false)) {
 	CommandLineOptions.forceDebugLog = 1;
 }
 // Pressing Ctrl-C via the terminal is interpreted as a crash, and after three crashes
@@ -30,18 +30,18 @@ if (CommandLineOptions.url) {
 }
 
 var processTestOptions = false;
-if (cmdLine.handleFlag("ZoteroTest", false)) {
+if (cmdLine.handleFlag("CitateTest", false)) {
 	CommandLineOptions.test = true;
 	processTestOptions = true;
 }
-if (cmdLine.handleFlag("ZoteroAutomatedTest", false)) {
+if (cmdLine.handleFlag("CitateAutomatedTest", false)) {
 	CommandLineOptions.automatedTest = true;
 }
-if (cmdLine.handleFlag("ZoteroSkipBundledFiles", false)) {
+if (cmdLine.handleFlag("CitateSkipBundledFiles", false)) {
 	CommandLineOptions.skipBundledFiles = true;
 }
-if (cmdLine.handleFlag("JurisLitRawHTMLAttachments", false)) {
-	CommandLineOptions.jurisLitRawHTMLAttachments = true;
+if (cmdLine.handleFlag("CitateRawHTMLAttachments", false)) {
+	CommandLineOptions.citateRawHTMLAttachments = true;
 }
 
 if (processTestOptions) {
@@ -54,7 +54,7 @@ if (processTestOptions) {
 	TestOptions.startAt = cmdLine.handleFlagWithParam("startAtTestFile", false);
 	TestOptions.stopAt = cmdLine.handleFlagWithParam("stopAtTestFile", false);
 	TestOptions.grep = cmdLine.handleFlagWithParam("grep", false);
-	TestOptions.timeout = cmdLine.handleFlagWithParam("ZoteroTestTimeout", false);
+	TestOptions.timeout = cmdLine.handleFlagWithParam("CitateTestTimeout", false);
 	TestOptions.retries = cmdLine.handleFlagWithParam("retries", false) || 0;
 	
 	Services.ww.openWindow(

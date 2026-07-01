@@ -35,8 +35,8 @@ var Helpers, SearchHandler, PopupsHandler, KeyboardHandler;
 
 const ITEM_LIST_MAX_ITEMS = 50;
 const SEARCH_TIMEOUT = 250;
-const JURIS_LIT_CITATION_FORM_KEY = "juris-lit-form";
-const JURIS_LIT_RECORDING_LOCATOR_ITEM_TYPES = new Set([
+const CITATE_CITATION_FORM_KEY = "citate-form";
+const CITATE_RECORDING_LOCATOR_ITEM_TYPES = new Set([
 	"audioRecording",
 	"hearing",
 	"interview",
@@ -51,8 +51,8 @@ var { CitationDialogHelpers } = ChromeUtils.importESModule('chrome://zotero/cont
 var { CitationDialogSearchHandler } = ChromeUtils.importESModule('chrome://zotero/content/integration/citationDialog/searchHandler.mjs');
 var { CitationDialogPopupsHandler } = ChromeUtils.importESModule('chrome://zotero/content/integration/citationDialog/popupHandler.mjs');
 var { CitationDialogKeyboardHandler } = ChromeUtils.importESModule('chrome://zotero/content/integration/citationDialog/keyboardHandler.mjs');
-var { JurisLitCitationMacros } = ChromeUtils.importESModule('chrome://zotero/content/integration/citationMacros.mjs');
-var { CitationLocatorParser, JURIS_LIT_LOCATORS_KEY } = ChromeUtils.importESModule('chrome://zotero/content/integration/citationDialog/locatorParser.mjs');
+var { CitateCitationMacros } = ChromeUtils.importESModule('chrome://zotero/content/integration/citationMacros.mjs');
+var { CitationLocatorParser, CITATE_LOCATORS_KEY } = ChromeUtils.importESModule('chrome://zotero/content/integration/citationDialog/locatorParser.mjs');
 
 
 // window.DIALOG_STATE exposed to tests
@@ -92,7 +92,7 @@ async function onLoad() {
 	PopupsHandler = new CitationDialogPopupsHandler({ doc, dialogState: DIALOG_STATE });
 	KeyboardHandler = new CitationDialogKeyboardHandler({ doc });
 	try {
-		await JurisLitCitationMacros.init();
+		await CitateCitationMacros.init();
 	}
 	catch (e) {
 		Zotero.logError(e);
@@ -1642,11 +1642,11 @@ const IOManager = {
 		if (!DIALOG_STATE.isCitingItems() || accepted || !input?.value) {
 			return false;
 		}
-		let looksLikeMacro = JurisLitCitationMacros.looksLikeInput(input.value);
+		let looksLikeMacro = CitateCitationMacros.looksLikeInput(input.value);
 		if (!looksLikeMacro) {
 			return false;
 		}
-		let match = await JurisLitCitationMacros.matchInput(input.value, { requireComplete });
+		let match = await CitateCitationMacros.matchInput(input.value, { requireComplete });
 		if (!match) {
 			return consumeUnmatched;
 		}
@@ -1741,7 +1741,7 @@ const IOManager = {
 				return;
 			}
 		}
-		if (DIALOG_STATE.isCitingItems() && JurisLitCitationMacros.looksLikeInput(query)) {
+		if (DIALOG_STATE.isCitingItems() && CitateCitationMacros.looksLikeInput(query)) {
 			if (/\s$/.test(query) && await this._handleMacroInput(input, { requireComplete: true, consumeUnmatched: false })) {
 				return;
 			}
@@ -1971,7 +1971,7 @@ class BubbleItem {
 		this.cslItemData = item.cslItemData;
 		this.cslURIs = item.cslURIs;
 
-		this.structuredLocators = citationItem[JURIS_LIT_LOCATORS_KEY]
+		this.structuredLocators = citationItem[CITATE_LOCATORS_KEY]
 			|| CitationLocatorParser.fromLegacy(citationItem.label, citationItem.locator);
 		this.locator = citationItem.locator;
 		this.label = citationItem.label;
@@ -1983,7 +1983,7 @@ class BubbleItem {
 		this.suffix = citationItem.suffix;
 		this.prefix = citationItem.prefix;
 		this.suppressAuthor = citationItem["suppress-author"];
-		this.citationForm = citationItem[JURIS_LIT_CITATION_FORM_KEY];
+		this.citationForm = citationItem[CITATE_CITATION_FORM_KEY];
 		
 		this.bubbleString = "";
 		this.selected = false;
@@ -2051,7 +2051,7 @@ class BubbleItem {
 	}
 
 	isRecordingLocatorItem() {
-		return JURIS_LIT_RECORDING_LOCATOR_ITEM_TYPES.has(this.getZoteroItemTypeName());
+		return CITATE_RECORDING_LOCATOR_ITEM_TYPES.has(this.getZoteroItemTypeName());
 	}
 
 	getZoteroItemTypeName() {
@@ -2089,7 +2089,7 @@ class BubbleItem {
 			citationItem.label = this.label;
 		}
 		if (this.structuredLocators) {
-			citationItem[JURIS_LIT_LOCATORS_KEY] = this.structuredLocators;
+			citationItem[CITATE_LOCATORS_KEY] = this.structuredLocators;
 		}
 		if (this.suffix) {
 			citationItem.suffix = this.suffix;
@@ -2102,7 +2102,7 @@ class BubbleItem {
 			citationItem["suppress-author"] = this.suppressAuthor;
 		}
 		if (this.citationForm) {
-			citationItem[JURIS_LIT_CITATION_FORM_KEY] = this.citationForm;
+			citationItem[CITATE_CITATION_FORM_KEY] = this.citationForm;
 		}
 		if (this.cslItemData) {
 			citationItem.itemData = this.cslItemData;
@@ -2244,7 +2244,7 @@ const CitationDataManager = {
 // Explicitly expose singletons to global window for tests
 window.CitationDataManager = CitationDataManager;
 window.IOManager = IOManager;
-window.JurisLitCitationMacros = JurisLitCitationMacros;
+window.CitateCitationMacros = CitateCitationMacros;
 window.CitationLocatorParser = CitationLocatorParser;
 
 // Top level listeners

@@ -1190,7 +1190,7 @@ Zotero.Fulltext = Zotero.FullText = new function () {
 			+ "FROM itemAnnotations IA "
 			+ "JOIN itemAttachments ATT ON ATT.itemID=IA.parentItemID "
 			+ "JOIN items I ON I.itemID=IA.parentItemID "
-			+ "LEFT JOIN jurisLitAnnotatedSnapshotText JST ON JST.itemID=ATT.itemID "
+			+ "LEFT JOIN citateAnnotatedSnapshotText JST ON JST.itemID=ATT.itemID "
 			+ "WHERE ATT.contentType='text/html' AND JST.itemID IS NULL";
 		let params = [];
 		if (libraryID !== null && libraryID !== undefined) {
@@ -1205,7 +1205,7 @@ Zotero.Fulltext = Zotero.FullText = new function () {
 	};
 
 	this.clearAnnotatedSnapshotTextCache = async function (itemID) {
-		await Zotero.DB.queryAsync("DELETE FROM jurisLitAnnotatedSnapshotText WHERE itemID=?", itemID);
+		await Zotero.DB.queryAsync("DELETE FROM citateAnnotatedSnapshotText WHERE itemID=?", itemID);
 	};
 
 	this.rebuildAnnotatedSnapshotTextCache = async function (itemID) {
@@ -1277,7 +1277,7 @@ Zotero.Fulltext = Zotero.FullText = new function () {
 			.filter(Boolean)
 			.join('\n');
 		await Zotero.DB.queryAsync(
-			"REPLACE INTO jurisLitAnnotatedSnapshotText (itemID, text) VALUES (?, ?)",
+			"REPLACE INTO citateAnnotatedSnapshotText (itemID, text) VALUES (?, ?)",
 			[itemID, text]
 		);
 	};

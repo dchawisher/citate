@@ -160,7 +160,7 @@ Bibliography entries must not define or render hereinafter brackets.
 - Case short cites should include the first page when no locator is supplied.
 - Case locator and parenthetical tail should be separated by a space, not a
   comma.
-- For code-like items, Zotero's `section` field is Juris-Lit's formatted
+- For code-like items, Zotero's `section` field is Citate's formatted
   locator component. The CSL prints it verbatim, so enter `§ 90-21.11`,
   `sec. 90-21.11`, `art. I`, or `chap. 155` as needed.
 - Legal commentary is an Important Thing and renders as the small-caps title,

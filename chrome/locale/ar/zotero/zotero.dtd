@@ -172,7 +172,7 @@
 
 <!ENTITY zotero.import "استيراد">
 <!ENTITY zotero.import.whereToImportFrom "من أين تريد الاستيراد؟">
-<!ENTITY zotero.import.source.file " ملف (BibTeX, RIS, Zotero RDF, etc.)">
+<!ENTITY zotero.import.source.file " ملف (BibTeX, RIS, Citate RDF, etc.)">
 <!ENTITY zotero.import.source.folder "مجلد من ملفات ال PDFs أو ملفات أخرى">
 <!ENTITY zotero.import.onlineImport "الاستيراد عبر الإنترنت">
 <!ENTITY zotero.import.importing "استيراد...">

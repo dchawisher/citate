@@ -29,19 +29,19 @@ cd "$repo_root"
 echo "==> Building Word-for-Windows connector ($configuration|$platform)"
 "$repo_root/tmp/build-winword-integration.sh" "$configuration" "$platform"
 
-echo "==> Rebuilding Zotero JS/chrome files"
+echo "==> Rebuilding Citate JS/chrome files"
 cd "$repo_root"
 NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--openssl-legacy-provider" npm run build
 
-echo "==> Rebuilding staged Windows Zotero"
+echo "==> Rebuilding staged Windows Citate"
 "$repo_root/app/scripts/dir_build" -p w
 
-echo "==> Staging Word template for Zotero installer"
+echo "==> Staging Word template for Citate installer"
 mkdir -p "$repo_root/app/staging/Zotero_win-x64/integration/word-for-windows"
-cp "$repo_root/app/modules/zotero-word-for-windows-integration/install/Zotero.dotm" \
-	"$repo_root/app/staging/Zotero_win-x64/integration/word-for-windows/Zotero.dotm"
+cp "$repo_root/app/modules/zotero-word-for-windows-integration/install/Citate.dotm" \
+	"$repo_root/app/staging/Zotero_win-x64/integration/word-for-windows/Citate.dotm"
 
-echo "==> Launching local Windows Zotero"
+echo "==> Launching local Windows Citate"
 run_args=()
 if [[ "$debugger" -eq 1 ]]; then
 	run_args+=("-d")

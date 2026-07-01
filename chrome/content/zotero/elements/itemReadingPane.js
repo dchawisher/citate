@@ -28,13 +28,13 @@
 {
 	class ItemReadingPane extends ItemPaneSectionElementBase {
 		content = MozXULElement.parseXULToFragment(`
-			<attachment-preview class="juris-lit-reading-preview" tabindex="0" data-l10n-id="attachment-preview"/>
-			<html:div class="juris-lit-reading-empty" data-l10n-id="attachment-preview-placeholder" hidden="true"/>
+			<attachment-preview class="citate-reading-preview" tabindex="0" data-l10n-id="attachment-preview"/>
+			<html:div class="citate-reading-empty" data-l10n-id="attachment-preview-placeholder" hidden="true"/>
 		`);
 
 		init() {
 			this._preview = this.querySelector('attachment-preview');
-			this._empty = this.querySelector('.juris-lit-reading-empty');
+			this._empty = this.querySelector('.citate-reading-empty');
 			this._syncVisibility();
 		}
 

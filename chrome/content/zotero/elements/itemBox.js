@@ -35,14 +35,14 @@
 		"bidi.browser.ui",
 		false
 	);
-	if (!Zotero.JurisLitItemTypeFamilies) {
+	if (!Zotero.CitateItemTypeFamilies) {
 		Services.scriptloader.loadSubScript(
 			"chrome://zotero/content/elements/itemTypeFamilies.js",
 			window
 		);
 	}
 
-	const JURIS_LIT_EDITION_DATE_ROW = {
+	const CITATE_EDITION_DATE_ROW = {
 		type: 'compound',
 		labelField: 'edition',
 		fields: ['edition', 'date'],
@@ -51,10 +51,10 @@
 			edition: 'Ed.',
 			date: 'Date'
 		},
-		classList: ['juris-lit-edition-date-field']
+		classList: ['citate-edition-date-field']
 	};
 
-	const JURIS_LIT_INFO_LAYOUTS = {
+	const CITATE_INFO_LAYOUTS = {
 		case: [
 			{ type: 'field', field: 'caseName' },
 			{ type: 'field', field: 'shortTitle' },
@@ -67,13 +67,13 @@
 				type: 'compound',
 				labelField: 'reporter',
 				fields: ['reporterVolume', 'reporter', 'firstPage'],
-				classList: ['juris-lit-citation-field']
+				classList: ['citate-citation-field']
 			},
 			{
 				type: 'compound',
 				labelField: 'archive',
 				fields: ['yearAsVolume', 'archive', 'archiveLocation'],
-				classList: ['juris-lit-citation-field']
+				classList: ['citate-citation-field']
 			},
 			{ type: 'field', field: 'callNumber' },
 			{ type: 'field', field: 'docketNumber' },
@@ -105,7 +105,7 @@
 				type: 'compound',
 				labelField: 'code',
 				fields: [['codeNumber', 'volume'], 'code', 'section'],
-				classList: ['juris-lit-code-field']
+				classList: ['citate-code-field']
 			},
 			{ type: 'field', field: 'number' },
 			{ type: 'otherFields' }
@@ -121,7 +121,7 @@
 				labelField: ['publicationTitle', 'code'],
 				fields: [['volume', 'codeNumber'], ['publicationTitle', 'code'], 'issue', 'pages'],
 				labelText: 'Publication',
-				classList: ['juris-lit-article-publication-field']
+				classList: ['citate-article-publication-field']
 			},
 			{ type: 'field', field: 'DOI' },
 			{ type: 'field', field: 'url' },
@@ -131,7 +131,7 @@
 			{ type: 'field', field: 'title' },
 			{ type: 'field', field: 'shortTitle' },
 			{ type: 'creators' },
-			JURIS_LIT_EDITION_DATE_ROW,
+			CITATE_EDITION_DATE_ROW,
 			{ type: 'field', field: 'volume' },
 			{ type: 'field', field: 'publicationTitle', labelText: 'Source' },
 			{ type: 'field', field: 'number' },
@@ -143,14 +143,14 @@
 			{ type: 'field', field: 'title' },
 			{ type: 'field', field: 'shortTitle' },
 			{ type: 'creators' },
-			JURIS_LIT_EDITION_DATE_ROW,
+			CITATE_EDITION_DATE_ROW,
 			{ type: 'separator' },
 			{
 				type: 'compound',
 				labelField: ['publicationTitle', 'code'],
 				fields: [['volume', 'codeNumber'], ['publicationTitle', 'code'], 'issue', 'pages'],
 				labelText: 'Publication',
-				classList: ['juris-lit-article-publication-field']
+				classList: ['citate-article-publication-field']
 			},
 			{ type: 'field', field: 'DOI' },
 			{ type: 'field', field: 'url' },
@@ -160,14 +160,14 @@
 			{ type: 'field', field: 'title' },
 			{ type: 'field', field: 'shortTitle' },
 			{ type: 'creators' },
-			JURIS_LIT_EDITION_DATE_ROW,
+			CITATE_EDITION_DATE_ROW,
 			{ type: 'separator' },
 			{
 				type: 'compound',
 				labelField: ['publicationTitle', 'code'],
 				fields: [['volume', 'codeNumber'], ['publicationTitle', 'code'], 'issue', 'pages'],
 				labelText: 'Publication',
-				classList: ['juris-lit-article-publication-field']
+				classList: ['citate-article-publication-field']
 			},
 			{ type: 'field', field: 'DOI' },
 			{ type: 'field', field: 'url' },
@@ -177,14 +177,14 @@
 			{ type: 'field', field: 'title' },
 			{ type: 'field', field: 'shortTitle' },
 			{ type: 'creators' },
-			JURIS_LIT_EDITION_DATE_ROW,
+			CITATE_EDITION_DATE_ROW,
 			{ type: 'separator' },
 			{
 				type: 'compound',
 				labelField: ['publicationTitle', 'code'],
 				fields: [['volume', 'codeNumber'], ['publicationTitle', 'code'], 'issue', 'pages'],
 				labelText: 'Publication',
-				classList: ['juris-lit-article-publication-field']
+				classList: ['citate-article-publication-field']
 			},
 			{ type: 'field', field: 'DOI' },
 			{ type: 'field', field: 'url' },
@@ -206,14 +206,14 @@
 		legalCommentary: [
 			{ type: 'field', field: 'title' },
 			{ type: 'creators' },
-			JURIS_LIT_EDITION_DATE_ROW,
+			CITATE_EDITION_DATE_ROW,
 			{ type: 'separator' },
 			{
 				type: 'compound',
 				labelField: 'bookTitle',
 				fields: ['volume', 'bookTitle', 'section'],
 				labelText: 'Source',
-				classList: ['juris-lit-code-field']
+				classList: ['citate-code-field']
 			},
 			{ type: 'otherFields' }
 		],
@@ -301,9 +301,9 @@
 			this._addCreatorRow = false;
 			this._switchedModeOfCreator = null;
 			this._popupNode = null;
-			this._jurisLitOtherFieldsCollapsed = true;
-			this._jurisLitCreatorAnchor = null;
-			this._jurisLitCreatorsInOtherFields = true;
+			this._citateOtherFieldsCollapsed = true;
+			this._citateCreatorAnchor = null;
+			this._citateCreatorsInOtherFields = true;
 
 			this._lastUpdateCustomRows = "";
 			// Keep in sync with itemPaneManager.js
@@ -499,7 +499,7 @@
 			// When changing items, reset truncation of creator list
 			if (!this._item || val.id != this._item.id) {
 				this._displayAllCreators = false;
-				this._jurisLitOtherFieldsCollapsed = true;
+				this._citateOtherFieldsCollapsed = true;
 			}
 			
 			// If switching items, save the current item first
@@ -712,10 +712,10 @@
 			this.addItemTypeMenu();
 			this.updateItemTypeMenuSelection();
 			var fieldNames = [];
-			let jurisLitInfoLayout = this.getJurisLitInfoLayout();
+			let citateInfoLayout = this.getCitateInfoLayout();
 			
-			if (jurisLitInfoLayout) {
-				this.addJurisLitInfoRows(jurisLitInfoLayout);
+			if (citateInfoLayout) {
+				this.addCitateInfoRows(citateInfoLayout);
 			}
 			// Manual field order
 			else if (this._fieldOrder.length) {
@@ -783,8 +783,8 @@
 			
 			// Place, in order of preference, after title, after type,
 			// or at beginning
-			if (jurisLitInfoLayout) {
-				this._firstRowBeforeCreators = this._jurisLitCreatorAnchor;
+			if (citateInfoLayout) {
+				this._firstRowBeforeCreators = this._citateCreatorAnchor;
 			}
 			else {
 				var field = this.getTitleField();
@@ -1078,27 +1078,27 @@
 			}
 		}
 
-		getJurisLitInfoLayout() {
+		getCitateInfoLayout() {
 			if (this.mode == 'fieldmerge') {
 				return null;
 			}
 			let itemTypeName = Zotero.ItemTypes.getName(this.item.itemTypeID);
-			if (JURIS_LIT_INFO_LAYOUTS[itemTypeName]) {
-				return JURIS_LIT_INFO_LAYOUTS[itemTypeName];
+			if (CITATE_INFO_LAYOUTS[itemTypeName]) {
+				return CITATE_INFO_LAYOUTS[itemTypeName];
 			}
-			let layoutKey = Zotero.JurisLitItemTypeFamilies.getLayoutForType(this.item.itemTypeID);
-			return JURIS_LIT_INFO_LAYOUTS[layoutKey] || null;
+			let layoutKey = Zotero.CitateItemTypeFamilies.getLayoutForType(this.item.itemTypeID);
+			return CITATE_INFO_LAYOUTS[layoutKey] || null;
 		}
 
-		addJurisLitInfoRows(layout) {
+		addCitateInfoRows(layout) {
 			let orderedFields = new Set();
-			this._jurisLitCreatorAnchor = null;
-			this._jurisLitCreatorsInOtherFields = true;
+			this._citateCreatorAnchor = null;
+			this._citateCreatorsInOtherFields = true;
 			let useNextRowAsCreatorAnchor = false;
 
 			let setCreatorAnchor = (row) => {
 				if (useNextRowAsCreatorAnchor && row) {
-					this._jurisLitCreatorAnchor = row;
+					this._citateCreatorAnchor = row;
 					useNextRowAsCreatorAnchor = false;
 				}
 			};
@@ -1106,7 +1106,7 @@
 			for (let row of layout) {
 				switch (row.type) {
 					case 'field':
-						let fieldName = this.resolveJurisLitFieldName(row.field);
+						let fieldName = this.resolveCitateFieldName(row.field);
 						if (!fieldName) {
 							break;
 						}
@@ -1118,9 +1118,9 @@
 						break;
 
 					case 'compound':
-						let labelField = this.resolveJurisLitFieldName(row.labelField);
+						let labelField = this.resolveCitateFieldName(row.labelField);
 						let fieldNames = row.fields
-							.map(fieldName => this.resolveJurisLitFieldName(fieldName))
+							.map(fieldName => this.resolveCitateFieldName(fieldName))
 							.filter(Boolean);
 						if (!fieldNames.length) {
 							break;
@@ -1137,7 +1137,7 @@
 						break;
 
 					case 'creators':
-						this._jurisLitCreatorsInOtherFields = false;
+						this._citateCreatorsInOtherFields = false;
 						useNextRowAsCreatorAnchor = true;
 						break;
 
@@ -1157,30 +1157,30 @@
 					case 'otherFields':
 						let otherFieldsRow = this.addSeparatorRow({
 							label: row.label || 'Other fields',
-							collapsed: this._jurisLitOtherFieldsCollapsed,
+							collapsed: this._citateOtherFieldsCollapsed,
 							onToggle: () => {
-								this._jurisLitOtherFieldsCollapsed = !this._jurisLitOtherFieldsCollapsed;
+								this._citateOtherFieldsCollapsed = !this._citateOtherFieldsCollapsed;
 								this._forceRenderAll();
 							},
 							classList: row.classList || []
 						});
 						setCreatorAnchor(otherFieldsRow);
-						let firstOtherFieldRow = this.addOtherJurisLitFieldRows(orderedFields);
-						if (this._jurisLitCreatorsInOtherFields) {
-							this._jurisLitCreatorAnchor = firstOtherFieldRow;
+						let firstOtherFieldRow = this.addOtherCitateFieldRows(orderedFields);
+						if (this._citateCreatorsInOtherFields) {
+							this._citateCreatorAnchor = firstOtherFieldRow;
 						}
 						break;
 				}
 			}
 		}
 
-		resolveJurisLitFieldName(fieldNameOrNames) {
+		resolveCitateFieldName(fieldNameOrNames) {
 			if (!fieldNameOrNames) {
 				return null;
 			}
 			if (Array.isArray(fieldNameOrNames)) {
 				for (let fieldName of fieldNameOrNames) {
-					let resolvedFieldName = this.resolveJurisLitFieldName(fieldName);
+					let resolvedFieldName = this.resolveCitateFieldName(fieldName);
 					if (resolvedFieldName) {
 						return resolvedFieldName;
 					}
@@ -1206,7 +1206,7 @@
 			return typeFieldID ? Zotero.ItemFields.getName(typeFieldID) : null;
 		}
 
-		addOtherJurisLitFieldRows(orderedFields) {
+		addOtherCitateFieldRows(orderedFields) {
 			let fields = Zotero.ItemFields.getItemTypeFields(this.item.itemTypeID)
 				.map(fieldID => Zotero.ItemFields.getName(fieldID));
 			fields.push('dateAdded', 'dateModified');
@@ -1217,8 +1217,8 @@
 					continue;
 				}
 				let row = this.addFieldRow(fieldName, {
-					classList: ['juris-lit-other-field-row'],
-					hidden: this._jurisLitOtherFieldsCollapsed
+					classList: ['citate-other-field-row'],
+					hidden: this._citateOtherFieldsCollapsed
 				});
 				firstRow ||= row;
 			}
@@ -1237,7 +1237,7 @@
 			rowLabel.appendChild(label);
 
 			let rowData = document.createElement('div');
-			rowData.className = "meta-data juris-lit-extra-checkboxes";
+			rowData.className = "meta-data citate-extra-checkboxes";
 
 			for (let checkboxConfig of checkboxes) {
 				let trueValue = checkboxConfig.trueValue || 'true';
@@ -1245,10 +1245,10 @@
 				checkbox.setAttribute('native', 'true');
 				checkbox.setAttribute('label', checkboxConfig.labelText || checkboxConfig.extraField);
 				checkbox.setAttribute('aria-describedby', label.id);
-				checkbox.checked = this.getJurisLitExtraValue(checkboxConfig.extraField) === trueValue;
+				checkbox.checked = this.getCitateExtraValue(checkboxConfig.extraField) === trueValue;
 				checkbox.disabled = !this.editable;
 				checkbox.addEventListener('command', async () => {
-					this.setJurisLitExtraValue(checkboxConfig.extraField, checkbox.checked ? trueValue : false);
+					this.setCitateExtraValue(checkboxConfig.extraField, checkbox.checked ? trueValue : false);
 					if (this.saveOnEdit) {
 						await this.item.saveTx();
 					}
@@ -1262,25 +1262,25 @@
 			return row;
 		}
 
-		getJurisLitExtraValue(extraField) {
-			let normalizedField = this.normalizeJurisLitExtraKey(extraField);
+		getCitateExtraValue(extraField) {
+			let normalizedField = this.normalizeCitateExtraKey(extraField);
 			let lines = (this.item.getField('extra') || '').split(/\n/g);
 			for (let line of lines) {
-				let [field, value] = this.getJurisLitExtraLineParts(line);
-				if (field && this.normalizeJurisLitExtraKey(field) === normalizedField) {
+				let [field, value] = this.getCitateExtraLineParts(line);
+				if (field && this.normalizeCitateExtraKey(field) === normalizedField) {
 					return value;
 				}
 			}
 			return '';
 		}
 
-		setJurisLitExtraValue(extraField, value) {
-			let normalizedField = this.normalizeJurisLitExtraKey(extraField);
+		setCitateExtraValue(extraField, value) {
+			let normalizedField = this.normalizeCitateExtraKey(extraField);
 			let extra = this.item.getField('extra') || '';
 			let lines = extra ? extra.split(/\n/g) : [];
 			lines = lines.filter((line) => {
-				let [field] = this.getJurisLitExtraLineParts(line);
-				if (field && this.normalizeJurisLitExtraKey(field) === normalizedField) {
+				let [field] = this.getCitateExtraLineParts(line);
+				if (field && this.normalizeCitateExtraKey(field) === normalizedField) {
 					return false;
 				}
 				return true;
@@ -1291,7 +1291,7 @@
 			this.item.setField('extra', lines.join('\n'));
 		}
 
-		getJurisLitExtraLineParts(line) {
+		getCitateExtraLineParts(line) {
 			let parts = line.match(/^([a-z][a-z -_]+):(.+)/i);
 			if (!parts) {
 				return [null, null];
@@ -1299,7 +1299,7 @@
 			return [parts[1].trim(), parts[2].trim()];
 		}
 
-		normalizeJurisLitExtraKey(key) {
+		normalizeCitateExtraKey(key) {
 			return key
 				.trim()
 				.replace(/([a-z])([A-Z])/g, '$1-$2')
@@ -1308,7 +1308,7 @@
 		}
 
 		addFieldRow(fieldName, { labelText, classList = [], hidden = false } = {}) {
-			fieldName = this.resolveJurisLitFieldName(fieldName);
+			fieldName = this.resolveCitateFieldName(fieldName);
 			if (!fieldName) {
 				return null;
 			}
@@ -1538,9 +1538,9 @@
 		}
 
 		addCompoundFieldRow(labelField, fieldNames, { labelText, placeholders = {}, classList = [] } = {}) {
-			labelField = this.resolveJurisLitFieldName(labelField);
+			labelField = this.resolveCitateFieldName(labelField);
 			fieldNames = fieldNames
-				.map(fieldName => this.resolveJurisLitFieldName(fieldName))
+				.map(fieldName => this.resolveCitateFieldName(fieldName))
 				.filter(Boolean);
 			if (!fieldNames.length) {
 				return null;
@@ -1559,7 +1559,7 @@
 			rowLabel.appendChild(label);
 
 			let rowData = document.createElement('div');
-			rowData.className = "meta-data juris-lit-compound-field";
+			rowData.className = "meta-data citate-compound-field";
 			rowData.classList.add(...classList);
 			rowData.oncontextmenu = this.createContextMenuHandler(labelField);
 
@@ -1568,8 +1568,8 @@
 					this.item.getField(fieldName),
 					fieldName
 				);
-				valueElement.classList.add('juris-lit-compound-field-part');
-				valueElement.classList.add(`juris-lit-compound-field-${fieldName}`);
+				valueElement.classList.add('citate-compound-field-part');
+				valueElement.classList.add(`citate-compound-field-${fieldName}`);
 				valueElement.setAttribute('aria-labelledby', label.id);
 				valueElement.noWrap = true;
 				valueElement.placeholder = placeholders[fieldName] || this.getCompoundFieldPlaceholder(fieldName);
@@ -1643,12 +1643,12 @@
 			let rowLabel = document.createElement("div");
 			rowLabel.className = "meta-label";
 			let rowData = document.createElement('div');
-			rowData.className = "meta-data juris-lit-separator";
+			rowData.className = "meta-data citate-separator";
 
 			if (label) {
 				let button = document.createElement("button");
 				button.type = "button";
-				button.className = "juris-lit-other-fields-toggle";
+				button.className = "citate-other-fields-toggle";
 				button.textContent = label;
 				button.setAttribute("aria-expanded", !collapsed);
 				button.addEventListener("click", onToggle);
@@ -1656,11 +1656,11 @@
 			}
 
 			let line = document.createElement("div");
-			line.className = "juris-lit-separator-line";
+			line.className = "citate-separator-line";
 			rowData.appendChild(line);
 
 			let row = this.addDynamicRow(rowLabel, rowData);
-			row.classList.add('juris-lit-separator-row', ...classList);
+			row.classList.add('citate-separator-row', ...classList);
 			return row;
 		}
 		
@@ -1676,7 +1676,7 @@
 			});
 			labelWrapper.appendChild(label);
 			var rowData = document.createElement('div');
-			rowData.className = "meta-data juris-lit-type-selectors";
+			rowData.className = "meta-data citate-type-selectors";
 			if (this.itemTypeFamilyMenu) {
 				rowData.appendChild(this.itemTypeFamilyMenu);
 				rowData.appendChild(this.itemTypeMenu);
@@ -1688,11 +1688,11 @@
 					labelID: label.id,
 					onCommand: async (event) => {
 						let familyID = event.target.value;
-						let currentFamilyID = Zotero.JurisLitItemTypeFamilies.getFamilyIDForType(
+						let currentFamilyID = Zotero.CitateItemTypeFamilies.getFamilyIDForType(
 							this.item.itemTypeID
 						);
 						if (familyID != currentFamilyID) {
-							let itemTypeName = Zotero.JurisLitItemTypeFamilies.getDefaultTypeForFamily(familyID);
+							let itemTypeName = Zotero.CitateItemTypeFamilies.getDefaultTypeForFamily(familyID);
 							await this.changeTypeTo(Zotero.ItemTypes.getID(itemTypeName), this.itemTypeMenu);
 						}
 						this.updateItemTypeMenuSelection();
@@ -1724,7 +1724,7 @@
 			let menulist = document.createXULElement("menulist", { is: "menulist-item-types" });
 			menulist.id = id;
 			menulist.className = "zotero-clicky keyboard-clickable";
-			menulist.setAttribute("data-juris-lit-menu", menuKind);
+			menulist.setAttribute("data-citate-menu", menuKind);
 			// This is to make it easier to identify the itemType menu in _saveFieldFocus
 			menulist.setAttribute("tabindex", 0);
 			menulist.addEventListener('command', onCommand);
@@ -1763,14 +1763,14 @@
 		}
 		
 		updateItemTypeMenuSelection() {
-			let familyID = Zotero.JurisLitItemTypeFamilies.getFamilyIDForType(this.item.itemTypeID);
+			let familyID = Zotero.CitateItemTypeFamilies.getFamilyIDForType(this.item.itemTypeID);
 			if (this.itemTypeFamilyMenu) {
 				this.itemTypeFamilyMenu.value = familyID;
 			}
 			if (this.itemTypeMenu) {
 				this.itemTypeMenu.familyID = familyID;
 				this.itemTypeMenu.value = this.item.itemTypeID;
-				this.itemTypeMenu.hidden = Zotero.JurisLitItemTypeFamilies
+				this.itemTypeMenu.hidden = Zotero.CitateItemTypeFamilies
 					.getTypesForFamily(familyID).length <= 1;
 			}
 		}
@@ -1981,9 +1981,9 @@
 				});
 			}
 			let row = this.addDynamicRow(rowLabel, rowData, before);
-			if (this.getJurisLitInfoLayout() && this._jurisLitCreatorsInOtherFields) {
-				row.classList.add('juris-lit-other-field-row');
-				row.hidden = this._jurisLitOtherFieldsCollapsed;
+			if (this.getCitateInfoLayout() && this._citateCreatorsInOtherFields) {
+				row.classList.add('citate-other-field-row');
+				row.hidden = this._citateOtherFieldsCollapsed;
 			}
 
 			this._ensureButtonsFocusable();
@@ -2086,9 +2086,9 @@
 			rowData.textContent = Zotero.getString('general.numMore', num);
 			
 			let row = this.addDynamicRow(rowLabel, rowData);
-			if (this.getJurisLitInfoLayout() && this._jurisLitCreatorsInOtherFields) {
-				row.classList.add('juris-lit-other-field-row');
-				row.hidden = this._jurisLitOtherFieldsCollapsed;
+			if (this.getCitateInfoLayout() && this._citateCreatorsInOtherFields) {
+				row.classList.add('citate-other-field-row');
+				row.hidden = this._citateOtherFieldsCollapsed;
 			}
 			return row;
 		}

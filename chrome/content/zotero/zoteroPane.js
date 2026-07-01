@@ -568,10 +568,10 @@ var ZoteroPane = new function () {
 									+ (ps.BUTTON_POS_1) * (ps.BUTTON_TITLE_CANCEL);
 				var index = ps.confirmEx(
 					null,
-					"Zotero Restore",
-					"The local Zotero database has been cleared."
+					"Citate Restore",
+					"The local Citate database has been cleared."
 						+ " "
-						+ "Would you like to restore from the Zotero server now?",
+						+ "Would you like to restore from the sync server now?",
 					buttonFlags,
 					"Sync Now",
 					null, null, null, {}
@@ -585,7 +585,7 @@ var ZoteroPane = new function () {
 							ps.alert(
 								null,
 								"Restore Completed",
-								"The local Zotero database has been successfully restored."
+								"The local Citate database has been successfully restored."
 							);
 						},
 						
@@ -830,12 +830,12 @@ var ZoteroPane = new function () {
 				var ps = Services.prompt;
 				var buttonFlags = ps.BUTTON_POS_0 * ps.BUTTON_TITLE_IS_STRING
 					+ ps.BUTTON_POS_1 * ps.BUTTON_TITLE_IS_STRING;
-				var text = "Zotero was unable to access your Firefox profile to check for "
-					+ "existing Zotero data.\n\n"
+				var text = "Citate was unable to access your Firefox profile to check for "
+					+ "existing Citate data.\n\n"
 					+ "If you’ve upgraded from Zotero 4.0 for Firefox and don’t see the data "
 					+ "you expect, it may be located elsewhere on your computer. "
 					+ "Click “More Information” for help restoring your previous data.\n\n"
-					+ "If you’re new to Zotero, you can ignore this message.";
+					+ "If you’re new to Citate, you can ignore this message.";
 				var url = 'https://www.zotero.org/support/kb/data_missing_after_zotero_5_upgrade';
 				var dontShowAgain = {};
 				let index = ps.confirmEx(null,

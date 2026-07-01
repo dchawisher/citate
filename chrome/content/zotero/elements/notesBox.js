@@ -155,7 +155,7 @@ import { getCSSItemTypeIcon } from 'components/icons';
 			if (event.detail > 1) {
 				return;
 			}
-			this.dispatchEvent(new CustomEvent('juris-lit-reading-document-select', {
+			this.dispatchEvent(new CustomEvent('citate-reading-document-select', {
 				bubbles: true,
 				detail: { itemID: id }
 			}));

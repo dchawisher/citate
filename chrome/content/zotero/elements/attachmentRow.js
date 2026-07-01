@@ -103,7 +103,7 @@ import { getCSSItemTypeIcon } from 'components/icons';
 		_handleAttachmentClick = (event) => {
 			if (this._attachment.isSnapshotAttachment()) {
 				if (event.detail <= 1) {
-					this.dispatchEvent(new CustomEvent('juris-lit-reading-document-select', {
+					this.dispatchEvent(new CustomEvent('citate-reading-document-select', {
 						bubbles: true,
 						detail: { itemID: this._attachment.id }
 					}));

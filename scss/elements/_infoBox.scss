@@ -19,7 +19,7 @@ info-box {
 			padding: 3px;
 		}
 
-		.juris-lit-compound-field {
+		.citate-compound-field {
 			gap: 4px;
 			min-width: 0;
 
@@ -33,7 +33,7 @@ info-box {
 			}
 		}
 
-		.juris-lit-type-selectors {
+		.citate-type-selectors {
 			gap: 4px;
 			min-width: 0;
 
@@ -42,7 +42,7 @@ info-box {
 			}
 		}
 
-		.juris-lit-extra-checkboxes {
+		.citate-extra-checkboxes {
 			align-items: center;
 			gap: 12px;
 		}
@@ -92,23 +92,23 @@ info-box {
 			}
 		}
 
-		.juris-lit-separator-row {
+		.citate-separator-row {
 			margin-block: 6px 4px;
 		}
 
-		.juris-lit-separator {
+		.citate-separator {
 			align-items: center;
 			gap: 8px;
 			min-height: 18px;
 		}
 
-		.juris-lit-separator-line {
+		.citate-separator-line {
 			border-top: 1px solid var(--fill-quinary);
 			flex: 1;
 			min-width: 24px;
 		}
 
-		.juris-lit-other-fields-toggle {
+		.citate-other-fields-toggle {
 			align-items: center;
 			appearance: none;
 			background: transparent;

@@ -1,6 +1,6 @@
 # Sublocators
 
-Branch note: this design note was drafted on `juris-lit-sublocators` and copied
+Branch note: this design note was drafted on `citate-sublocators` and copied
 back to `main` so the sublocator work remains visible from the primary branch.
 
 We need a cleaner way to represent locators that contain subordinate locators.

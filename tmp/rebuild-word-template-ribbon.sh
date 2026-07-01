@@ -3,8 +3,8 @@ set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 submodule="$repo_root/app/modules/zotero-word-for-windows-integration"
-source_xml="$submodule/build/template/Zotero.dotm/customUI/customUI.xml"
-dotm="$submodule/install/Zotero.dotm"
+source_xml="$submodule/build/template/Citate.dotm/customUI/customUI.xml"
+dotm="$submodule/install/Citate.dotm"
 entry="customUI/customUI.xml"
 mode="${1:---update}"
 
@@ -73,18 +73,18 @@ with zipfile.ZipFile(dotm, "r") as zin:
 
 if mode == "--check":
     if not source_matches:
-        fail(f"{entry} in install/Zotero.dotm does not match build/template source")
-    print(f"OK: {entry} in install/Zotero.dotm matches source")
+        fail(f"{entry} in install/Citate.dotm does not match build/template source")
+    print(f"OK: {entry} in install/Citate.dotm matches source")
     print(f"OK: {macro_entry} sha256 {macro_hash_before}")
     sys.exit(0)
 
 if source_matches:
-    print(f"OK: {entry} in install/Zotero.dotm already matches source")
+    print(f"OK: {entry} in install/Citate.dotm already matches source")
     print(f"OK: {macro_entry} sha256 {macro_hash_before}")
     sys.exit(0)
 
 dotm_dir = os.path.dirname(dotm)
-fd, temp_path = tempfile.mkstemp(prefix=".Zotero.dotm.", suffix=".tmp", dir=dotm_dir)
+fd, temp_path = tempfile.mkstemp(prefix=".Citate.dotm.", suffix=".tmp", dir=dotm_dir)
 os.close(fd)
 
 try:
@@ -116,6 +116,6 @@ with zipfile.ZipFile(dotm, "r") as zout:
     if macro_hash_after != macro_hash_before:
         fail(f"{macro_entry} changed during ribbon XML update")
 
-print(f"Updated: {entry} in install/Zotero.dotm")
+print(f"Updated: {entry} in install/Citate.dotm")
 print(f"OK: {macro_entry} unchanged sha256 {macro_hash_after}")
 PY

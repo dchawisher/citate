@@ -31,8 +31,8 @@ const ReactDOM = require('react-dom');
 const PropTypes = require('prop-types');
 const { CSSIcon } = require('components/icons');
 
-const PREF_KEY = 'jurisLit.workspaces';
-const LEGACY_SETTINGS_SETTING = 'jurisLitWorkspaces';
+const PREF_KEY = 'citate.workspaces';
+const LEGACY_SETTINGS_SETTING = 'citateWorkspaces';
 const LEGACY_SETTINGS_KEY = 'tree';
 const WORKSPACE_NODE_TYPE = 'zotero/workspace-node';
 
@@ -490,8 +490,8 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 		try {
 			rows = await Zotero.DB.queryAsync(
 				"SELECT N.nodeID, N.parentNodeID, N.nodeType, N.name, N.orderIndex, R.collectionID "
-				+ "FROM jurisLitWorkspaceNodes N "
-				+ "LEFT JOIN jurisLitWorkspaceCollectionRefs R USING (nodeID) "
+				+ "FROM citateWorkspaceNodes N "
+				+ "LEFT JOIN citateWorkspaceCollectionRefs R USING (nodeID) "
 				+ "ORDER BY N.parentNodeID IS NOT NULL, N.parentNodeID, N.orderIndex, N.nodeID"
 			);
 		}
@@ -517,7 +517,7 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 
 	static async persistNode(node, parentID, orderIndex) {
 		await Zotero.DB.queryAsync(
-			"INSERT INTO jurisLitWorkspaceNodes "
+			"INSERT INTO citateWorkspaceNodes "
 			+ "(nodeID, parentNodeID, nodeType, name, orderIndex) VALUES (?, ?, ?, ?, ?)",
 			[
 				node.id,
@@ -529,7 +529,7 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 		);
 		if (node.type == 'collection') {
 			await Zotero.DB.queryAsync(
-				"INSERT INTO jurisLitWorkspaceCollectionRefs (nodeID, collectionID) VALUES (?, ?)",
+				"INSERT INTO citateWorkspaceCollectionRefs (nodeID, collectionID) VALUES (?, ?)",
 				[node.id, node.collectionID]
 			);
 			return;
@@ -542,8 +542,8 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 	static async persistNodes(nodes) {
 		nodes = normalizeRows(nodes);
 		await Zotero.DB.executeTransaction(async () => {
-			await Zotero.DB.queryAsync("DELETE FROM jurisLitWorkspaceCollectionRefs");
-			await Zotero.DB.queryAsync("DELETE FROM jurisLitWorkspaceNodes");
+			await Zotero.DB.queryAsync("DELETE FROM citateWorkspaceCollectionRefs");
+			await Zotero.DB.queryAsync("DELETE FROM citateWorkspaceNodes");
 			for (let i = 0; i < nodes.length; i++) {
 				await this.persistNode(nodes[i], null, i);
 			}

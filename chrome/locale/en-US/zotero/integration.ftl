@@ -141,7 +141,7 @@ integration-prefs-tableOfAuthorities =
     .label = Generate table of authorities entries
 integration-prefs-abbreviations =
     .label = Abbreviations…
-integration-prefs-abbreviations-description = Manage Juris-Lit abbreviation lists used by legal citations.
+integration-prefs-abbreviations-description = Manage Citate abbreviation lists used by legal citations.
 integration-prefs-exportDocument =
     .label = Switch to a Different Word Processor…
 

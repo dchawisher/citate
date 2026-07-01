@@ -1,6 +1,6 @@
 # Core Changes
 
-This file records Juris-Lit changes made directly in the Zotero core tree. See
+This file records Citate changes made directly in the Zotero core tree. See
 the sibling submodule docs for changes that live in `translators`, `reader`,
 `note-editor`, or `app/modules/zotero-word-for-windows-integration`.
 
@@ -8,7 +8,7 @@ the sibling submodule docs for changes that live in `translators`, `reader`,
 
 Date: 2026-06-17
 
-Juris-Lit adopted the Juris-M CSL-M citeproc path rather than stock CSL plus a
+Citate adopted the Juris-M CSL-M citeproc path rather than stock CSL plus a
 pre-render normalization hook.
 
 Rationale:
@@ -17,16 +17,16 @@ Rationale:
   conditionals: legal locator parsing, jurisdiction/court abbreviation lookup,
   reporter-driven variable quashing, and CSL-M legal variables.
 - The project uses Juris-M's real legal data model. Fields and item types that
-  are real Juris-M schema entries should be real Juris-Lit fields and item
+  are real Juris-M schema entries should be real Citate fields and item
   types, not `Extra` prototypes.
 - Modular styles are not an immediate product goal. The processor can retain
-  dormant CSL-M module hooks, but Juris-Lit does not port Juris-M's old
+  dormant CSL-M module hooks, but Citate does not port Juris-M's old
   style-module UI.
 
 Implementation direction:
 
 - `chrome/content/zotero/xpcom/citeproc.js` is the vendored citeproc-js/CSL-M
-  processor surface for Juris-Lit legal citation behavior. Treat it as the
+  processor surface for Citate legal citation behavior. Treat it as the
   legal-citation processor surface and avoid replacing or refactoring it unless
   a specific processor bug requires it.
 - `chrome/content/zotero/xpcom/cite.js` wires Zotero item data, abbreviation
@@ -43,7 +43,7 @@ Implementation direction:
 
 `chrome/content/zotero/xpcom/cite.js` wires Juris-M-compatible legal
 abbreviations into citeproc. It loads bundled Juris-M abbreviation JSON, local
-Juris-Lit abbreviation JSON, and imported Juris-M abbreviation data.
+Citate abbreviation JSON, and imported Juris-M abbreviation data.
 
 The abbreviation importer understands Juris-M `abbrevs-filter.sqlite` by
 joining the `abbreviations`, `list`, `jurisdiction`, `category`, and `strings`
@@ -73,7 +73,7 @@ to switch back to the full local abbreviation list. In scoped mode, saving
 updates only the rows shown in the current category so hidden local
 abbreviations are not pruned.
 
-`hereinafter` is document-scoped, not abbreviation-filter data. Juris-Lit stores
+`hereinafter` is document-scoped, not abbreviation-filter data. Citate stores
 user values in integration document data keyed primarily by cited item URI, then
 syncs the current document map into citeproc's `hereinafter` abbreviation slot;
 the abbreviation cache is delivery plumbing only.
@@ -146,7 +146,7 @@ Implementation:
   with a single inline locator editor. The editor shows an inferred default
   pill even before a value is typed, and parsed labels render as graphical pills
   in the same editing row as their values. The text is parsed into
-  `juris-lit-locators` on the citation item, with `label` and `locator` still
+  `citate-locators` on the citation item, with `label` and `locator` still
   maintained as a compatibility projection for older/simple rendering paths. The
   structured v1 model keeps labels separate from values and can represent
   nested cite-time locators such as page-note, page-line, section subsection
@@ -165,7 +165,7 @@ Implementation:
   locator pill opens a label menu backed by the same parser registry used for
   typed labels; selecting a label on an empty/default pill changes only the
   editing context until a locator value is entered.
-- `CSL.Engine.prototype.processNumber()` reads `juris-lit-locators` for
+- `CSL.Engine.prototype.processNumber()` reads `citate-locators` for
   cite-time `locator` rendering when present, flattens the typed locator tree
   into citeproc shadow-number values, and leaves visible label text to CSL
   `<label variable="locator">` terms and the active label form. This preserves
@@ -243,7 +243,7 @@ Compaction rules:
 
 Regression coverage:
 
-- `test/tests/citeTest.js` has focused Juris-Lit legal-section fixtures covering
+- `test/tests/citeTest.js` has focused Citate legal-section fixtures covering
   singular hyphenated sections, comma lists, en dash ranges, typed section and
   rule labels, non-breaking legal label joins, imported non-breaking-space
   normalization, compound parenthetical cite-time pinpoints, secondary punctuation
@@ -258,16 +258,16 @@ Regression coverage:
   label parser, and structured locator shadow-number flattening.
 - The full focused Zotero cite test is display-bound in the Codex sandbox; the
   attempted command was
-  `CI=1 test/runtests.sh -b -g "Juris-Lit legal sections" citeTest.js`.
+  `CI=1 test/runtests.sh -b -g "Citate legal sections" citeTest.js`.
 
 ## Citation Macros
 
 Date: 2026-06-25
 
-Juris-Lit citation macros are citation-dialog shortcuts that create embedded,
+Citate citation macros are citation-dialog shortcuts that create embedded,
 document-specific CSL sources without requiring a matching item in the user's
 library. Macro definitions are stored in SQLite `settings` rows with
-`setting='jurisLitCitationMacro'`; built-in NCGS and USC definitions are seeded
+`setting='citateCitationMacro'`; built-in NCGS and USC definitions are seeded
 there so they are visible and editable from Cite preferences.
 
 Definitions are literal-trigger objects editable from a structured Cite
@@ -301,7 +301,7 @@ content.
 The v1 trigger surface is the citation dialog. Typing examples such as
 `\ncgs90-21.11`, `\ncgs 90-21.11`, `\ncgs90-21.11to12`, or
 `\42usc1983` and pressing Enter creates or
-reuses an embedded source keyed by a deterministic Juris-Lit URI, inserts its
+reuses an embedded source keyed by a deterministic Citate URI, inserts its
 citation bubble, clears the input, and records that bubble as just-added. Later
 locator entry remains the ordinary citation-bubble behavior; macros parse only
 source identity, not later citation locators. The exception is a trailing
@@ -330,9 +330,9 @@ item types for category mapping. For example, CSL `legislation` maps to Zotero
 
 Date: 2026-06-25
 
-The citation dialog item-details popup includes a Juris-Lit `Form` dropdown
+The citation dialog item-details popup includes a Citate `Form` dropdown
 beside `Omit Author`. The values serialize on the citation item as
-`juris-lit-form`:
+`citate-form`:
 
 - empty/default: citeproc chooses the normal first, short, or `Id.` form.
 - `full`: force that citation item to render with the full first-citation form.
@@ -343,7 +343,7 @@ The override is citation-time data only. It is intentionally stored on the
 embedded citation item and preserved by Word field serialization, not on the
 library item.
 
-When a single cite is added in the citation dialog, Juris-Lit opens the real
+When a single cite is added in the citation dialog, Citate opens the real
 item-details popup immediately and focuses the locator field. Pressing Enter or
 Tab from that auto-opened locator field closes the popup and returns focus to
 the citation input, so a second Enter accepts the citation.
@@ -489,7 +489,7 @@ instead of treating them as invalid base-field names.
 
 ## Duplicate Handling
 
-Juris-Lit adds an assertive auto-merge pass for duplicates that can be
+Citate adds an assertive auto-merge pass for duplicates that can be
 identified with near-certainty. The first supported rule is Westlaw document
 identity:
 
@@ -497,7 +497,7 @@ identity:
   `/View/FullText.html`; query strings and hash/configuration data are stripped
   by `translators/Westlaw.js`.
 - After `Zotero.Translate.ItemSaver.saveItems()` finishes saving top-level items
-  and any inline attachments, `jurisLitAutoMerge.mjs` looks for existing items
+  and any inline attachments, `citateAutoMerge.mjs` looks for existing items
   in the same library whose `url` field points to the same Westlaw document ID
   from `/Document/{id}/View/FullText.html`.
 - When a match is found, the existing item is the merge master. This keeps
@@ -508,7 +508,7 @@ identity:
   path as the Duplicate Items merge UI.
 - Connector snapshots arrive after the translated item save. If the item save
   already merged into a master item with a Westlaw snapshot for the same
-  document ID, the later snapshot replaces the old snapshot. `[Juris-Lit Debug]`
+  document ID, the later snapshot replaces the old snapshot. `[Citate Debug]`
   raw HTML attachments are archival and are not replaced.
 
 Snapshot policy:
@@ -523,13 +523,13 @@ a Westlaw annotation is deleted or reordered, those old selectors can point at
 the wrong new highlight. The replacement snapshot's own imported annotations
 are therefore authoritative.
 
-Before old annotation items are removed, Juris-Lit compares their normalized text
+Before old annotation items are removed, Citate compares their normalized text
 to the replacement snapshot's annotations. Exact text matches are considered
 preserved regardless of color. A shorter annotation is also considered preserved
 when its text is contained in a longer replacement annotation, with a minimum
 length guard to avoid matching tiny fragments. Any old annotation that does not
 match is copied into a child note on the source item titled "Removed
-annotations." Juris-Lit loads the old snapshot HTML, finds the paragraph
+annotations." Citate loads the old snapshot HTML, finds the paragraph
 containing the removed annotation selector, and writes that full paragraph into
 the note with the removed text highlighted using stock note-editor markup:
 `<span style="background-color: #...">`.
@@ -557,10 +557,10 @@ Dragging a collection into a workspace stores only a reference to the real
 collection; it does not move that collection or any real descendants.
 
 Persistence is local to `zotero.sqlite`. Workspaces are stored in
-`jurisLitWorkspaceNodes`, which owns node identity, hierarchy, type, name, and
+`citateWorkspaceNodes`, which owns node identity, hierarchy, type, name, and
 sibling order. Collection reference nodes are linked to real collections through
-`jurisLitWorkspaceCollectionRefs`. The old JSON tree in the `settings` row
-`jurisLitWorkspaces`/`tree`, and the older `jurisLit.workspaces` profile pref,
+`citateWorkspaceCollectionRefs`. The old JSON tree in the `settings` row
+`citateWorkspaces`/`tree`, and the older `citate.workspaces` profile pref,
 are legacy import sources only. On the first successful Workspaces save, the UI
 rewrites the current tree into the dedicated tables and clears the old settings
 row and pref.
@@ -571,7 +571,7 @@ preferences rather than by Workspaces.
 
 ## Item Reading Pane
 
-Juris-Lit item reading panes keep the embedded reader shell alive across
+Citate item reading panes keep the embedded reader shell alive across
 snapshot and note item changes. The first reading-pane document still uses
 Zotero's cold open path, but subsequent supported selections in the same item
 pane call `ReaderPreview.swapItem()` and replace only the document data, view
@@ -579,8 +579,8 @@ state, and annotations inside the existing reader instance.
 
 Core pieces:
 
-- `Zotero.JurisLitPerfLog` can write temporary diagnostics when
-  `extensions.zotero.jurisLit.perfLogPath` is set. By default, these timings use
+- `Zotero.CitatePerfLog` can write temporary diagnostics when
+  `extensions.zotero.citate.perfLogPath` is set. By default, these timings use
   normal `Zotero.debug()` output only and do not create a temp log file.
 - `item-reading-pane` owns one long-lived `attachment-preview` instance for the
   current parent item. The attachments and notes sections only render rows.
@@ -590,10 +590,14 @@ Core pieces:
 - Note items enter the same snapshot-reader shell as virtual `srcDoc` documents.
   They render the note HTML read-only, with no annotation loading and no
   semantic Westlaw/snapshot condensation.
+- Generic saved-webpage snapshots keep their fixed-layout preview, but the
+  fitting uses the full document layout width and refreshes when the preview
+  host is resized so narrow item-reader panes do not show an off-center slice of
+  a desktop-width page.
 - Reading-document selection is stored per parent item in the local `settings`
   table. A valid persisted child wins; otherwise the default is the best
   semantic snapshot, then a generic snapshot, then the sole child note.
-  Juris-Lit raw debug HTML attachments are listed normally but are excluded from
+  Citate raw debug HTML attachments are listed normally but are excluded from
   automatic defaults.
 - The layout menu's Item Reader toggle controls the dedicated reading pane. When
   enabled in stacked layout, the item pane remains split left/right even if the
@@ -639,10 +643,10 @@ and document name/document number.
 Style compound item-pane rows with semantic per-field classes, not positional
 selectors. Positional selectors are too fragile if the row composition changes.
 The reporter/archive widths should key off classes such as
-`juris-lit-compound-field-reporterVolume`,
-`juris-lit-compound-field-yearAsVolume`,
-`juris-lit-compound-field-reporter`, and
-`juris-lit-compound-field-archive`.
+`citate-compound-field-reporterVolume`,
+`citate-compound-field-yearAsVolume`,
+`citate-compound-field-reporter`, and
+`citate-compound-field-archive`.
 
 Book, book-section, legal-commentary, dictionary-entry, and encyclopedia-article
 items use one compact `Edition` row for `edition` and `date`; the edition value
@@ -662,7 +666,7 @@ Item-pane styling for this work lives in `scss/elements/_infoBox.scss`; run
 
 ## Note CSS And Legacy Highlight Conversion
 
-Juris-Lit exposes custom note CSS through `extensions.zotero.note.css`, which is
+Citate exposes custom note CSS through `extensions.zotero.note.css`, which is
 passed from `chrome/content/zotero/xpcom/editorInstance.js` into each stock
 note-editor iframe.
 
@@ -691,16 +695,16 @@ palette has gray but not black.
 
 ## Word Integration Core Side
 
-`chrome/content/zotero/xpcom/integration.js` is the Zotero-side integration
-layer for word processors. Juris-Lit changes here are coordinated with
+`chrome/content/zotero/xpcom/integration.js` is the Citate-side integration
+layer for word processors. Citate changes here are coordinated with
 `app/modules/zotero-word-for-windows-integration`, documented in
-`docs/zotero-word-for-windows-integration.md`.
+`docs/citate-word-for-windows-integration.md`.
 
 Current design:
 
 - Small caps can be emitted as a named Word character style instead of direct
   small-caps formatting.
-- The Zotero Cite settings pane provides the default style name.
+- The Citate Cite settings pane provides the default style name.
 - Document Preferences store a per-document override.
 - A blank per-document value means "do not use a style; fall back to Word
   small-caps formatting."
