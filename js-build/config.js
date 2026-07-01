@@ -76,6 +76,13 @@ const browserifyConfigs = [
 		}
 	},
 	{
+		src: 'node_modules/defuddle/dist/index.js',
+		dest: 'resource/defuddle.js',
+		config: {
+			standalone: 'Defuddle'
+		}
+	},
+	{
 		src: 'node_modules/sinon/lib/sinon.js',
 		dest: 'test/resource/sinon.js',
 		config: {

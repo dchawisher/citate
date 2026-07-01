@@ -6,8 +6,6 @@ condensed view
 
 Citation-time raw/label-less locator mode: after deleting the inferred default locator pill, allow typed locator text to be stored/rendered without a label and without normal locator parsing/normalization. Talk through the exact UI/backend/rendering convention before implementing.
 
-Translator normalize dictionary word names
-
 locator type parsing at cite-time
 the citation preview at cite-time is bad.
 non-reflowing snapshots that are too wide for the reader pane

@@ -641,6 +641,114 @@ describe("Zotero.Attachments", function () {
 				value: "#wl-annotation-1"
 			});
 		});
+
+		it("should build semantic snapshot annotation seeds as Zotero annotations", async function () {
+			let { JurisLitSemanticSnapshot } = ChromeUtils.importESModule(
+				"chrome://zotero/content/jurisLitSemanticSnapshot.mjs"
+			);
+			let item = await createDataObject('item');
+			let snapshotContent = JurisLitSemanticSnapshot.buildFromModel({
+				title: "Seeded Snapshot",
+				blocks: [
+					{
+						type: "paragraph",
+						text: "Seeded highlight text",
+						annotationSeed: {
+							color: "#5FB236"
+						}
+					}
+				]
+			});
+
+			let attachment = await Zotero.Attachments.importFromSnapshotContent({
+				parentItemID: item.id,
+				url: "https://example.com/seeded.html",
+				title: "Seeded Snapshot",
+				snapshotContent
+			});
+			let annotations = attachment.getAnnotations();
+
+			assert.lengthOf(annotations, 1);
+			assert.equal(annotations[0].annotationType, "highlight");
+			assert.equal(annotations[0].annotationText, "Seeded highlight text");
+			assert.equal(annotations[0].annotationColor, "#5fb236");
+			assert.equal(annotations[0].annotationSortIndex, "0000001");
+			assert.deepEqual(JSON.parse(annotations[0].annotationPosition), {
+				type: "CssSelector",
+				value: "#juris-lit-annotation-1"
+			});
+		});
+
+		it("should build approved semantic subdocument tones", async function () {
+			let { JurisLitSemanticSnapshot } = ChromeUtils.importESModule(
+				"chrome://zotero/content/jurisLitSemanticSnapshot.mjs"
+			);
+			let snapshotContent = JurisLitSemanticSnapshot.buildFromModel({
+				title: "Toned Snapshot",
+				subdocuments: [
+					{
+						title: "Dissent",
+						tone: "red",
+						blocks: [{ type: "paragraph", text: "Dissent text" }]
+					},
+					{
+						title: "Concurrence",
+						tone: "blue",
+						byline: "Justice Example",
+						bylineCondensedHead: "opinion-author",
+						blocks: [{ type: "paragraph", text: "Concurrence text" }]
+					},
+					{
+						title: "Separate",
+						tone: "orange",
+						blocks: [{ type: "paragraph", text: "Separate text" }]
+					},
+					{
+						title: "Agency Section",
+						tone: "green",
+						blocks: [{ type: "paragraph", text: "Agency text" }]
+					}
+				],
+				blocks: [
+					{
+						type: "subdocument",
+						title: "Rule",
+						tone: "important",
+						blocks: [{ type: "paragraph", text: "Important rule text" }]
+					}
+				]
+			});
+			let doc = new DOMParser().parseFromString(snapshotContent, "text/html");
+
+			assert.isOk(doc.querySelector(".subdocument.tone-red.red"));
+			assert.isOk(doc.querySelector(".subdocument.tone-blue.blue"));
+			assert.isOk(doc.querySelector(".subdocument.tone-orange.orange"));
+			assert.isOk(doc.querySelector(".subdocument.tone-green.green"));
+			assert.isOk(doc.querySelector(".subdocument.tone-important.important[data-juris-lit-never-collapse]"));
+			assert.equal(
+				doc.querySelector(".tone-blue .subdocumentByline").getAttribute("data-juris-lit-condensed-head"),
+				"opinion-author"
+			);
+		});
+
+		it("should build generic semantic snapshots with Defuddle", async function () {
+			let { JurisLitSemanticSnapshot } = ChromeUtils.importESModule(
+				"chrome://zotero/content/jurisLitSemanticSnapshot.mjs"
+			);
+			let snapshotContent = JurisLitSemanticSnapshot.buildFromSnapshotContent(
+				'<!doctype html><html><head><title>Smoke</title>'
+				+ '<meta name="author" content="Jane Doe"></head><body>'
+				+ '<nav>Menu</nav><article><h1>Smoke</h1><p>Real text here.</p></article>'
+				+ '</body></html>',
+				{ url: "https://example.com/smoke" }
+			);
+
+			assert.include(snapshotContent, 'juris-lit-semantic-snapshot');
+			assert.include(snapshotContent, 'Real text here.');
+			assert.include(snapshotContent, 'Jane Doe');
+			assert.notInclude(snapshotContent, 'Menu');
+			assert.lengthOf(snapshotContent.match(/>Smoke</g), 2);
+		});
 	});
 	
 	describe("#downloadFile()", function () {

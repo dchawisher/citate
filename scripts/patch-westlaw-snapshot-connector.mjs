@@ -37,7 +37,8 @@ const manifestPath = path.join(connectorDir, 'manifest.json');
 const connectorPath = path.join(connectorDir, 'connector.js');
 const itemSaverPath = path.join(connectorDir, 'itemSaver.js');
 const itemSaverBackgroundPath = path.join(connectorDir, 'itemSaver_background.js');
-const pageSavingPath = path.join(connectorDir, 'inject', 'pageSaving.js');
+const messagesPath = path.join(connectorDir, 'messages.js');
+const singleFilePath = path.join(connectorDir, 'singlefile.js');
 const connectorSchemaPath = path.join(connectorDir, 'utilities', 'resource', 'zoteroTypeSchemaData.js');
 const jurisLitConnectorSchemaPath = path.join(
 	repoRoot,
@@ -51,8 +52,8 @@ const jurisLitConnectorSchemaPath = path.join(
 	'resource',
 	'zoteroTypeSchemaData.js'
 );
-const contentScriptName = 'juris-lit-westlaw-snapshot.js';
-const contentScriptPath = path.join(connectorDir, contentScriptName);
+const oldContentScriptName = 'juris-lit-westlaw-snapshot.js';
+const oldContentScriptPath = path.join(connectorDir, oldContentScriptName);
 const LEGAL_ITEM_TYPE_ICON_ALIASES = {
 	classic: 'book',
 	gazette: 'newspaperArticle',
@@ -87,25 +88,26 @@ manifest.content_scripts = manifest.content_scripts
 	.map(script => ({
 		...script,
 		js: Array.isArray(script.js)
-			? script.js.filter(js => js !== contentScriptName)
+			? script.js.filter(js => js !== oldContentScriptName)
 			: script.js
 	}))
 	.filter(script => !Array.isArray(script.js) || script.js.length);
 
 await mkdir(connectorDir, { recursive: true });
 await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
-await rm(contentScriptPath, { force: true });
+await rm(oldContentScriptPath, { force: true });
 await patchConnector();
+await patchMessages();
 await patchItemSaver();
 await patchItemSaverBackground();
-await patchPageSaving();
+await cleanSingleFileDiagnostics();
 await patchLegalItemTypeIcons();
 
-console.log('Patched dev connector with Juris-Lit debugging helpers');
+console.log('Patched dev connector with Juris-Lit semantic snapshot support');
 
 async function patchConnector() {
 	if (!existsSync(connectorPath)) {
-		console.warn(`Connector core not found, skipping Juris-Lit dev capability patch: ${connectorPath}`);
+		console.warn(`Connector core not found, skipping Juris-Lit capability patch: ${connectorPath}`);
 		return;
 	}
 
@@ -119,40 +121,282 @@ async function patchConnector() {
 
 	if (patched !== source) {
 		await writeFile(connectorPath, patched, 'utf8');
-		console.log(`Patched dev connector to read Juris-Lit dev capabilities: ${connectorPath}`);
+		console.log(`Patched dev connector to read Juris-Lit raw HTML capability: ${connectorPath}`);
+	}
+}
+
+async function patchMessages() {
+	if (!existsSync(messagesPath)) {
+		console.warn(`Connector messages config not found, skipping semantic payload patch: ${messagesPath}`);
+		return;
+	}
+
+	let source = await readFile(messagesPath, 'utf8');
+	let patched = replaceOnce(
+		source,
+		`		saveSingleFile: {
+			inject: {
+				preSend: async function(args) {
+					if (Zotero.isChromium) {
+						args[1].snapshotContent = await Zotero.Messaging.sendAsChunks(args[1].snapshotContent);
+					}
+					return args;
+				},
+			},
+			background: {
+				postReceive: async function(args) {
+					if (Zotero.isChromium) {
+						args[1].snapshotContent = Zotero.Messaging.getChunkedPayload(args[1].snapshotContent);
+					}
+					return args;
+				}
+			}
+		},`,
+		`		saveSingleFile: {
+			inject: {
+				preSend: async function(args) {
+					if (Zotero.isChromium) {
+						for (let field of ['snapshotContent', 'semanticSnapshotContent']) {
+							if (args[1] && args[1][field]) {
+								args[1][field] = await Zotero.Messaging.sendAsChunks(args[1][field]);
+							}
+						}
+					}
+					return args;
+				},
+			},
+			background: {
+				postReceive: async function(args) {
+					if (Zotero.isChromium) {
+						for (let field of ['snapshotContent', 'semanticSnapshotContent']) {
+							if (args[1] && args[1][field]) {
+								args[1][field] = Zotero.Messaging.getChunkedPayload(args[1][field]);
+							}
+						}
+					}
+					return args;
+				}
+			}
+		},`
+	);
+
+	if (patched !== source) {
+		await writeFile(messagesPath, patched, 'utf8');
+		console.log(`Patched dev connector to chunk semantic saveSingleFile payloads: ${messagesPath}`);
 	}
 }
 
 async function patchItemSaver() {
 	if (!existsSync(itemSaverPath)) {
-		console.warn(`Connector item saver not found, skipping snapshotContent patch: ${itemSaverPath}`);
+		console.warn(`Connector item saver not found, skipping semantic snapshot patch: ${itemSaverPath}`);
 		return;
 	}
 
 	let source = await readFile(itemSaverPath, 'utf8');
-	let patched = source;
-	const rawHTMLAttachmentMethod = `	async _saveJurisLitRawHTMLAttachments(attachmentCallback) {
-		for (let item of this._items) {
-			await ItemSaver.saveJurisLitRawHTMLAttachmentToZotero(
-				item.id,
-				this._sessionID,
-				this._jurisLitRawHTMLContent,
-				attachmentCallback
-			);
+	let patched = removeOldRawHTMLSidecarPatch(source);
+
+	patched = replaceOnce(
+		patched,
+		`const PRIMARY_ATTACHMENT_TYPES = new Set([
+	'application/pdf',
+	'application/epub+zip',
+]);`,
+		`const PRIMARY_ATTACHMENT_TYPES = new Set([
+	'application/pdf',
+	'application/epub+zip',
+]);
+
+const JURIS_LIT_RAW_HTML_ATTACHMENT_TITLE = '[Juris-Lit Debug] Raw Page HTML';
+const JURIS_LIT_RAW_HTML_ATTACHMENT_FILENAME_PREFIX = 'juris-lit-raw-page-html-';`
+	);
+	patched = patched.replace(
+		`let hasTranslatorSnapshotContent = !!attachment.snapshotContent;`,
+		`let hasTranslatorSnapshotContent = !!(attachment.snapshotContent
+						|| attachment.semanticSnapshotContent
+						|| attachment.semanticSnapshot);`
+	);
+	patched = replaceFirstMatch(
+		patched,
+		/			let data = \{ items: this\._items, sessionID: this\._sessionID \};\n[\s\S]*?			let uploadStarted = Date\.now\(\);/,
+		`			let data = { items: this._items, sessionID: this._sessionID };
+			data.url = this._snapshotAttachment.url || this._items[0].url || document.location.href;
+			data.title = this._items[0].title || this._snapshotAttachment.title;
+			let semanticSnapshotContent = this._snapshotAttachment.semanticSnapshotContent
+				|| this._snapshotAttachment.snapshotContent;
+			if (semanticSnapshotContent) {
+				data.semanticSnapshotContent = semanticSnapshotContent;
+				data.semanticSnapshotTitle = this._snapshotAttachment.title || 'Semantic Snapshot';
+			}
+			if (this._snapshotAttachment.semanticSnapshot) {
+				data.semanticSnapshot = this._snapshotAttachment.semanticSnapshot;
+				data.semanticSnapshotTitle = this._snapshotAttachment.title || 'Semantic Snapshot';
+			}
+			let skipFullSnapshot = !!this._snapshotAttachment.jurisLitSkipFullSnapshot;
+			let rawHTMLContent = "";
+			if (skipFullSnapshot) {
+				data.jurisLitSkipFullSnapshot = true;
+				if (await Zotero.Connector.getPref('jurisLitRawHTMLAttachments')) {
+					rawHTMLContent = ItemSaver.buildJurisLitRawHTMLContent();
+				}
+				Zotero.debug(\`[Juris-Lit semantic snapshots] Connector skipping full snapshot; semanticBytes=\${data.semanticSnapshotContent ? data.semanticSnapshotContent.length : 0}; rawDebugBytes=\${rawHTMLContent ? rawHTMLContent.length : 0}; url=\${data.url}\`, 1);
+			}
+			else {
+				let snapshotStarted = Date.now();
+				Zotero.debug(\`[Juris-Lit semantic snapshots] Connector SingleFile starting; hasSemanticHTML=\${!!semanticSnapshotContent}; hasSemanticModel=\${!!this._snapshotAttachment.semanticSnapshot}; url=\${data.url}\`, 1);
+				data.snapshotContent = await Zotero.SingleFile.retrievePageData();
+				Zotero.debug(\`[Juris-Lit semantic snapshots] Connector SingleFile finished in \${Date.now() - snapshotStarted}ms; fullBytes=\${data.snapshotContent ? data.snapshotContent.length : 0}\`, 1);
+			}
+			let uploadStarted = Date.now();`
+	);
+	patched = replaceOnce(
+		patched,
+		`			Zotero.debug(\`[Juris-Lit semantic snapshots] Connector saveSingleFile upload finished in \${Date.now() - uploadStarted}ms\`, 1);
+			attachmentCallback(this._snapshotAttachment, 100);`,
+		`			Zotero.debug(\`[Juris-Lit semantic snapshots] Connector saveSingleFile upload finished in \${Date.now() - uploadStarted}ms\`, 1);
+			if (rawHTMLContent) {
+				for (let item of this._items) {
+					await ItemSaver.saveJurisLitRawHTMLAttachmentToZotero(
+						item.id,
+						this._sessionID,
+						rawHTMLContent,
+						attachmentCallback
+					);
+				}
+			}
+			attachmentCallback(this._snapshotAttachment, 100);`
+	);
+	patched = insertBeforeSafariAttachmentHelper(patched, rawHTMLStaticMethods());
+
+	if (patched !== source) {
+		await writeFile(itemSaverPath, patched, 'utf8');
+		console.log(`Patched dev connector to save Westlaw semantic snapshots without full snapshots: ${itemSaverPath}`);
+	}
+}
+
+async function patchItemSaverBackground() {
+	if (!existsSync(itemSaverBackgroundPath)) {
+		console.warn(`Connector background item saver not found, skipping raw HTML metadata patch: ${itemSaverBackgroundPath}`);
+		return;
+	}
+
+	let source = await readFile(itemSaverBackgroundPath, 'utf8');
+	let patched = replaceOnce(
+		source,
+		`		parentItemID: attachment.parentItem,
+		title: this._rfc2047Encode(attachment.title),
+	});`,
+		`		parentItemID: attachment.parentItem,
+		title: this._rfc2047Encode(attachment.title),
+		filename: attachment.filename,
+		jurisLitRawHTML: !!attachment.jurisLitRawHTML,
+	});`
+	);
+	patched = replaceOnce(
+		patched,
+		`	return Zotero.Connector.callMethod({
+		method: "saveAttachment",
+		headers: {
+			"Content-Type": \`\${attachment.mimeType}\`,
+			"X-Metadata": metadata
+		},
+		queryString: \`sessionID=\${sessionID}\`
+	}, arrayBuffer);`,
+		`	let options = {
+		method: "saveAttachment",
+		headers: {
+			"Content-Type": \`\${attachment.mimeType}\`,
+			"X-Metadata": metadata
+		},
+		queryString: \`sessionID=\${sessionID}\`
+	};
+	if (attachment.jurisLitRawHTML) {
+		options.timeout = 60e3;
+	}
+	return Zotero.Connector.callMethod(options, arrayBuffer);`
+	);
+
+	if (patched !== source) {
+		await writeFile(itemSaverBackgroundPath, patched, 'utf8');
+		console.log(`Patched dev connector to mark raw HTML uploads: ${itemSaverBackgroundPath}`);
+	}
+}
+
+async function cleanSingleFileDiagnostics() {
+	if (!existsSync(singleFilePath)) {
+		return;
+	}
+	let source = await readFile(singleFilePath, 'utf8');
+	let patched = source
+		.replace(
+			/\n\t_fetchDiagnostics: null,\n[\s\S]*?\n(?=\tsingleFileFetch: async function\(url, options = \{\}\) \{)/,
+			'\n'
+		)
+		.replace(
+			/let hostStarted = Date\.now\(\);\n\t\ttry \{\n\t\t\toptions\.referrerPolicy = 'strict-origin-when-cross-origin';\n\t\t\tlet response = await this\.hostFetch\(url, options\);\n\t\t\treturn this\._wrapSingleFileFetchResponse\(response, \{\n\t\t\t\turl,\n\t\t\t\tsource: "host",\n\t\t\t\tstarted: hostStarted\n\t\t\t\}\);\n\t\t\} catch \(e\) \{\n\t\t\tthis\._recordSingleFileFetchDiagnostic\(\{\n\t\t\t\turl,\n\t\t\t\tsource: "host",\n\t\t\t\telapsed: Date\.now\(\) - hostStarted,\n\t\t\t\terror: e && \(e\.message \|\| e\.toString\(\)\) \|\| "host fetch failed"\n\t\t\t\}\);\n\t\t\}/,
+			`try {
+			options.referrerPolicy = 'strict-origin-when-cross-origin';
+			return await this.hostFetch(url, options);
+		} catch (e) { }`
+		)
+		.replace(
+			/\n\t\tlet backgroundStarted = Date\.now\(\);\n\t\ttry \{\n\t\t\tlet xhr = await this\._throttledRequest\("GET", url, options\);\n\t\t\treturn this\._wrapSingleFileFetchResponse\(\{\n\t\t\t\tstatus: xhr\.status,\n\t\t\t\tarrayBuffer: async \(\) => xhr\.response,\n\t\t\t\theaders: \{ get: header => xhr\.getResponseHeader\(header\) \},\n\t\t\t\}, \{\n\t\t\t\turl,\n\t\t\t\tsource: "background",\n\t\t\t\tstarted: backgroundStarted\n\t\t\t\}\);\n\t\t\}\n\t\tcatch \(e\) \{\n\t\t\tthis\._recordSingleFileFetchDiagnostic\(\{\n\t\t\t\turl,\n\t\t\t\tsource: "background",\n\t\t\t\telapsed: Date\.now\(\) - backgroundStarted,\n\t\t\t\terror: e && \(e\.message \|\| e\.toString\(\)\) \|\| "background fetch failed"\n\t\t\t\}\);\n\t\t\tthrow e;\n\t\t\}/,
+			`
+		let xhr = await this._throttledRequest("GET", url, options);
+		return {
+			status: xhr.status,
+			arrayBuffer: async () => xhr.response,
+			headers: { get: header => xhr.getResponseHeader(header) },
+		}`
+		)
+		.replace(`			this._startSingleFileFetchDiagnostics();
+`, '')
+		.replace(`			this._finishSingleFileFetchDiagnostics();
+`, '')
+		.replace(`			this._finishSingleFileFetchDiagnostics();
+`, '');
+
+	if (patched !== source) {
+		await writeFile(singleFilePath, patched, 'utf8');
+		console.log(`Removed temporary SingleFile diagnostics from dev connector: ${singleFilePath}`);
+	}
+}
+
+async function patchLegalItemTypeIcons() {
+	if (!existsSync(connectorSchemaPath)) {
+		console.warn(`Connector schema not found, skipping legal item-type schema patch: ${connectorSchemaPath}`);
+		return;
+	}
+	if (!existsSync(jurisLitConnectorSchemaPath)) {
+		console.warn(`Juris-Lit connector schema not found, skipping legal item-type schema patch: ${jurisLitConnectorSchemaPath}`);
+		return;
+	}
+
+	let source = await readFile(jurisLitConnectorSchemaPath, 'utf8');
+	let current = await readFile(connectorSchemaPath, 'utf8');
+	if (source !== current) {
+		await writeFile(connectorSchemaPath, source, 'utf8');
+		console.log(`Patched dev connector with Juris-Lit item type schema: ${connectorSchemaPath}`);
+	}
+
+	let imagesDir = path.join(connectorDir, 'images');
+	for (let [itemType, sourceType] of Object.entries(LEGAL_ITEM_TYPE_ICON_ALIASES)) {
+		for (let suffix of ['', '@2x']) {
+			let sourcePath = path.join(imagesDir, `treeitem-${sourceType}${suffix}.png`);
+			let targetPath = path.join(imagesDir, `treeitem-${itemType}${suffix}.png`);
+			if (!existsSync(sourcePath)) {
+				if (suffix) {
+					continue;
+				}
+				console.warn(`Connector source icon not found for ${itemType}: ${sourcePath}`);
+				continue;
+			}
+			await copyFile(sourcePath, targetPath);
 		}
-	},`;
-	const oldRawHTMLAttachmentMethod = `	async _saveJurisLitRawHTMLAttachments(attachmentCallback) {
-		if (this._itemType === 'multiple') return;
-		for (let item of this._items) {
-			await ItemSaver.saveJurisLitRawHTMLAttachmentToZotero(
-				item.id,
-				this._sessionID,
-				this._jurisLitRawHTMLContent,
-				attachmentCallback
-			);
-		}
-	},`;
-	const rawHTMLStaticMethods = `ItemSaver.buildJurisLitRawHTMLContent = function(doc = document) {
+	}
+}
+
+function rawHTMLStaticMethods() {
+	return `ItemSaver.buildJurisLitRawHTMLContent = function(doc = document) {
 	if (!doc.documentElement || !/html/i.test(doc.contentType || '')) return '';
 	let doctype = doc.doctype ? new XMLSerializer().serializeToString(doc.doctype) + '\\n' : '';
 	return doctype + doc.documentElement.outerHTML;
@@ -210,313 +454,19 @@ ItemSaver.saveJurisLitRawHTMLAttachmentToZotero = async function(parentItemID, s
 		attachmentCallback(attachment, false, details);
 	}
 };`;
-	const oldRawHTMLStaticMethods = `ItemSaver.buildJurisLitRawHTMLContent = function(doc = document) {
-	if (!doc.documentElement || !/html/i.test(doc.contentType || '')) return '';
-	let doctype = doc.doctype ? new XMLSerializer().serializeToString(doc.doctype) + '\\n' : '';
-	return doctype + doc.documentElement.outerHTML;
-};
+}
 
-ItemSaver._jurisLitRawHTMLFilename = function() {
-	let timestamp = new Date().toISOString()
-		.replace(/\\.\\d{3}Z$/, 'Z')
-		.replace(/[:]/g, '')
-		.replace('T', '-');
-	return JURIS_LIT_RAW_HTML_ATTACHMENT_FILENAME_PREFIX + timestamp + '.html';
-};
-
-ItemSaver._encodeJurisLitRawHTML = function(rawHTMLContent) {
-	return Zotero.Utilities.Connector.arrayBufferToBase64(
-		new TextEncoder().encode(rawHTMLContent).buffer
-	);
-};
-
-ItemSaver.saveJurisLitRawHTMLAttachmentToZotero = async function(parentItemID, sessionID, rawHTMLContent, attachmentCallback = () => 0) {
-	if (!rawHTMLContent || !await Zotero.Connector.getPref('jurisLitRawHTMLAttachments')) return;
-	let attachment = {
-		id: Zotero.Utilities.randomString(8),
-		parentItem: parentItemID,
-		title: JURIS_LIT_RAW_HTML_ATTACHMENT_TITLE,
-		url: document.location.href,
-		mimeType: 'text/html',
-		data: this._encodeJurisLitRawHTML(rawHTMLContent),
-		filename: this._jurisLitRawHTMLFilename(),
-		jurisLitRawHTML: true
-	};
-	try {
-		attachmentCallback(attachment, 0);
-		await Zotero.ItemSaver.saveAttachmentToZotero(attachment, sessionID);
-		attachmentCallback(attachment, 100);
+function insertBeforeSafariAttachmentHelper(source, methods) {
+	if (source.includes('ItemSaver.buildJurisLitRawHTMLContent = function')) {
+		return source;
 	}
-	catch (e) {
-		Zotero.logError(e);
-		attachmentCallback(attachment, false, e);
-	}
-};`;
-
-	patched = patched.replace(oldRawHTMLAttachmentMethod, rawHTMLAttachmentMethod);
-	patched = collapseRepeatedBlock(patched, rawHTMLAttachmentMethod);
-	patched = patched.replace(oldRawHTMLStaticMethods, rawHTMLStaticMethods);
-	patched = patched
-		.replaceAll("Zotero.warn('[Juris-Lit Raw HTML] saveAttachment upload starting: ' + JSON.stringify(debugContext));", "Zotero.debug('[Juris-Lit Raw HTML] saveAttachment upload starting: ' + JSON.stringify(debugContext), 1);")
-		.replaceAll("Zotero.warn('[Juris-Lit Raw HTML] saveAttachment upload succeeded: ' + JSON.stringify(debugContext));", "Zotero.debug('[Juris-Lit Raw HTML] saveAttachment upload succeeded: ' + JSON.stringify(debugContext), 1);")
-		.replaceAll("Zotero.warn(details);", "Zotero.debug(details, 1);");
-	patched = patched.replace(
-		/ItemSaver\.buildJurisLitRawHTMLContent = function\(doc = document\) \{[\s\S]*?\n\};\n\n\/\*\*\n \* Fetches an attachment in Safari content script\./,
-		`${rawHTMLStaticMethods}
+	return source.replace(
+		/\/\*\*\n \* Fetches an attachment in Safari content script\./,
+		`${methods}
 
 /**
  * Fetches an attachment in Safari content script.`
 	);
-	patched = collapseRepeatedBlock(patched, rawHTMLStaticMethods);
-
-	patched = replaceOnce(
-		patched,
-		`const PRIMARY_ATTACHMENT_TYPES = new Set([
-	'application/pdf',
-	'application/epub+zip',
-]);`,
-		`const PRIMARY_ATTACHMENT_TYPES = new Set([
-	'application/pdf',
-	'application/epub+zip',
-]);
-
-const JURIS_LIT_RAW_HTML_ATTACHMENT_TITLE = '[Juris-Lit Debug] Raw Page HTML';
-const JURIS_LIT_RAW_HTML_ATTACHMENT_FILENAME_PREFIX = 'juris-lit-raw-page-html-';`
-	);
-
-	patched = replaceOnce(
-		patched,
-		`		this._items = items;
-		var payload = {
-			sessionID: this._sessionID,
-			uri: this._baseURI,
-		};`,
-		`		this._items = items;
-		this._jurisLitRawHTMLContent = ItemSaver.buildJurisLitRawHTMLContent();
-		var payload = {
-			sessionID: this._sessionID,
-			uri: this._baseURI,
-		};`
-	);
-
-	patched = replaceOnce(
-		patched,
-		`					if (!zoteroSupportsAttachmentUpload) {
-						payload.singleFile = true;
-						attachment.singleFile = true;
-					}`,
-		`					let hasTranslatorSnapshotContent = !!attachment.snapshotContent;
-					if (!zoteroSupportsAttachmentUpload && !hasTranslatorSnapshotContent) {
-						payload.singleFile = true;
-						attachment.singleFile = true;
-					}`
-	);
-
-	patched = replaceOnce(
-		patched,
-		`					// If Zotero doesn't support attachment upload then we need to pass the snapshot
-					// as an attachment to Zotero via saveItems endpoint.
-					return !zoteroSupportsAttachmentUpload;`,
-		`					// If Zotero doesn't support attachment upload then we need to pass ordinary
-					// snapshots as attachments to Zotero via saveItems endpoint. Translator-provided
-					// HTML is already the finished snapshot, so keep it for saveSingleFile below.
-					return !zoteroSupportsAttachmentUpload && !hasTranslatorSnapshotContent;`
-	);
-
-	patched = replaceOnce(
-		patched,
-		`			let data = { items: this._items, sessionID: this._sessionID };
-			data.snapshotContent = await Zotero.SingleFile.retrievePageData();
-			data.url = this._items[0].url || document.location.href;
-			data.title = this._snapshotAttachment.title;`,
-		`			let data = { items: this._items, sessionID: this._sessionID };
-			data.snapshotContent = this._snapshotAttachment.snapshotContent
-				|| await Zotero.SingleFile.retrievePageData();
-			data.url = this._snapshotAttachment.url || this._items[0].url || document.location.href;
-			data.title = this._snapshotAttachment.title;`
-	);
-
-	patched = replaceOnce(
-		patched,
-		`		if (this._singleFile) {
-			promises.push(this._executeSingleFile(attachmentCallback));
-		}
-		await Promise.all(promises);
-	},`,
-		`		if (this._singleFile) {
-			promises.push(this._executeSingleFile(attachmentCallback));
-		}
-		await Promise.all(promises);
-		await this._saveJurisLitRawHTMLAttachments(attachmentCallback);
-	},`
-	);
-
-	patched = replaceOnce(
-		patched,
-		`	async _saveAttachmentsToZotero(attachmentCallback) {
-		const shouldAttemptToDownloadOAAttachments = await Zotero.Connector.getPref('downloadAssociatedFiles')`,
-		`${rawHTMLAttachmentMethod}
-
-	async _saveAttachmentsToZotero(attachmentCallback) {
-		const shouldAttemptToDownloadOAAttachments = await Zotero.Connector.getPref('downloadAssociatedFiles')`
-	);
-
-	if (!patched.includes(rawHTMLStaticMethods)) {
-		patched = patched.replace(
-			/\/\*\*\n \* Fetches an attachment in Safari content script\.\n \* ?\n \* Background page xhr on Safari doesn't send user's cookies, so we try to\n \* fetch the attachment in the content script\.\n \* @param \{Object\} attachment\n \*\//,
-			`${rawHTMLStaticMethods}
-
-/**
- * Fetches an attachment in Safari content script.
- *
- * Background page xhr on Safari doesn't send user's cookies, so we try to
- * fetch the attachment in the content script.
- * @param {Object} attachment
- */`
-		);
-		if (!patched.includes(rawHTMLStaticMethods)) {
-			throw new Error('Unable to patch connector itemSaver.js; Safari attachment helper anchor not found');
-		}
-	}
-
-	patched = replaceOnce(
-		patched,
-		`				attachment.filename = baseName+".html";
-				attachment.data = await Zotero.SingleFile.retrievePageData();`,
-		`				attachment.filename = baseName+".html";
-				attachment.data = attachment.snapshotContent || await Zotero.SingleFile.retrievePageData();`
-	);
-
-	if (patched !== source) {
-		await writeFile(itemSaverPath, patched, 'utf8');
-		console.log(`Patched dev connector to preserve translator snapshotContent: ${itemSaverPath}`);
-	}
-}
-
-async function patchItemSaverBackground() {
-	if (!existsSync(itemSaverBackgroundPath)) {
-		console.warn(`Connector background item saver not found, skipping raw HTML metadata patch: ${itemSaverBackgroundPath}`);
-		return;
-	}
-
-	let source = await readFile(itemSaverBackgroundPath, 'utf8');
-	let patched = replaceOnce(
-		source,
-		`		parentItemID: attachment.parentItem,
-		title: this._rfc2047Encode(attachment.title),
-	});`,
-		`		parentItemID: attachment.parentItem,
-		title: this._rfc2047Encode(attachment.title),
-		filename: attachment.filename,
-		jurisLitRawHTML: !!attachment.jurisLitRawHTML,
-	});`
-	);
-	patched = replaceOnce(
-		patched,
-		`	return Zotero.Connector.callMethod({
-		method: "saveAttachment",
-		headers: {
-			"Content-Type": \`\${attachment.mimeType}\`,
-			"X-Metadata": metadata
-		},
-		queryString: \`sessionID=\${sessionID}\`
-	}, arrayBuffer);`,
-		`	let options = {
-		method: "saveAttachment",
-		headers: {
-			"Content-Type": \`\${attachment.mimeType}\`,
-			"X-Metadata": metadata
-		},
-		queryString: \`sessionID=\${sessionID}\`
-	};
-	if (attachment.jurisLitRawHTML) {
-		options.timeout = 60e3;
-	}
-	return Zotero.Connector.callMethod(options, arrayBuffer);`
-	);
-
-	if (patched !== source) {
-		await writeFile(itemSaverBackgroundPath, patched, 'utf8');
-		console.log(`Patched dev connector to mark raw HTML uploads: ${itemSaverBackgroundPath}`);
-	}
-}
-
-async function patchPageSaving() {
-	if (!existsSync(pageSavingPath)) {
-		console.warn(`Connector page saving script not found, skipping raw HTML webpage patch: ${pageSavingPath}`);
-		return;
-	}
-
-	let source = await readFile(pageSavingPath, 'utf8');
-	let patched = source;
-	patched = replaceOnce(
-		patched,
-		`	async _saveAsWebpage({ title, saveSnapshot } = {}) {
-		const supportsAttachmentUpload = await Zotero.Connector.getPref('supportsAttachmentUpload');
-		const sessionID = this.sessionDetails.id;`,
-		`	async _saveAsWebpage({ title, saveSnapshot } = {}) {
-		const rawHTMLContent = Zotero.ItemSaver.buildJurisLitRawHTMLContent();
-		const supportsAttachmentUpload = await Zotero.Connector.getPref('supportsAttachmentUpload');
-		const sessionID = this.sessionDetails.id;`
-	);
-	patched = replaceOnce(
-		patched,
-		`			if (saveSnapshot) {
-				await this._saveSingleFile(items[0], data);
-			}
-
-			Zotero.Messaging.sendMessage("progressWindow.done", [true]);`,
-		`			if (saveSnapshot) {
-				await this._saveSingleFile(items[0], data);
-			}
-			await Zotero.ItemSaver.saveJurisLitRawHTMLAttachmentToZotero(
-				data.url,
-				sessionID,
-				rawHTMLContent,
-				PageSaving._onAttachmentProgress
-			);
-
-			Zotero.Messaging.sendMessage("progressWindow.done", [true]);`
-	);
-
-	if (patched !== source) {
-		await writeFile(pageSavingPath, patched, 'utf8');
-		console.log(`Patched dev connector to save raw HTML for webpage saves: ${pageSavingPath}`);
-	}
-}
-
-async function patchLegalItemTypeIcons() {
-	if (!existsSync(connectorSchemaPath)) {
-		console.warn(`Connector schema not found, skipping legal item-type schema patch: ${connectorSchemaPath}`);
-		return;
-	}
-	if (!existsSync(jurisLitConnectorSchemaPath)) {
-		console.warn(`Juris-Lit connector schema not found, skipping legal item-type schema patch: ${jurisLitConnectorSchemaPath}`);
-		return;
-	}
-
-	let source = await readFile(jurisLitConnectorSchemaPath, 'utf8');
-	let current = await readFile(connectorSchemaPath, 'utf8');
-	if (source !== current) {
-		await writeFile(connectorSchemaPath, source, 'utf8');
-		console.log(`Patched dev connector with Juris-Lit item type schema: ${connectorSchemaPath}`);
-	}
-
-	let imagesDir = path.join(connectorDir, 'images');
-	for (let [itemType, sourceType] of Object.entries(LEGAL_ITEM_TYPE_ICON_ALIASES)) {
-		for (let suffix of ['', '@2x']) {
-			let sourcePath = path.join(imagesDir, `treeitem-${sourceType}${suffix}.png`);
-			let targetPath = path.join(imagesDir, `treeitem-${itemType}${suffix}.png`);
-			if (!existsSync(sourcePath)) {
-				if (suffix) {
-					continue;
-				}
-				console.warn(`Connector source icon not found for ${itemType}: ${sourcePath}`);
-				continue;
-			}
-			await copyFile(sourcePath, targetPath);
-		}
-	}
 }
 
 function replaceOnce(source, needle, replacement) {
@@ -529,10 +479,35 @@ function replaceOnce(source, needle, replacement) {
 	return source.replace(needle, replacement);
 }
 
-function collapseRepeatedBlock(source, block) {
-	return source.replace(new RegExp(`${escapeRegExp(block)}\\s*${escapeRegExp(block)}`, 'g'), block);
+function replaceFirstMatch(source, pattern, replacement) {
+	if (source.includes(replacement)) {
+		return source;
+	}
+	if (!pattern.test(source)) {
+		throw new Error(`Unable to patch connector file; expected pattern not found: ${pattern}`);
+	}
+	return source.replace(pattern, replacement);
 }
 
-function escapeRegExp(string) {
-	return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function removeOldRawHTMLSidecarPatch(source) {
+	return source
+		.replace(
+			`const JURIS_LIT_RAW_HTML_ATTACHMENT_TITLE = '[Juris-Lit Debug] Raw Page HTML';
+const JURIS_LIT_RAW_HTML_ATTACHMENT_FILENAME_PREFIX = 'juris-lit-raw-page-html-';
+
+`,
+			''
+		)
+		.replace(`		this._jurisLitRawHTMLContent = ItemSaver.buildJurisLitRawHTMLContent();
+`, '')
+		.replace(`		await this._saveJurisLitRawHTMLAttachments(attachmentCallback);
+`, '')
+		.replace(
+			/\n	async _saveJurisLitRawHTMLAttachments\(attachmentCallback\) \{[\s\S]*?\n	\},\n(?=\n	async _saveAttachmentsToZotero)/,
+			'\n'
+		)
+		.replace(
+			/\nItemSaver\.buildJurisLitRawHTMLContent = function\(doc = document\) \{[\s\S]*?\n\};\n\n(?=\/\*\*\n \* Fetches an attachment in Safari content script\.)/,
+			'\n'
+		);
 }

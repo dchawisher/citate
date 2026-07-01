@@ -52,8 +52,9 @@ describe("Juris-Lit auto merge", function () {
 		assert.equal(existingItem.getField('title'), 'Corrected Case Name');
 	});
 
-	it("should replace an old Westlaw snapshot with the new snapshot after auto-merge", async function () {
-		let snapshotContent = '<!doctype html><html><head><title>Westlaw Snapshot</title></head><body>'
+	it("should replace an old Westlaw semantic snapshot with the new semantic snapshot after auto-merge", async function () {
+		let snapshotContent = '<!doctype html><html><head><title>Westlaw Snapshot</title></head>'
+			+ '<body class="westlaw-snapshot juris-lit-semantic-snapshot">'
 			+ '<p>This is the full paragraph before '
 			+ '<span id="removed-old">Removed old highlight</span>'
 			+ ' and after the removed annotation.</p>'
@@ -160,59 +161,64 @@ describe("Juris-Lit auto merge", function () {
 		assert.equal(existingItem.numAttachments(true), 1);
 	});
 
-	it("should keep all Juris-Lit debug HTML attachments", async function () {
+	it("should replace Westlaw full and semantic snapshots separately", async function () {
 		let content = getTestDataDirectory();
 		content.append('snapshot');
 		content.append('index.html');
-		let snapshotContent = await Zotero.File.getContentsAsync(content);
+		let fullSnapshotContent = await Zotero.File.getContentsAsync(content);
+		let semanticSnapshotContent = '<!doctype html><html><head><title>Westlaw Semantic Snapshot</title></head>'
+			+ '<body class="westlaw-snapshot juris-lit-semantic-snapshot"><main class="document">'
+			+ '<p>Semantic snapshot</p>'
+			+ '</main></body></html>';
 
 		let existingItem = await createDataObject('item', { itemType: 'case', setTitle: true });
 		existingItem.setField(
 			'url',
-			'https://1.next.westlaw.com/Document/IDEBUGHTML/View/FullText.html'
+			'https://1.next.westlaw.com/Document/ISPLITSNAP/View/FullText.html'
 		);
 		await existingItem.saveTx();
-		let oldSnapshot = await Zotero.Attachments.importFromSnapshotContent({
+		let oldFullSnapshot = await Zotero.Attachments.importFromSnapshotContent({
 			parentItemID: existingItem.id,
-			url: 'https://1.next.westlaw.com/Document/IDEBUGHTML/View/FullText.html',
-			title: 'Westlaw Snapshot',
-			snapshotContent
+			url: 'https://1.next.westlaw.com/Document/ISPLITSNAP/View/FullText.html',
+			title: 'Westlaw Full Snapshot',
+			snapshotContent: fullSnapshotContent
 		});
-		let oldDebug = await Zotero.Attachments.importFromSnapshotContent({
+		let oldSemanticSnapshot = await Zotero.Attachments.importFromSnapshotContent({
 			parentItemID: existingItem.id,
-			url: 'https://1.next.westlaw.com/Document/IDEBUGHTML/View/FullText.html',
-			title: '[Juris-Lit Debug] Raw Page HTML',
-			snapshotContent
+			url: 'https://1.next.westlaw.com/Document/ISPLITSNAP/View/FullText.html',
+			title: 'Westlaw Semantic Snapshot',
+			snapshotContent: semanticSnapshotContent
 		});
 
 		let importedItem = await createDataObject('item', { itemType: 'case', setTitle: true });
 		importedItem.setField(
 			'url',
-			'https://1.next.westlaw.com/Document/IDEBUGHTML/View/FullText.html?transitionType=Default'
+			'https://1.next.westlaw.com/Document/ISPLITSNAP/View/FullText.html?transitionType=Default'
 		);
 		await importedItem.saveTx();
-		let newSnapshot = await Zotero.Attachments.importFromSnapshotContent({
+		let newFullSnapshot = await Zotero.Attachments.importFromSnapshotContent({
 			parentItemID: importedItem.id,
-			url: 'https://1.next.westlaw.com/Document/IDEBUGHTML/View/FullText.html',
-			title: 'Westlaw Snapshot',
-			snapshotContent
+			url: 'https://1.next.westlaw.com/Document/ISPLITSNAP/View/FullText.html',
+			title: 'Westlaw Full Snapshot',
+			snapshotContent: fullSnapshotContent
 		});
-		let newDebug = await Zotero.Attachments.importFromSnapshotContent({
+		let newSemanticSnapshot = await Zotero.Attachments.importFromSnapshotContent({
 			parentItemID: importedItem.id,
-			url: 'https://1.next.westlaw.com/Document/IDEBUGHTML/View/FullText.html',
-			title: '[Juris-Lit Debug] Raw Page HTML',
-			snapshotContent
+			url: 'https://1.next.westlaw.com/Document/ISPLITSNAP/View/FullText.html',
+			title: 'Westlaw Semantic Snapshot',
+			snapshotContent: semanticSnapshotContent
 		});
 
 		let mergedItems = await autoMergeTranslatedItems([importedItem]);
 
 		assert.equal(mergedItems[0].id, existingItem.id);
-		assert.isTrue(oldSnapshot.deleted);
-		assert.isFalse(newSnapshot.deleted);
-		assert.isFalse(oldDebug.deleted);
-		assert.isFalse(newDebug.deleted);
-		assert.equal(newSnapshot.parentItemID, existingItem.id);
-		assert.equal(newDebug.parentItemID, existingItem.id);
+		assert.isTrue(oldFullSnapshot.deleted);
+		assert.isTrue(oldSemanticSnapshot.deleted);
+		assert.isFalse(newFullSnapshot.deleted);
+		assert.isFalse(newSemanticSnapshot.deleted);
+		assert.equal(newFullSnapshot.parentItemID, existingItem.id);
+		assert.equal(newSemanticSnapshot.parentItemID, existingItem.id);
+		assert.equal(existingItem.numAttachments(true), 2);
 	});
 
 	it("should not merge different Westlaw documents", async function () {

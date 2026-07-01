@@ -53,17 +53,19 @@ export async function replaceMatchingWestlawSnapshots(parentItemID, newAttachmen
 	if (!key
 		|| !parentItemID
 		|| !newAttachment
-		|| newAttachment.deleted
-		|| isJurisLitDebugAttachment(newAttachment)) {
+		|| newAttachment.deleted) {
 		return false;
 	}
+	let newIsSemantic = isJurisLitSemanticSnapshotAttachment(newAttachment);
 
 	let parentItem = await Zotero.Items.getAsync(parentItemID);
 	if (!parentItem || parentItem.deleted) {
 		return false;
 	}
 
-	await setJurisLitReadingDocument(parentItem, newAttachment);
+	if (newIsSemantic) {
+		await setJurisLitReadingDocument(parentItem, newAttachment);
+	}
 
 	let attachments = (await Zotero.Items.getAsync(parentItem.getAttachments(true)))
 		.filter(attachment => {
@@ -71,7 +73,7 @@ export async function replaceMatchingWestlawSnapshots(parentItemID, newAttachmen
 				&& attachment.id != newAttachment.id
 				&& !attachment.deleted
 				&& attachment.isWebAttachment()
-				&& !isJurisLitDebugAttachment(attachment)
+				&& isJurisLitSemanticSnapshotAttachment(attachment) == newIsSemantic
 				&& getWestlawDocumentKey(attachment.getField('url')) == key;
 		});
 	if (!attachments.length) {
@@ -80,7 +82,9 @@ export async function replaceMatchingWestlawSnapshots(parentItemID, newAttachmen
 
 	await Zotero.DB.executeTransaction(async function () {
 		for (let oldAttachment of attachments) {
-			await moveSnapshotChildren(oldAttachment, newAttachment);
+			if (newIsSemantic) {
+				await moveSnapshotChildren(oldAttachment, newAttachment);
+			}
 			oldAttachment.deleted = true;
 			await oldAttachment.save();
 			newAttachment.addRelation(
@@ -188,12 +192,6 @@ async function moveNewWestlawSnapshotsToMaster(masterItem, otherItems) {
 			if (!attachment
 				|| attachment.deleted
 				|| !attachment.isWebAttachment()) {
-				continue;
-			}
-
-			if (isJurisLitDebugAttachment(attachment)) {
-				attachment.parentItemID = masterItem.id;
-				await attachment.save();
 				continue;
 			}
 
@@ -467,8 +465,13 @@ function getAttachmentParentItemID(...attachments) {
 	return false;
 }
 
-function isJurisLitDebugAttachment(attachment) {
-	return /^\[juris-lit debug\]/i.test(attachment.getField('title') || '');
+function isJurisLitSemanticSnapshotAttachment(attachment) {
+	let doc = getSnapshotDocument(attachment);
+	let body = doc && doc.body;
+	return !!body && (
+		body.classList.contains('juris-lit-semantic-snapshot')
+		|| body.classList.contains('westlaw-snapshot')
+	);
 }
 
 function parseURL(url) {

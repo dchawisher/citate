@@ -80,6 +80,19 @@ Zotero.Translate.ItemSaver.PRIMARY_ATTACHMENT_TYPES = new Set([
 	'application/epub+zip',
 ]);
 
+function buildJurisLitSemanticSnapshotContent(attachment) {
+	if (attachment.semanticSnapshotContent) {
+		return attachment.semanticSnapshotContent;
+	}
+	if (!attachment.semanticSnapshot) {
+		return "";
+	}
+	let { JurisLitSemanticSnapshot } = ChromeUtils.importESModule(
+		"chrome://zotero/content/jurisLitSemanticSnapshot.mjs"
+	);
+	return JurisLitSemanticSnapshot.buildFromModel(attachment.semanticSnapshot);
+}
+
 Zotero.Translate.ItemSaver.prototype = {
 
 	/**
@@ -216,11 +229,17 @@ Zotero.Translate.ItemSaver.prototype = {
 	 * 		- snapshotContent {String}
 	 */
 	saveSnapshotAttachments: async function (options) {
-		let { title, url, parentItemID, snapshotContent } = options;
+		let { title, url, parentItemID, snapshotContent, semanticSnapshotContent, semanticSnapshot } = options;
 		let attachment = { title, url };
 		Zotero.debug('Saving pending attachment: ' + JSON.stringify(attachment));
 		if (snapshotContent) {
 			attachment.snapshotContent = snapshotContent;
+		}
+		if (semanticSnapshotContent) {
+			attachment.semanticSnapshotContent = semanticSnapshotContent;
+		}
+		if (semanticSnapshot) {
+			attachment.semanticSnapshot = semanticSnapshot;
 		}
 		let saveError;
 		let newAttachment = await this._saveAttachment(
@@ -597,6 +616,7 @@ Zotero.Translate.ItemSaver.prototype = {
 			let newAttachment;
 			
 			const isSinglefileSnapshot = !!attachment.snapshotContent;
+			const isSemanticSnapshot = !!(attachment.semanticSnapshotContent || attachment.semanticSnapshot);
 			// determine whether to save files and attachments
 			// .snapshot coming from most translators, .linkMode coming from RDF
 			var isLink = attachment.snapshot === false
@@ -605,7 +625,7 @@ Zotero.Translate.ItemSaver.prototype = {
 			if (isLink || this.attachmentMode === Zotero.Translate.ItemSaver.ATTACHMENT_MODE_IGNORE) {
 				newAttachment = await this._saveAttachmentLink.apply(this, arguments);
 			}
-			else if (isSinglefileSnapshot || this.attachmentMode == Zotero.Translate.ItemSaver.ATTACHMENT_MODE_DOWNLOAD) {
+			else if (isSinglefileSnapshot || isSemanticSnapshot || this.attachmentMode == Zotero.Translate.ItemSaver.ATTACHMENT_MODE_DOWNLOAD) {
 				newAttachment = await this._saveAttachmentDownload.apply(this, arguments);
 			}
 			else if (this.attachmentMode == Zotero.Translate.ItemSaver.ATTACHMENT_MODE_FILE) {
@@ -971,15 +991,19 @@ Zotero.Translate.ItemSaver.prototype = {
 		}
 		
 		// Import from SingleFile content
-		if (attachment.snapshotContent) {
-			Zotero.debug('Importing attachment from SingleFile');
+		if (attachment.snapshotContent || attachment.semanticSnapshotContent || attachment.semanticSnapshot) {
+			Zotero.debug(attachment.snapshotContent ? 'Importing attachment from SingleFile' : 'Importing attachment from Juris-Lit semantic snapshot');
+			let snapshotContent = attachment.snapshotContent || buildJurisLitSemanticSnapshotContent(attachment);
+			if (!snapshotContent) {
+				throw new Error("Juris-Lit semantic snapshot payload produced no HTML");
+			}
 
 			return Zotero.Attachments.importFromSnapshotContent({
 				libraryID: this._libraryID,
 				title,
 				url: attachment.url,
 				parentItemID,
-				snapshotContent: attachment.snapshotContent,
+				snapshotContent,
 				collections: !parentItemID ? this._collections : undefined,
 				saveOptions: this._saveOptions
 			});

@@ -507,9 +507,9 @@ identity:
   notes, relations, and child attachments are carried forward through the same
   path as the Duplicate Items merge UI.
 - Connector snapshots arrive after the translated item save. If the item save
-  already merged into a master item with a Westlaw snapshot for the same
-  document ID, the later snapshot replaces the old snapshot. `[Juris-Lit Debug]`
-  raw HTML attachments are archival and are not replaced.
+  already merged into a master item with Westlaw snapshots for the same document
+  ID, later semantic snapshots replace older semantic snapshots. Westlaw skips
+  normal SingleFile full snapshots; raw HTML sidecars are debug-only.
 
 Snapshot policy:
 
@@ -592,9 +592,11 @@ Core pieces:
   semantic Westlaw/snapshot condensation.
 - Reading-document selection is stored per parent item in the local `settings`
   table. A valid persisted child wins; otherwise the default is the best
-  semantic snapshot, then a generic snapshot, then the sole child note.
-  Juris-Lit raw debug HTML attachments are listed normally but are excluded from
-  automatic defaults.
+  semantic snapshot, then a generic/full snapshot, then the sole child note.
+  Browser Connector saves create a full snapshot and a separate semantic
+  snapshot for ordinary pages when page HTML is available. Westlaw saves the
+  semantic snapshot only, with raw HTML saved separately only during debug
+  output logging.
 - The layout menu's Item Reader toggle controls the dedicated reading pane. When
   enabled in stacked layout, the item pane remains split left/right even if the
   selected item has no readable note or snapshot, so item selection does not
@@ -609,6 +611,21 @@ Core pieces:
   lower-indentation blocks in the same opinion/document. This lets rules and
   list-like sources show the hierarchy path to a highlight, whether the source
   used CSS indentation or nested `ul`/`ol` structure.
+- The shared semantic snapshot format uses generic document features:
+  `documentHeader`, `subdocument`, `locatorIndicator`, `footnote`,
+  `data-juris-lit-nesting-level`, and `quoteBlock`/`blockquote`. Site
+  translators should map their source-specific structures onto those features
+  and leave styling to Zotero's reader CSS. Subdocument tones are constrained to
+  approved values such as `red`, `blue`, `orange`, `green`, and `important`;
+  `important` sections are always included in condensed preview.
+- Generic semantic snapshots are built by
+  `chrome/content/zotero/jurisLitSemanticSnapshot.mjs`. It loads the packaged
+  Defuddle browser bundle from `resource://zotero/defuddle.js` and uses it as
+  the default extractor for full SingleFile HTML. The older in-core DOM
+  extractor remains as a fallback if Defuddle cannot load or cannot extract
+  usable content. `js-build/config.js` browserifies Defuddle from
+  `node_modules/defuddle/dist/index.js` into that resource file during the
+  normal Zotero build.
 
 Expected behavior:
 

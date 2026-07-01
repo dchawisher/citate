@@ -1523,13 +1523,13 @@ describe("Item pane", function () {
 			assert.equal(readingPane.readingItem.id, note.id);
 		});
 
-		it("should default to a semantic snapshot before generic or debug snapshots", async function () {
+		it("should default to a semantic snapshot before generic snapshots", async function () {
 			let item = await createDataObject('item');
 			await Zotero.Attachments.importFromSnapshotContent({
 				parentItemID: item.id,
-				url: 'https://example.com/juris-lit-raw-page-html-debug.html',
-				title: '[Juris-Lit Debug] Raw Page HTML',
-				snapshotContent: '<!doctype html><html><body><p>Debug HTML</p></body></html>'
+				url: 'https://example.com/full.html',
+				title: 'Full Snapshot',
+				snapshotContent: '<!doctype html><html><body><p>Full HTML</p></body></html>'
 			});
 			let genericSnapshot = await Zotero.Attachments.importFromSnapshotContent({
 				parentItemID: item.id,

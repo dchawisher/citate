@@ -583,8 +583,7 @@
 			}
 			let snapshots = attachments.filter(attachment => {
 				return this._isJurisLitReadingItemForParent(item, attachment)
-					&& attachment.isSnapshotAttachment()
-					&& !Zotero.Attachments.isJurisLitRawHTMLDebugAttachment(attachment);
+					&& attachment.isSnapshotAttachment();
 			});
 			let withMetadata = await Promise.all(snapshots.map(async attachment => ({
 				attachment,

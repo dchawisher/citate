@@ -92,10 +92,10 @@ describe("Connector Server", function () {
 			assert.include(response, 'Zotero is running');
 		});
 
-		it("should advertise Juris-Lit raw HTML attachment support only when enabled", async function () {
-			let originalRawHTMLAttachments = Zotero.jurisLitRawHTMLAttachments;
+		it("should advertise Juris-Lit raw HTML attachment support only while debug output is storing", async function () {
+			let oldStoring = Zotero.Debug.storing;
 			try {
-				Zotero.jurisLitRawHTMLAttachments = false;
+				Zotero.Debug.storing = false;
 				let req = await httpRequest(
 					'POST',
 					connectorServerPath + "/connector/ping",
@@ -108,7 +108,7 @@ describe("Connector Server", function () {
 				);
 				assert.isFalse(JSON.parse(req.response).prefs.jurisLitRawHTMLAttachments);
 
-				Zotero.jurisLitRawHTMLAttachments = true;
+				Zotero.Debug.storing = true;
 				req = await httpRequest(
 					'POST',
 					connectorServerPath + "/connector/ping",
@@ -117,12 +117,12 @@ describe("Connector Server", function () {
 							"Content-Type": "application/json"
 						},
 						body: '{}'
-					}
+					},
 				);
 				assert.isTrue(JSON.parse(req.response).prefs.jurisLitRawHTMLAttachments);
 			}
 			finally {
-				Zotero.jurisLitRawHTMLAttachments = originalRawHTMLAttachments;
+				Zotero.Debug.storing = oldStoring;
 			}
 		});
 	});
@@ -383,22 +383,33 @@ describe("Connector Server", function () {
 				}
 			);
 
-			// Await attachment save
-			let attachmentIDs = await promise;
+			// Await first attachment save; the request does not return until both
+			// full and semantic snapshots are saved.
+			await promise;
 
-			// Check attachment
-			assert.lengthOf(attachmentIDs, 1);
-			item = Zotero.Items.get(attachmentIDs[0]);
-			assert.isTrue(item.isImportedAttachment());
-			assert.equal(item.getField('title'), title);
+			// Check attachments
+			let attachments = item.getAttachments().map(id => Zotero.Items.get(id));
+			assert.lengthOf(attachments, 2);
+			let fullSnapshot = attachments.find(attachment => attachment.getField('title') == title);
+			let semanticSnapshot = attachments.find(attachment => attachment.getField('title') == 'Semantic Snapshot');
+			assert.isOk(fullSnapshot);
+			assert.isOk(semanticSnapshot);
+			assert.isTrue(fullSnapshot.isImportedAttachment());
+			assert.isTrue(semanticSnapshot.isImportedAttachment());
 
 			// Check attachment html file
-			let attachmentDirectory = Zotero.Attachments.getStorageDirectory(item).path;
-			let path = OS.Path.join(attachmentDirectory, item.attachmentFilename);
+			let attachmentDirectory = Zotero.Attachments.getStorageDirectory(fullSnapshot).path;
+			let path = OS.Path.join(attachmentDirectory, fullSnapshot.attachmentFilename);
 			assert.isTrue(await OS.File.exists(path));
 			let contents = await Zotero.File.getContentsAsync(path);
 			let expectedContents = await Zotero.File.getContentsAsync(indexPath);
 			assert.equal(contents, expectedContents);
+
+			let semanticDirectory = Zotero.Attachments.getStorageDirectory(semanticSnapshot).path;
+			let semanticPath = OS.Path.join(semanticDirectory, semanticSnapshot.attachmentFilename);
+			contents = await Zotero.File.getContentsAsync(semanticPath);
+			assert.include(contents, 'juris-lit-semantic-snapshot');
+			assert.include(contents, '<main class="document">');
 		});
 
 		it("should save a webpage item with /saveItems", async function () {
@@ -468,22 +479,101 @@ describe("Connector Server", function () {
 			);
 			assert.equal(req.status, 201);
 
-			// Await attachment save
-			let attachmentIDs = await promise;
+			// Await first attachment save; the request does not return until both
+			// full and semantic snapshots are saved.
+			await promise;
 
-			// Check attachment
-			assert.lengthOf(attachmentIDs, 1);
-			item = Zotero.Items.get(attachmentIDs[0]);
-			assert.isTrue(item.isImportedAttachment());
-			assert.equal(item.getField('title'), 'Test');
+			// Check attachments
+			let attachments = item.getAttachments().map(id => Zotero.Items.get(id));
+			assert.lengthOf(attachments, 2);
+			let fullSnapshot = attachments.find(attachment => attachment.getField('title') == 'Test');
+			let semanticSnapshot = attachments.find(attachment => attachment.getField('title') == 'Semantic Snapshot');
+			assert.isOk(fullSnapshot);
+			assert.isOk(semanticSnapshot);
+			assert.isTrue(fullSnapshot.isImportedAttachment());
+			assert.isTrue(semanticSnapshot.isImportedAttachment());
 
 			// Check attachment html file
-			let attachmentDirectory = Zotero.Attachments.getStorageDirectory(item).path;
-			let path = OS.Path.join(attachmentDirectory, item.attachmentFilename);
+			let attachmentDirectory = Zotero.Attachments.getStorageDirectory(fullSnapshot).path;
+			let path = OS.Path.join(attachmentDirectory, fullSnapshot.attachmentFilename);
 			assert.isTrue(await OS.File.exists(path));
 			let contents = await Zotero.File.getContentsAsync(path);
 			let expectedContents = await Zotero.File.getContentsAsync(indexPath);
 			assert.equal(contents, expectedContents);
+
+			let semanticDirectory = Zotero.Attachments.getStorageDirectory(semanticSnapshot).path;
+			let semanticPath = OS.Path.join(semanticDirectory, semanticSnapshot.attachmentFilename);
+			contents = await Zotero.File.getContentsAsync(semanticPath);
+			assert.include(contents, 'juris-lit-semantic-snapshot');
+			assert.include(contents, '<main class="document">');
+		});
+
+		it("should save a semantic snapshot without a full snapshot when requested", async function () {
+			let collection = await createDataObject('collection');
+			await select(win, collection);
+
+			let title = Zotero.Utilities.randomString();
+			let sessionID = Zotero.Utilities.randomString();
+			let payload = {
+				sessionID,
+				items: [
+					{
+						itemType: "case",
+						title,
+						creators: []
+					}
+				],
+				uri: "https://1.next.westlaw.com/"
+			};
+
+			let promise = waitForItemEvent('add');
+			let req = await httpRequest(
+				'POST',
+				connectorServerPath + "/connector/saveItems",
+				{
+					headers: {
+						"Content-Type": "application/json"
+					},
+					body: JSON.stringify(payload)
+				}
+			);
+			assert.equal(req.status, 201);
+
+			let itemIDs = await promise;
+			assert.lengthOf(itemIDs, 1);
+			let item = Zotero.Items.get(itemIDs[0]);
+
+			promise = waitForItemEvent('add');
+			let semanticSnapshotContent = '<!DOCTYPE html><html><head><title>Westlaw Semantic Snapshot</title>'
+				+ '<meta name="juris-lit-semantic-snapshot-version" content="1"></head>'
+				+ '<body class="juris-lit-semantic-snapshot"><main class="document"><p>Semantic only</p></main></body></html>';
+			req = await httpRequest(
+				'POST',
+				connectorServerPath + "/connector/saveSingleFile",
+				{
+					headers: {
+						"Content-Type": "application/json"
+					},
+					body: JSON.stringify(Object.assign(payload, {
+						title: "Westlaw Semantic Snapshot",
+						url: "https://1.next.westlaw.com/document",
+						semanticSnapshotTitle: "Westlaw Semantic Snapshot",
+						semanticSnapshotContent,
+						jurisLitSkipFullSnapshot: true
+					}))
+				}
+			);
+			assert.equal(req.status, 201);
+			await promise;
+
+			let attachments = item.getAttachments().map(id => Zotero.Items.get(id));
+			assert.lengthOf(attachments, 1);
+			assert.equal(attachments[0].getField('title'), "Westlaw Semantic Snapshot");
+			let attachmentDirectory = Zotero.Attachments.getStorageDirectory(attachments[0]).path;
+			let path = OS.Path.join(attachmentDirectory, attachments[0].attachmentFilename);
+			let contents = await Zotero.File.getContentsAsync(path);
+			assert.include(contents, 'juris-lit-semantic-snapshot');
+			assert.include(contents, 'Semantic only');
 		});
 	});
 
@@ -687,11 +777,10 @@ describe("Connector Server", function () {
 			assert.equal(contents, pdfSample);
 		});
 
-		it("should save marked Juris-Lit raw HTML attachments without indexing them", async function () {
+		it("should reject attachment streams with stale parent item keys", async function () {
 			const sessionID = Zotero.Utilities.randomString();
 			const itemID = Zotero.Utilities.randomString();
-			const filename = 'juris-lit-raw-page-html-2026-06-23T120000Z.html';
-			const rawHTML = '<html><head><title>Raw</title></head><body><p>Unindexed Raw HTML</p></body></html>';
+			const html = '<html><head><title>Attachment</title></head><body><p>Attachment HTML</p></body></html>';
 
 			let itemAddPromise = waitForItemEvent('add');
 			let saveItemsReq = await httpRequest(
@@ -706,52 +795,34 @@ describe("Connector Server", function () {
 						items: [{
 							id: itemID,
 							itemType: "webpage",
-							title: "Raw HTML Parent"
+							title: "Attachment Parent"
 						}]
 					})
 				}
 			);
 			assert.equal(saveItemsReq.status, 201);
-			await itemAddPromise;
+			let item = Zotero.Items.get((await itemAddPromise)[0]);
 
-			let originalRawHTMLAttachments = Zotero.jurisLitRawHTMLAttachments;
-			Zotero.jurisLitRawHTMLAttachments = true;
-			try {
-				let attachmentAddPromise = waitForItemEvent('add');
-				let attachmentReq = await httpRequest(
-					'POST',
-					connectorServerPath + "/connector/saveAttachment",
-					{
-						headers: {
-							"Content-Type": "text/html",
-							"X-Metadata": JSON.stringify({
-								sessionID,
-								parentItemID: "stale-parent-key",
-								title: "[Juris-Lit Debug] Raw Page HTML",
-								url: `${testServerPath}/raw-html`,
-								filename,
-								jurisLitRawHTML: true
-							})
-						},
-						body: rawHTML
-					}
-				);
-				assert.equal(attachmentReq.status, 201);
-				let attachmentIDs = await attachmentAddPromise;
-				let attachment = Zotero.Items.get(attachmentIDs[0]);
-
-				assert.equal(attachment.getField('title'), "[Juris-Lit Debug] Raw Page HTML");
-				assert.equal(attachment.parentID, itemID);
-				assert.equal(attachment.attachmentPath, `storage:${filename}`);
-				assert.isTrue(Zotero.Attachments.isJurisLitRawHTMLDebugAttachment(attachment));
-				assert.equal(
-					await Zotero.DB.valueQueryAsync("SELECT COUNT(*) FROM fulltextItems WHERE itemID=?", attachment.id),
-					0
-				);
-			}
-			finally {
-				Zotero.jurisLitRawHTMLAttachments = originalRawHTMLAttachments;
-			}
+			let attachmentReq = await httpRequest(
+				'POST',
+				connectorServerPath + "/connector/saveAttachment",
+				{
+					headers: {
+						"Content-Type": "text/html",
+						"X-Metadata": JSON.stringify({
+							sessionID,
+							parentItemID: "stale-parent-key",
+							title: "Attachment",
+							url: `${testServerPath}/attachment`
+						})
+					},
+					body: html,
+					successCodes: false
+				}
+			);
+			assert.equal(attachmentReq.status, 400);
+			assert.equal(JSON.parse(attachmentReq.responseText).error, "PARENT_ITEM_NOT_FOUND");
+			assert.equal(item.numAttachments(), 0);
 		});
 	});
 

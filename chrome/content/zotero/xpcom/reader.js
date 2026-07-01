@@ -46,10 +46,108 @@ const READ_ALOUD_VOICE_DEFAULTS_PATH = PathUtils.join(Zotero.Profile.dir, 'readA
 class ReaderInstance {
 	static SEMANTIC_SNAPSHOT_CSS = `
 	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) {
+		margin: 0 !important;
+		color: #241f1a !important;
+		background: #faf6ee !important;
+		font-family: Georgia, 'Times New Roman', serif !important;
 		font-size: var(--juris-lit-note-font-size, 14px) !important;
+		line-height: 1.55 !important;
+	}
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) > .document {
+		max-width: 780px !important;
+		margin: 0 auto !important;
+		padding: 3rem 2rem 4rem !important;
+	}
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .documentHeader {
+		border-bottom: 1px solid #d8cdbd !important;
+		margin-bottom: 2rem !important;
+		padding-bottom: 1rem !important;
+	}
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) h1 {
+		font-size: 1.65em !important;
+		line-height: 1.25 !important;
+		margin: 0 0 .75rem !important;
+	}
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) h2 {
+		font-size: 1.2em !important;
+		margin: 2rem 0 .75rem !important;
+	}
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) h4 {
+		font-size: 1em !important;
+		margin: 1.3rem 0 .45rem !important;
+		text-transform: uppercase !important;
+		letter-spacing: 0 !important;
+	}
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) p {
+		margin: .7rem 0 !important;
+	}
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .citation,
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .source,
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .metadata,
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .subdocumentByline,
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .opinionAuthor {
+		color: #665b4d !important;
+		font-size: .92em !important;
+	}
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .subdocument,
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .opinion {
+		margin: 1.5rem 0 !important;
+	}
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .subdocument.tone-concurrence,
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .opinion.concurrence {
+		background: #edf7fb !important;
+		border-left: 4px solid #9dc9dd !important;
+		padding: 1rem 1.25rem !important;
+	}
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .subdocument.tone-dissent,
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .opinion.dissent {
+		background: #fff0ee !important;
+		border-left: 4px solid #e2a199 !important;
+		padding: 1rem 1.25rem !important;
+	}
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .subdocument.tone-separate,
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .opinion.separate {
+		background: #f2f2f2 !important;
+		border-left: 4px solid #c9c9c9 !important;
+		padding: 1rem 1.25rem !important;
+	}
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .locatorIndicator,
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .pageNumber {
+		color: #745c35 !important;
+		font-weight: 700 !important;
+		margin-right: .2rem !important;
+	}
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .prefixPageNumber {
+		color: #8a7d6c !important;
+		font-size: .88em !important;
+		font-weight: 400 !important;
 	}
 	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .footnote {
+		color: #51483c !important;
 		font-size: .9em !important;
+		margin: .25rem 0 .9rem 2rem !important;
+	}
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) .footnoteNumber {
+		color: #745c35 !important;
+		font-weight: 700 !important;
+	}
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) blockquote {
+		border-left: 3px solid #d8cdbd !important;
+		margin: .8rem 0 .8rem 1.2rem !important;
+		padding-left: 1rem !important;
+	}
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) :is(.nestingLevel-1, [data-juris-lit-nesting-level="1"]) { padding-left: 20px !important; }
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) :is(.nestingLevel-2, [data-juris-lit-nesting-level="2"]) { padding-left: 40px !important; }
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) :is(.nestingLevel-3, [data-juris-lit-nesting-level="3"]) { padding-left: 60px !important; }
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) :is(.nestingLevel-4, [data-juris-lit-nesting-level="4"]) { padding-left: 80px !important; }
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) :is(.nestingLevel-5, [data-juris-lit-nesting-level="5"]) { padding-left: 100px !important; }
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) :is(.nestingLevel-6, [data-juris-lit-nesting-level="6"]) { padding-left: 120px !important; }
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) :is(.nestingLevel-7, [data-juris-lit-nesting-level="7"]) { padding-left: 140px !important; }
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) :is(.nestingLevel-8, [data-juris-lit-nesting-level="8"]) { padding-left: 160px !important; }
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) :is(.nestingLevel-9, [data-juris-lit-nesting-level="9"]) { padding-left: 180px !important; }
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) :is(.nestingLevel-10, [data-juris-lit-nesting-level="10"]) { padding-left: 200px !important; }
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) :is(.nestingLevel-11, [data-juris-lit-nesting-level="11"]) { padding-left: 220px !important; }
+	body:is(.juris-lit-semantic-snapshot, .westlaw-snapshot) :is(.nestingLevel-12, [data-juris-lit-nesting-level="12"]) { padding-left: 240px !important; }
 	}`;
 
 	constructor(options) {
@@ -3200,6 +3298,7 @@ class ReaderPreview extends ReaderInstance {
 	_snapshotBlockIndent(block) {
 		let win = block.ownerDocument?.defaultView;
 		let style = win?.getComputedStyle(block);
+		let semanticPadding = this._snapshotSemanticNestingIndent(block);
 		let listDepth = 0;
 		for (let parent = block.parentElement; parent; parent = parent.parentElement) {
 			if (parent.tagName === 'UL' || parent.tagName === 'OL') {
@@ -3208,8 +3307,22 @@ class ReaderPreview extends ReaderInstance {
 		}
 		return listDepth * 24
 			+ this._snapshotCSSLength(style?.marginLeft)
-			+ this._snapshotCSSLength(style?.paddingLeft)
+			+ (semanticPadding || this._snapshotCSSLength(style?.paddingLeft))
 			+ Math.max(0, this._snapshotCSSLength(style?.textIndent));
+	}
+
+	_snapshotSemanticNestingIndent(block) {
+		let level = parseInt(block.getAttribute?.('data-juris-lit-nesting-level') || '', 10);
+		if (!Number.isFinite(level) || level <= 0) {
+			for (let className of block.classList || []) {
+				let match = /^nestingLevel-(\d+)$/.exec(className);
+				if (match) {
+					level = parseInt(match[1], 10);
+					break;
+				}
+			}
+		}
+		return Number.isFinite(level) && level > 0 ? level * 20 : 0;
 	}
 
 	_snapshotCSSLength(value) {

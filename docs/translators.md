@@ -90,11 +90,15 @@ The duplicate merge and removed-annotation preservation policy is documented in
 
 ## Semantic Snapshots
 
-Westlaw snapshots are generated as cleaned semantic HTML with imported Zotero
-annotations, quieter generated page prefixes, and preview-specific item-pane
-behavior. New snapshots mark the body with `juris-lit-semantic-snapshot`; older
-`westlaw-snapshot` bodies are still treated as semantic snapshots for
-compatibility.
+Westlaw saves a semantic snapshot and skips the normal SingleFile full snapshot.
+The translator sends a structured semantic snapshot model, and Zotero core
+builds the final cleaned HTML from that model. The model includes imported
+Zotero annotations, quieter generated page prefixes, and preview-specific
+item-pane behavior. New semantic snapshots mark the body with
+`juris-lit-semantic-snapshot`. When Zotero debug output logging is storing, or
+when Juris-Lit raw HTML attachments are enabled from the command line, the dev
+connector also saves a `[Juris-Lit Debug] Raw Page HTML` attachment for source
+inspection.
 
 Long-form non-case snapshots, such as law review articles and Federal Register
 documents, reuse the same generated paragraph-leading page prefixes as case
@@ -107,25 +111,27 @@ width, then begins scaling below that threshold. This makes better use of the
 item-pane width without applying the behavior to generic SingleFile snapshots,
 where fixed layout is often part of the saved page's fidelity.
 
-Westlaw snapshot CSS sizes the document body with
-`--juris-lit-note-font-size`, which the reader sets from Zotero's note font-size
-preference. Footnotes, headings, and source/citation metadata use `em` sizing so
-they scale from the snapshot body instead of the iframe root. The core reader
-also injects the footnote `em` rule for existing saved semantic snapshots whose
-stored CSS still used `rem`.
+Zotero owns semantic snapshot CSS. The Westlaw translator supplies semantic
+roles such as `subdocument`, `locatorIndicator`, `footnote`, and nesting levels;
+the reader applies typeface, font size, tone backgrounds, and indentation.
+Westlaw dissents map to red subdocuments, concurrences map to blue
+subdocuments, separate opinions map to orange subdocuments, and Restatement
+rule text maps to an `important` subdocument that is never collapsed by the
+reader.
 
 Code and rule snapshots preserve Westlaw's explicit `co_indentLeftN` classes
-and subsection/list depth as paragraph indentation. The item-pane condensed
-preview uses that indentation to keep parent-rule context around highlighted
+and subsection/list depth as semantic nesting levels. The item-pane condensed
+preview uses that nesting to keep parent-rule context around highlighted
 paragraphs.
 
 Watch future legal-source semantic snapshot work for annotation range drift,
 changed line breaks around highlights, and page-image fidelity tradeoffs.
 
 The generated Zotero Connector must preserve translator-provided
-`snapshotContent`. Without this, the connector routes every HTML snapshot
-through SingleFile and silently replaces the translator's slim Westlaw snapshot
-with a full-page browser capture.
+`semanticSnapshot` models and legacy `semanticSnapshotContent`. For Westlaw
+attachments marked `jurisLitSkipFullSnapshot`, it sends the semantic snapshot
+without running SingleFile. For ordinary non-Westlaw pages, the connector still
+sends the normal SingleFile full snapshot beside the semantic snapshot.
 
 ## Normal Metadata And Lint Loop
 
@@ -202,7 +208,7 @@ Windows usually forwards `localhost` to WSL automatically. If the extension
 cannot fetch translators, restart the WSL server and reload the unpacked
 extension.
 
-## Connector Patching And Debug HTML
+## Connector Patching And Snapshots
 
 Because the connector is unpacked, `start-translator-dev-server.sh` patches the
 generated extension so it is clearly separate from the official Zotero
@@ -212,18 +218,15 @@ Connector. The patcher:
 - changes the browser action title to `Save to Juris-Lit`
 - removes the generated Chrome extension `key`, so the unpacked extension does
   not reuse the official Zotero Connector extension ID
-- preserves translator-provided `snapshotContent`
+- preserves translator-provided `semanticSnapshot` models and
+  `semanticSnapshotContent`
+- skips the normal SingleFile full snapshot for Westlaw semantic snapshots
+- saves a `[Juris-Lit Debug] Raw Page HTML` sidecar only when Zotero debug output
+  logging is storing or Juris-Lit raw HTML attachments are explicitly enabled
 
-When Zotero runs via `build_and_run -d`, the patched connector sends a raw
-rendered-DOM HTML sidecar through Zotero's normal `saveAttachment` path. It is
-titled `[Juris-Lit Debug] Raw Page HTML`, uses a
-`juris-lit-raw-page-html-` storage filename, and is not full-text indexed. Use
-the Developer menu cleanup command to remove these private debugging artifacts.
-
-When debugging a Westlaw import issue, look first for the Zotero database item
-for the citation in question and its attached `[Juris-Lit Debug] Raw Page HTML`
-sidecar. If either cannot be found or does not exist, ask the user for the item
-and debug HTML attachment.
+When debugging a Westlaw import issue, look first for the Zotero item and its
+semantic snapshot. If debug raw HTML was enabled during import, also check the
+`[Juris-Lit Debug] Raw Page HTML` sidecar.
 
 This manual patched connector is for browser testing. Zotero's automated
 translator runner uses the upstream dev connector ID internally; if you need to

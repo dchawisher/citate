@@ -25,8 +25,6 @@
 
 Zotero.Attachments = new function () {
 	const { HiddenBrowser } = ChromeUtils.importESModule("chrome://zotero/content/HiddenBrowser.mjs");
-	const JURIS_LIT_RAW_HTML_ATTACHMENT_TITLE = '[Juris-Lit Debug] Raw Page HTML';
-	const JURIS_LIT_RAW_HTML_ATTACHMENT_FILENAME_PREFIX = 'juris-lit-raw-page-html-';
 	
 	// Keep in sync with Zotero.Schema.integrityCheck() and this.linkModeToName()
 	this.LINK_MODE_IMPORTED_FILE = 0;
@@ -1075,62 +1073,6 @@ Zotero.Attachments = new function () {
 		return attachmentItem;
 	};
 
-	this.isJurisLitRawHTMLDebugAttachment = function (item) {
-		return item
-			&& item.isAttachment()
-			&& item.parentID
-			&& item.attachmentContentType == 'text/html'
-			&& item.attachmentPath?.startsWith(`storage:${JURIS_LIT_RAW_HTML_ATTACHMENT_FILENAME_PREFIX}`)
-			&& item.getField('title') == JURIS_LIT_RAW_HTML_ATTACHMENT_TITLE;
-	};
-
-	this.getJurisLitRawHTMLDebugAttachmentIDs = async function () {
-		let ids = await Zotero.DB.columnQueryAsync(
-			"SELECT itemID FROM itemAttachments "
-			+ "WHERE parentItemID IS NOT NULL AND contentType='text/html' AND path LIKE ?",
-			[`storage:${JURIS_LIT_RAW_HTML_ATTACHMENT_FILENAME_PREFIX}%`]
-		);
-		let items = await Zotero.Items.getAsync(ids);
-		return items.filter(item => this.isJurisLitRawHTMLDebugAttachment(item)).map(item => item.id);
-	};
-
-	this.deleteJurisLitRawHTMLDebugAttachments = async function () {
-		let ids = await this.getJurisLitRawHTMLDebugAttachmentIDs();
-		if (ids.length) {
-			await Zotero.Items.erase(ids, { skipEditCheck: true });
-		}
-		return ids.length;
-	};
-
-	this.promptToDeleteJurisLitRawHTMLDebugAttachments = async function () {
-		let ids = await this.getJurisLitRawHTMLDebugAttachmentIDs();
-		let index = Zotero.Prompt.confirm({
-			title: 'Delete Juris-Lit Raw HTML Attachments',
-			text: `Delete ${ids.length} Juris-Lit raw HTML debug attachment${ids.length == 1 ? '' : 's'} from this data directory? Only attachments with the exact Juris-Lit debug title and storage filename marker will be deleted.`,
-			button0: 'Delete',
-			button1: Zotero.Prompt.BUTTON_TITLE_CANCEL,
-			defaultButton: 1,
-			buttonDelay: true
-		});
-		if (index != 0) {
-			return;
-		}
-
-		try {
-			let count = await this.deleteJurisLitRawHTMLDebugAttachments();
-			Services.prompt.alert(
-				null,
-				'Delete Juris-Lit Raw HTML Attachments',
-				`Deleted ${count} Juris-Lit raw HTML debug attachment${count == 1 ? '' : 's'}.`
-			);
-		}
-		catch (e) {
-			Zotero.logError(e);
-			Services.prompt.alert(null, 'Delete Juris-Lit Raw HTML Attachments', e.message);
-		}
-	};
-	
-	
 	/**
 	 * Save a snapshot from HTML page content given by SingleFile
 	 *

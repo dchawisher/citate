@@ -76,8 +76,9 @@ We have a ./tmp/rebuild-and-run-win-zotero.sh builder/runner that rebuilds both 
 - Westlaw translator testing uses a WSL-to-Windows browser loop. See
   `docs/translators.md` and `scripts/start-translator-dev-server.sh`.
 - When debugging a Westlaw import issue, look first for the Zotero database item for the
-  citation in question and its attached `[Juris-Lit Debug] Raw Page HTML` sidecar. If either
-  cannot be found or does not exist, ask the user for the item and debug HTML attachment.
+  citation in question and its full snapshot attachment. That full snapshot is the
+  source/reference copy for the semantic snapshot. If either cannot be found or does not
+  exist, ask the user for the item and source HTML/snapshot.
 
 ### Tests
 - The bundled suite uses **mocha + chai** (`test/`, submodules `test/resource/{mocha,chai}`).

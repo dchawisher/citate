@@ -499,10 +499,10 @@ Zotero.Server.Connector.SaveAttachment.prototype = {
 			return [200, 'text/plain', 'Library files are not editable.'];
 		}
 
-		let allowJurisLitRawHTML = Zotero.jurisLitRawHTMLAttachments && metadata.jurisLitRawHTML;
+		let allowJurisLitRawHTML = metadata.jurisLitRawHTML && shouldSaveJurisLitRawHTMLAttachments();
 		if (metadata.jurisLitRawHTML) {
 			Zotero.debug('[Juris-Lit Raw HTML] /connector/saveAttachment received: ' + JSON.stringify({
-				enabled: !!Zotero.jurisLitRawHTMLAttachments,
+				enabled: allowJurisLitRawHTML,
 				sessionID,
 				parentItemID: metadata.parentItemID,
 				filename: metadata.filename,
@@ -563,6 +563,8 @@ Zotero.Server.Connector.SaveAttachment.prototype = {
  * Accepts:
  * 		sessionID
  * 		snapshotContent
+ * 		semanticSnapshotContent
+ * 		semanticSnapshot
  *		url - The URI of the page to be saved
  * 		title
  *		cookie - document.cookie or equivalent
@@ -582,6 +584,7 @@ Zotero.Server.Connector.SaveSingleFile.prototype = {
 	 * Save SingleFile snapshot to pending attachments
 	 */
 	init: async function (requestData) {
+		let requestStarted = Date.now();
 		// Retrieve payload
 		let data = requestData.data;
 
@@ -600,31 +603,125 @@ Zotero.Server.Connector.SaveSingleFile.prototype = {
 			return [200, 'text/plain', 'Library files are not editable.'];
 		}
 
+		let skipFullSnapshot = !!data.jurisLitSkipFullSnapshot;
+		Zotero.debug(`[Juris-Lit semantic snapshots] Zotero saveSingleFile received; action=${session._action}; skipFull=${skipFullSnapshot}; fullBytes=${data.snapshotContent ? data.snapshotContent.length : 0}; semanticBytes=${data.semanticSnapshotContent ? data.semanticSnapshotContent.length : 0}; hasSemanticModel=${!!data.semanticSnapshot}; url=${data.url || ""}`, 1);
+
 		// We only save the snapshot in single-item cases
+		let parentItemID;
+		let fullSnapshotStarted = Date.now();
 		if (session._action === 'saveSnapshot') {
-			const parentItemID = session.getItemByConnectorKey(data.url).id;
-			// Just saves the snapshot straight up
-			await Zotero.Attachments.importFromSnapshotContent({
-				title: data.title,
-				url: data.url,
-				parentItemID,
-				snapshotContent: data.snapshotContent
-			});
+			parentItemID = session.getItemByConnectorKey(data.url).id;
+			if (!skipFullSnapshot) {
+				// Just saves the snapshot straight up
+				await Zotero.Attachments.importFromSnapshotContent({
+					title: data.title,
+					url: data.url,
+					parentItemID,
+					snapshotContent: data.snapshotContent
+				});
+			}
 		}
 		else if (session._action === 'saveItems') {
-			const parentItemID = session.getItemByConnectorKey(data.items[0].id).id;
-			// Deproxifies and does some other attachment preprocessing
-			await session.itemSaver.saveSnapshotAttachments({
-				title: data.title,
-				url: data.url,
-				parentItemID,
-				snapshotContent: data.snapshotContent
-			});
+			parentItemID = session.getItemByConnectorKey(data.items[0].id).id;
+			if (!skipFullSnapshot) {
+				// Deproxifies and does some other attachment preprocessing
+				await session.itemSaver.saveSnapshotAttachments({
+					title: data.title,
+					url: data.url,
+					parentItemID,
+					snapshotContent: data.snapshotContent
+				});
+			}
 		}
+		Zotero.debug(`[Juris-Lit semantic snapshots] Zotero full snapshot ${skipFullSnapshot ? "skipped" : "save finished"} in ${Date.now() - fullSnapshotStarted}ms`, 1);
+		let semanticSnapshotStarted = Date.now();
+		await saveJurisLitSemanticSnapshotAttachment({
+			itemSaver: session.itemSaver,
+			title: data.semanticSnapshotTitle || 'Semantic Snapshot',
+			sourceTitle: data.title,
+			url: data.url,
+			parentItemID,
+			snapshotContent: data.snapshotContent,
+			semanticSnapshotContent: data.semanticSnapshotContent,
+			semanticSnapshot: data.semanticSnapshot
+		});
+		Zotero.debug(`[Juris-Lit semantic snapshots] Zotero semantic attachment save call finished in ${Date.now() - semanticSnapshotStarted}ms; total=${Date.now() - requestStarted}ms`, 1);
 
 		return 201;
 	}
 };
+
+async function saveJurisLitSemanticSnapshotAttachment(options) {
+	if (!options.parentItemID) {
+		return false;
+	}
+
+	let started = Date.now();
+	let snapshotContent;
+	let source = "none";
+	try {
+		let { JurisLitSemanticSnapshot } = ChromeUtils.importESModule(
+			"chrome://zotero/content/jurisLitSemanticSnapshot.mjs"
+		);
+		if (options.semanticSnapshotContent) {
+			source = "translator semantic HTML";
+			snapshotContent = options.semanticSnapshotContent;
+		}
+		else if (options.semanticSnapshot) {
+			source = "translator semantic model";
+			snapshotContent = JurisLitSemanticSnapshot.buildFromModel(options.semanticSnapshot);
+		}
+		else if (options.snapshotContent
+				&& !JurisLitSemanticSnapshot.isSemanticSnapshotHTML(options.snapshotContent)) {
+			source = "generic reader extractor";
+			snapshotContent = JurisLitSemanticSnapshot.buildFromSnapshotContent(options.snapshotContent, {
+				title: options.sourceTitle,
+				url: options.url
+			});
+		}
+	}
+	catch (e) {
+		Zotero.debug(`Juris-Lit semantic snapshot generation failed: ${e}`, 1);
+		Zotero.logError(e);
+		return false;
+	}
+
+	if (!snapshotContent) {
+		Zotero.debug(`[Juris-Lit semantic snapshots] No semantic snapshot created for ${options.url || "unknown URL"}; source=${source}; elapsed=${Date.now() - started}ms`, 1);
+		return false;
+	}
+	Zotero.debug(`[Juris-Lit semantic snapshots] Semantic snapshot source=${source}; bytes=${snapshotContent.length}; elapsed=${Date.now() - started}ms; url=${options.url || "unknown URL"}`, 1);
+
+	if (options.itemSaver) {
+		return options.itemSaver.saveSnapshotAttachments({
+			title: options.title,
+			url: options.url,
+			parentItemID: options.parentItemID,
+			semanticSnapshotContent: snapshotContent
+		});
+	}
+
+	let attachment = await Zotero.Attachments.importFromSnapshotContent({
+		title: options.title,
+		url: options.url,
+		parentItemID: options.parentItemID,
+		snapshotContent
+	});
+	try {
+		let { replaceMatchingWestlawSnapshots } = ChromeUtils.importESModule(
+			"chrome://zotero/content/jurisLitAutoMerge.mjs"
+		);
+		await replaceMatchingWestlawSnapshots(options.parentItemID, attachment);
+	}
+	catch (e) {
+		Zotero.logError(e);
+	}
+	return attachment;
+}
+
+function shouldSaveJurisLitRawHTMLAttachments() {
+	return !!(Zotero.jurisLitRawHTMLAttachments || Zotero.Debug && Zotero.Debug.storing);
+}
 
 /**
  * Creates a webpage item top-level item in Zotero
@@ -1149,7 +1246,7 @@ Zotero.Server.Connector.Ping.prototype = {
 					googleDocsAddAnnotationEnabled: true,
 					canUserAddNote: true,
 					googleDocsCitationExplorerEnabled: false,
-					jurisLitRawHTMLAttachments: !!Zotero.jurisLitRawHTMLAttachments,
+					jurisLitRawHTMLAttachments: shouldSaveJurisLitRawHTMLAttachments(),
 					translatorsHash,
 					sortedTranslatorHash
 				}
