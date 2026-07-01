@@ -1,4 +1,4 @@
--- 126
+-- 127
 
 -- Copyright (c) 2009 Center for History and New Media
 --                    George Mason University, Fairfax, Virginia, USA
@@ -328,6 +328,24 @@ CREATE TABLE collectionRelations (
 );
 CREATE INDEX collectionRelations_predicateID ON collectionRelations(predicateID);
 CREATE INDEX collectionRelations_object ON collectionRelations(object);
+
+CREATE TABLE jurisLitWorkspaceNodes (
+    nodeID TEXT PRIMARY KEY,
+    parentNodeID TEXT DEFAULT NULL,
+    nodeType TEXT NOT NULL,
+    name TEXT,
+    orderIndex INT NOT NULL DEFAULT 0,
+    FOREIGN KEY (parentNodeID) REFERENCES jurisLitWorkspaceNodes(nodeID) ON DELETE CASCADE
+);
+CREATE INDEX jurisLitWorkspaceNodes_parentNodeID_orderIndex ON jurisLitWorkspaceNodes(parentNodeID, orderIndex);
+
+CREATE TABLE jurisLitWorkspaceCollectionRefs (
+    nodeID TEXT PRIMARY KEY,
+    collectionID INT NOT NULL,
+    FOREIGN KEY (nodeID) REFERENCES jurisLitWorkspaceNodes(nodeID) ON DELETE CASCADE,
+    FOREIGN KEY (collectionID) REFERENCES collections(collectionID) ON DELETE CASCADE
+);
+CREATE INDEX jurisLitWorkspaceCollectionRefs_collectionID ON jurisLitWorkspaceCollectionRefs(collectionID);
 
 CREATE TABLE feeds (
     libraryID INTEGER PRIMARY KEY,

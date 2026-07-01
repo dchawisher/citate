@@ -96,6 +96,10 @@ behavior. New snapshots mark the body with `juris-lit-semantic-snapshot`; older
 `westlaw-snapshot` bodies are still treated as semantic snapshots for
 compatibility.
 
+Long-form non-case snapshots, such as law review articles and Federal Register
+documents, reuse the same generated paragraph-leading page prefixes as case
+opinions when Westlaw exposes star-page markers.
+
 Semantic snapshots reflow in the item-pane preview while arbitrary saved web
 snapshots continue to use Zotero's fixed-layout preview fitting. The preview
 keeps `scale = 100%` while it can reflow the document down to 50% of its default

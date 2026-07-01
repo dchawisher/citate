@@ -548,6 +548,27 @@ Likely future policy knobs:
 - Use the Duplicate Items page to show auto-merges from the past 30 days, with
   actions to undo a merge or mark items as permanently separate.
 
+## Workspaces
+
+Date: 2026-06-30
+
+The Workspaces pane is a virtual UI layer above Zotero's real collection tree.
+Dragging a collection into a workspace stores only a reference to the real
+collection; it does not move that collection or any real descendants.
+
+Persistence is local to `zotero.sqlite`. Workspaces are stored in
+`jurisLitWorkspaceNodes`, which owns node identity, hierarchy, type, name, and
+sibling order. Collection reference nodes are linked to real collections through
+`jurisLitWorkspaceCollectionRefs`. The old JSON tree in the `settings` row
+`jurisLitWorkspaces`/`tree`, and the older `jurisLit.workspaces` profile pref,
+are legacy import sources only. On the first successful Workspaces save, the UI
+rewrites the current tree into the dedicated tables and clears the old settings
+row and pref.
+
+Synthetic workspace rows use the item tree's normal `default` visibility group,
+so column display remains controlled by the existing item-tree column
+preferences rather than by Workspaces.
+
 ## Item Reading Pane
 
 Juris-Lit item reading panes keep the embedded reader shell alive across

@@ -32,8 +32,8 @@ const PropTypes = require('prop-types');
 const { CSSIcon } = require('components/icons');
 
 const PREF_KEY = 'jurisLit.workspaces';
-const SETTINGS_SETTING = 'jurisLitWorkspaces';
-const SETTINGS_KEY = 'tree';
+const LEGACY_SETTINGS_SETTING = 'jurisLitWorkspaces';
+const LEGACY_SETTINGS_KEY = 'tree';
 const WORKSPACE_NODE_TYPE = 'zotero/workspace-node';
 
 function cloneNodes(nodes) {
@@ -153,8 +153,11 @@ function normalizeRows(nodes) {
 		if (!node.id) {
 			node.id = makeID(node.type);
 		}
-		if (node.type == 'collection' && !Zotero.Collections.get(node.collectionID)) {
-			return false;
+		if (node.type == 'collection') {
+			node.collectionID = parseInt(node.collectionID);
+			if (!Zotero.Collections.get(node.collectionID)) {
+				return false;
+			}
 		}
 		if (node.type != 'collection') {
 			node.children = normalizeRows(node.children || []);
@@ -173,6 +176,7 @@ Zotero.WorkspaceTreeRow = class WorkspaceTreeRow {
 		this.collectionIDs = collectionIDs;
 		this.type = 'workspace';
 		this.view = {};
+		this.visibilityGroup = 'default';
 		this.ref = { libraryID: Zotero.Libraries.userLibraryID };
 		this.editable = false;
 		this.searchText = '';
@@ -418,41 +422,137 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 			return [];
 		}
 	}
-	
-	static async loadNodes() {
+
+	static nodesFromRows(rows) {
+		let entries = new Map();
+		for (let row of rows) {
+			let node = {
+				id: row.nodeID,
+				type: row.nodeType
+			};
+			if (node.type == 'collection') {
+				node.collectionID = row.collectionID;
+			}
+			else {
+				node.name = row.name || '';
+				node.children = [];
+			}
+			entries.set(row.nodeID, {
+				node,
+				parentID: row.parentNodeID
+			});
+		}
+
+		let nodes = [];
+		for (let row of rows) {
+			let entry = entries.get(row.nodeID);
+			let parent = entries.get(entry.parentID)?.node;
+			if (parent && parent.type != 'collection') {
+				parent.children.push(entry.node);
+			}
+			else {
+				nodes.push(entry.node);
+			}
+		}
+		return normalizeRows(nodes);
+	}
+
+	static async loadLegacyNodes() {
 		let storedValue;
 		try {
 			storedValue = await Zotero.DB.valueQueryAsync(
 				"SELECT value FROM settings WHERE setting=? AND key=?",
-				[SETTINGS_SETTING, SETTINGS_KEY]
+				[LEGACY_SETTINGS_SETTING, LEGACY_SETTINGS_KEY]
 			);
 		}
 		catch (e) {
 			Zotero.logError(e);
-			return this.parseNodes(Zotero.Prefs.get(PREF_KEY));
 		}
 		if (storedValue !== false && storedValue !== null && typeof storedValue !== 'undefined') {
-			return this.parseNodes(storedValue);
+			return {
+				nodes: this.parseNodes(storedValue),
+				found: true
+			};
 		}
 
 		let prefValue = Zotero.Prefs.get(PREF_KEY);
-		let nodes = this.parseNodes(prefValue);
-		if (prefValue && prefValue != '[]') {
+		if (prefValue !== false && prefValue !== null && typeof prefValue !== 'undefined') {
+			return {
+				nodes: this.parseNodes(prefValue),
+				found: true
+			};
+		}
+		return { nodes: [], found: false };
+	}
+
+	static async loadNodes() {
+		let rows;
+		try {
+			rows = await Zotero.DB.queryAsync(
+				"SELECT N.nodeID, N.parentNodeID, N.nodeType, N.name, N.orderIndex, R.collectionID "
+				+ "FROM jurisLitWorkspaceNodes N "
+				+ "LEFT JOIN jurisLitWorkspaceCollectionRefs R USING (nodeID) "
+				+ "ORDER BY N.parentNodeID IS NOT NULL, N.parentNodeID, N.orderIndex, N.nodeID"
+			);
+		}
+		catch (e) {
+			Zotero.logError(e);
+			return (await this.loadLegacyNodes()).nodes;
+		}
+		if (rows.length) {
+			return this.nodesFromRows(rows);
+		}
+
+		let legacy = await this.loadLegacyNodes();
+		if (legacy.found) {
 			try {
-				await this.persistNodes(nodes);
+				await this.persistNodes(legacy.nodes);
 			}
 			catch (e) {
 				Zotero.logError(e);
 			}
 		}
-		return nodes;
+		return legacy.nodes;
+	}
+
+	static async persistNode(node, parentID, orderIndex) {
+		await Zotero.DB.queryAsync(
+			"INSERT INTO jurisLitWorkspaceNodes "
+			+ "(nodeID, parentNodeID, nodeType, name, orderIndex) VALUES (?, ?, ?, ?, ?)",
+			[
+				node.id,
+				parentID,
+				node.type,
+				node.type == 'collection' ? null : node.name,
+				orderIndex
+			]
+		);
+		if (node.type == 'collection') {
+			await Zotero.DB.queryAsync(
+				"INSERT INTO jurisLitWorkspaceCollectionRefs (nodeID, collectionID) VALUES (?, ?)",
+				[node.id, node.collectionID]
+			);
+			return;
+		}
+		for (let i = 0; i < node.children.length; i++) {
+			await this.persistNode(node.children[i], node.id, i);
+		}
 	}
 
 	static async persistNodes(nodes) {
-		await Zotero.DB.queryAsync(
-			"REPLACE INTO settings (setting, key, value) VALUES (?, ?, ?)",
-			[SETTINGS_SETTING, SETTINGS_KEY, JSON.stringify(normalizeRows(nodes))]
-		);
+		nodes = normalizeRows(nodes);
+		await Zotero.DB.executeTransaction(async () => {
+			await Zotero.DB.queryAsync("DELETE FROM jurisLitWorkspaceCollectionRefs");
+			await Zotero.DB.queryAsync("DELETE FROM jurisLitWorkspaceNodes");
+			for (let i = 0; i < nodes.length; i++) {
+				await this.persistNode(nodes[i], null, i);
+			}
+			await Zotero.DB.queryAsync(
+				"DELETE FROM settings WHERE setting=? AND key=?",
+				[LEGACY_SETTINGS_SETTING, LEGACY_SETTINGS_KEY]
+			);
+		});
+		Zotero.Prefs.clear(PREF_KEY);
 	}
 
 	async persist(nodes = this.state.nodes) {

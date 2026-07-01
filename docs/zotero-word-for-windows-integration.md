@@ -52,30 +52,48 @@ model" setting. It is the headless-ish path for editing VBA sources from the
 repo, but it is not a pure Linux compiler.
 
 The Windows launcher copies the staged Windows app bundle to native Windows
-storage before running it. It intentionally uses a native Windows profile at
+storage before running it. Launching the app bundle through a symlink to the WSL
+tree can trigger Windows side-by-side loader failures before Zotero starts. The
+launcher intentionally uses a native Windows profile at
 `%LOCALAPPDATA%\JurisLit\Profile`, because passing a WSL/UNC profile to Gecko
 can break Zotero startup data-directory checks.
 
 The shared state is the Zotero data directory, not the whole profile. The
 launcher resolves the Linux source data directory from the profile selected by
 `ZOTERO_PROFILE`, falling back to the default profile in
-`~/.zotero/zotero/profiles.ini`, then to `~/Zotero`. Before launch, it mirrors
-that source data directory to native Windows storage at
-`%LOCALAPPDATA%\JurisLit\Data`, runs Windows Zotero with `-datadir` pointing at
-the native copy, waits for Zotero to close, and then mirrors the data directory
-back to the WSL source. This avoids opening the live SQLite database through
-`\\wsl.localhost`, where SQLite locking can report a false "database in use"
-condition.
+`~/.zotero/zotero/profiles.ini`, then to `~/Zotero`. By default, it runs in
+`ZOTERO_WIN_DATA_MODE=native`: Windows Zotero uses a real native data directory
+at `%LOCALAPPDATA%\JurisLit\Data`. If that path is still a symlink from an
+earlier `link`/`auto` run, the launcher removes the symlink and restores the
+newest `Data.backup-...` directory if one exists; otherwise it seeds the native
+directory once from the resolved Linux source. There is no per-run mirror or
+sync-back in native mode.
+
+For a no-copy shared setup, make this native Windows data directory the
+canonical data directory and point Linux Zotero at the same directory through
+WSL's `/mnt/c/...` path. Windows Zotero should not use a symlink that points
+back into `\\wsl.localhost`; Zotero/SQLite can report a false "database is
+currently in use" on that path.
+
+Use `ZOTERO_WIN_DATA_MODE=mirror` to force the older copy-back behavior: mirror
+the Linux data directory to native Windows storage before launch, run Windows
+Zotero against the native copy, then mirror it back to the WSL source after
+Zotero exits successfully. `ZOTERO_WIN_DATA_MODE=link` still requires a
+`mklink /D` symlink to the Linux source, and `ZOTERO_WIN_DATA_MODE=auto` tries
+that link first before falling back to mirror, but both are mainly diagnostic
+modes after the SQLite locking failure on linked WSL data.
 
 `ZOTERO_WIN_DATA_DIR` or `ZOTERO_DATA_DIR` can override the Linux source data
-directory. `ZOTERO_WIN_NATIVE_DATA_DIR` can override the native Windows data
-copy, and `ZOTERO_WIN_PROFILE_DIR` can override the native Windows profile
-directory. Do not run the Linux and Windows builds against the shared data
-directory at the same time; the Windows runner's sync-back step assumes it owns
-the source while Windows Zotero is open. During the Workspaces storage
-transition, the runner also copies the legacy Linux `jurisLit.workspaces` pref
-into the native Windows profile so the app can migrate it into the mirrored
-data directory on first launch.
+directory. `ZOTERO_WIN_NATIVE_DATA_DIR` can override the Windows data path,
+and `ZOTERO_WIN_PROFILE_DIR` can override the native Windows
+profile directory. Do not run the Linux and Windows builds against the shared
+data directory at the same time. In native or linked mode they are using the
+same database directly; in mirrored mode the Windows runner's sync-back step
+assumes it owns the source while Windows Zotero is open. For older profiles,
+the runner also copies the legacy Linux `jurisLit.workspaces` pref into the
+native Windows profile so the app can import it into the selected data
+directory on first launch. Current Workspaces storage lives in `zotero.sqlite`
+tables, not that profile pref.
 
 ## Small Caps Character Style
 

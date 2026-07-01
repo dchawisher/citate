@@ -2,6 +2,8 @@ Pick a todo starting from the top, move it to in progress, fix it, and when I co
 
 NOT STARTED:
 
+condensed view
+
 Citation-time raw/label-less locator mode: after deleting the inferred default locator pill, allow typed locator text to be stored/rendered without a label and without normal locator parsing/normalization. Talk through the exact UI/backend/rendering convention before implementing.
 
 Translator normalize dictionary word names
@@ -21,12 +23,12 @@ Collection-associated snapshots??
 
 Improve abbreviations filter (ask me about this)
 
-Workspaces storage v2: move workspaces from a JSON tree in `settings` into dedicated SQLite tables beside collections, with explicit workspace nodes, ordering, and collection references.
-
 Eventually nice to have: Juris-M-style collapsing for consecutive citations to related statute/regulation sources. Juris-M appears to do this through related-item/`seeAlso` parallel-citation machinery plus CSL-M `parallel-*` style markers, not by automatically merging adjacent unrelated items. For Juris-Lit, investigate restoring related items into citeproc `seeAlso`, adding safe parallel markers to legislation/regulation source groups, and deciding whether related sections should render as comma-separated parallels or as a compact `§§ 90-21.11–21.12` range.
 History prompt for red flag?
 published/unpublished indicator?
 IN PROGRESS:
+Workspaces storage v2: move workspaces from a JSON tree in `settings` into dedicated SQLite tables beside collections, with explicit workspace nodes, ordering, and collection references.
+
 Snapshot indentation for rules etc. is not quite correct. (debug: rule 8)
 Snapshot snippet display, parents etc., based on indentation
     also: restatement rules, I think.

@@ -4,7 +4,18 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 src="$repo_root/app/staging/Zotero_win-x64"
 profiles_root="${ZOTERO_PROFILES_DIR:-$HOME/.zotero/zotero}"
+data_mode="${ZOTERO_WIN_DATA_MODE:-native}"
 debugger=0
+
+case "${data_mode,,}" in
+	native|auto|link|mirror)
+		;;
+	*)
+		echo "Unknown ZOTERO_WIN_DATA_MODE: $data_mode" >&2
+		echo "Use native, auto, link, or mirror." >&2
+		exit 2
+		;;
+esac
 
 while [[ $# -gt 0 ]]; do
 	case "$1" in
@@ -206,6 +217,7 @@ fi
 
 echo "Using Linux Zotero data directory source: $data_dir"
 echo "Using Windows source path: $source_data_dir_win"
+echo "Using Windows data mode: ${data_mode,,}"
 
 ps_script="$(mktemp --suffix=.ps1)"
 trap 'rm -f "$ps_script"' EXIT
@@ -217,6 +229,8 @@ param(
 	[string] $SourceDataDir,
 	[string] $WinProfileDir = "",
 	[string] $WinDataDir = "",
+	[ValidateSet("native", "auto", "link", "mirror")]
+	[string] $DataMode = "native",
 	[string] $WorkspacePref = "",
 	[switch] $Debugger
 )
@@ -231,6 +245,7 @@ if ([string]::IsNullOrWhiteSpace($profile)) {
 	$profile = Join-Path $env:LOCALAPPDATA 'JurisLit\Profile'
 }
 $sourceDataDir = $SourceDataDir
+$dataModeNormalized = $DataMode.ToLowerInvariant()
 $dataDir = $WinDataDir
 if ([string]::IsNullOrWhiteSpace($dataDir)) {
 	$dataDir = Join-Path $env:LOCALAPPDATA 'JurisLit\Data'
@@ -247,6 +262,161 @@ function Mirror-Directory([string] $from, [string] $to) {
 	& robocopy $fromResolved $toResolved /MIR /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
 	if ($LASTEXITCODE -gt 7) {
 		throw "robocopy failed ($LASTEXITCODE): $fromResolved -> $toResolved"
+	}
+}
+
+function Remove-PathForReplacement([string] $path) {
+	$item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+	if ($null -eq $item) {
+		return
+	}
+	$isReparsePoint = (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)
+	if ($isReparsePoint) {
+		if ($item.PSIsContainer) {
+			[System.IO.Directory]::Delete($item.FullName)
+		}
+		else {
+			[System.IO.File]::Delete($item.FullName)
+		}
+		return
+	}
+	Remove-Item -LiteralPath $path -Recurse -Force
+}
+
+function Move-PathAsideForReplacement([string] $path, [string] $description) {
+	$item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+	if ($null -eq $item) {
+		return
+	}
+	$isReparsePoint = (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)
+	if ($isReparsePoint) {
+		if ($item.PSIsContainer) {
+			[System.IO.Directory]::Delete($item.FullName)
+		}
+		else {
+			[System.IO.File]::Delete($item.FullName)
+		}
+		return
+	}
+
+	$parent = Split-Path -Parent $item.FullName
+	$leaf = Split-Path -Leaf $item.FullName
+	$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+	$backup = Join-Path $parent "$leaf.backup-$stamp"
+	$count = 1
+	while (Test-Path -LiteralPath $backup) {
+		$backup = Join-Path $parent "$leaf.backup-$stamp-$count"
+		$count++
+	}
+	Move-Item -LiteralPath $item.FullName -Destination $backup
+	Write-Warning "Moved existing $description aside before creating a link: $backup"
+}
+
+function Get-LatestBackupDirectory([string] $path) {
+	$parent = Split-Path -Parent $path
+	$leaf = Split-Path -Leaf $path
+	Get-ChildItem -LiteralPath $parent -Directory -Filter "$leaf.backup-*" -ErrorAction SilentlyContinue |
+		Sort-Object LastWriteTime -Descending |
+		Select-Object -First 1
+}
+
+function New-DirectorySymlink([string] $link, [string] $target) {
+	$psi = New-Object System.Diagnostics.ProcessStartInfo
+	$psi.FileName = $env:COMSPEC
+	$psi.Arguments = '/D /C mklink /D "' + $link + '" "' + $target + '"'
+	$psi.UseShellExecute = $false
+	$psi.RedirectStandardOutput = $true
+	$psi.RedirectStandardError = $true
+	$proc = [System.Diagnostics.Process]::Start($psi)
+	$stdout = $proc.StandardOutput.ReadToEnd()
+	$stderr = $proc.StandardError.ReadToEnd()
+	$proc.WaitForExit()
+	if ($proc.ExitCode -ne 0) {
+		throw (($stdout + $stderr).Trim())
+	}
+}
+
+function Copy-AppBundle([string] $from, [string] $to) {
+	$fromResolved = (Resolve-Path -LiteralPath $from).ProviderPath.TrimEnd('\')
+	Remove-PathForReplacement $to
+	Copy-Item -Recurse -Force $fromResolved $to
+}
+
+function Use-NativeDataDirectory([string] $source, [string] $target) {
+	$parent = Split-Path $target
+	New-Item -ItemType Directory -Force $parent | Out-Null
+
+	$item = Get-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue
+	if ($null -ne $item) {
+		$isReparsePoint = (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0)
+		if ($isReparsePoint) {
+			Remove-PathForReplacement $target
+		}
+	}
+
+	if (!(Test-Path -LiteralPath $target)) {
+		$backup = Get-LatestBackupDirectory $target
+		if ($null -ne $backup) {
+			Move-Item -LiteralPath $backup.FullName -Destination $target
+			Write-Host "Restored native Zotero data directory from backup: $($backup.FullName)"
+		}
+		elseif (Test-Path -LiteralPath $source) {
+			Write-Host "Seeding native Windows Zotero data directory from Linux source: $target"
+			Mirror-Directory $source $target
+		}
+		else {
+			New-Item -ItemType Directory -Force $target | Out-Null
+		}
+	}
+
+	Write-Host "Using native Windows Zotero data directory: $target"
+}
+
+function Link-DataDirectory([string] $from, [string] $to, [bool] $requireLink) {
+	New-Item -ItemType Directory -Force $from | Out-Null
+	$fromResolved = (Resolve-Path -LiteralPath $from).ProviderPath.TrimEnd('\')
+	if ($fromResolved -ieq $to.TrimEnd('\')) {
+		Write-Host "Using Zotero data directory directly: $fromResolved"
+		return $true
+	}
+
+	$parent = Split-Path $to
+	New-Item -ItemType Directory -Force $parent | Out-Null
+	$testLink = Join-Path $parent ".zotero-data-link-test-$PID"
+	$linkError = ""
+	try {
+		Remove-PathForReplacement $testLink
+		New-DirectorySymlink $testLink $fromResolved
+	}
+	catch {
+		$linkError = $_.Exception.Message
+	}
+	finally {
+		Remove-PathForReplacement $testLink
+	}
+	if (![string]::IsNullOrWhiteSpace($linkError)) {
+		$message = "Could not create Zotero data-directory symlink with mklink. $linkError"
+		if ($requireLink) {
+			throw $message
+		}
+		Write-Warning "$message Falling back to the mirrored data directory."
+		return $false
+	}
+
+	Move-PathAsideForReplacement $to "native Zotero data directory"
+	try {
+		New-DirectorySymlink $to $fromResolved
+		Write-Host "Linked Zotero data directory: $to -> $fromResolved"
+		return $true
+	}
+	catch {
+		Move-PathAsideForReplacement $to "failed Zotero data-directory link"
+		$message = "Could not replace Zotero data directory with a symlink. $($_.Exception.Message)"
+		if ($requireLink) {
+			throw $message
+		}
+		Write-Warning "$message Falling back to the mirrored data directory."
+		return $false
 	}
 }
 
@@ -273,13 +443,27 @@ if (Test-Path $userJs) {
 if (![string]::IsNullOrWhiteSpace($WorkspacePref)) {
 	Write-UserPrefString $userJs 'extensions.zotero.jurisLit.workspaces' $WorkspacePref
 }
-if (Test-Path $dst) {
-	Remove-Item -Recurse -Force $dst
-}
-Copy-Item -Recurse -Force $src $dst
+Copy-AppBundle $src $dst
 
-Write-Host "Mirroring Zotero data to native Windows directory: $dataDir"
-Mirror-Directory $sourceDataDir $dataDir
+$dataUsesMirror = $false
+switch ($dataModeNormalized) {
+	"native" {
+		Use-NativeDataDirectory $sourceDataDir $dataDir
+	}
+	"mirror" {
+		$dataUsesMirror = $true
+	}
+	"link" {
+		$dataUsesMirror = -not (Link-DataDirectory $sourceDataDir $dataDir $true)
+	}
+	"auto" {
+		$dataUsesMirror = -not (Link-DataDirectory $sourceDataDir $dataDir $false)
+	}
+}
+if ($dataUsesMirror) {
+	Write-Host "Mirroring Zotero data to native Windows directory: $dataDir"
+	Mirror-Directory $sourceDataDir $dataDir
+}
 
 $zoteroArgs = @('-profile', $profile, '-datadir', $dataDir, '-ZoteroDebugText', '-purgecaches')
 if ($Debugger) {
@@ -296,17 +480,27 @@ while (Get-JurisLitZoteroProcess) {
 }
 
 if ($proc.ExitCode -eq 0) {
-	Write-Host "Mirroring Zotero data back to WSL source: $sourceDataDir"
-	Mirror-Directory $dataDir $sourceDataDir
+	if ($dataUsesMirror) {
+		Write-Host "Mirroring Zotero data back to WSL source: $sourceDataDir"
+		Mirror-Directory $dataDir $sourceDataDir
+	}
+	else {
+		Write-Host "Linked Zotero data directory was used; no sync-back needed."
+	}
 }
 else {
-	Write-Warning "Zotero exited with code $([string] $proc.ExitCode); not mirroring data back."
+	if ($dataUsesMirror) {
+		Write-Warning "Zotero exited with code $([string] $proc.ExitCode); not mirroring data back."
+	}
+	else {
+		Write-Warning "Zotero exited with code $([string] $proc.ExitCode)."
+	}
 	exit $proc.ExitCode
 }
 POWERSHELL
 
 ps_script_win="$(wslpath -w "$ps_script")"
-ps_args=(-NoProfile -ExecutionPolicy Bypass -File "$ps_script_win" -Source "$src_win" -SourceDataDir "$source_data_dir_win")
+ps_args=(-NoProfile -ExecutionPolicy Bypass -File "$ps_script_win" -Source "$src_win" -SourceDataDir "$source_data_dir_win" -DataMode "${data_mode,,}")
 if [[ -n "$win_profile_dir" ]]; then
 	ps_args+=(-WinProfileDir "$win_profile_dir")
 fi
