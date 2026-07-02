@@ -192,6 +192,11 @@ easiest one to load in the browser. In the Windows browser:
 4. Select `C:\Users\hawisherd\Projects\citate-connector`.
 5. Keep the WSL server running while testing.
 
+If an older Edge unpacked extension is still loaded from
+`C:\Users\hawisherd\Projects\juris-lit-connector`, the build script also
+refreshes that legacy directory when it already exists, so its manifest is
+renamed to `Citate Connector` too.
+
 The dev connector fetches translator metadata and code from:
 
 ```text
@@ -212,6 +217,7 @@ Connector. The patcher:
 - changes the browser action title to `Save to Citate`
 - removes the generated Chrome extension `key`, so the unpacked extension does
   not reuse the official Zotero Connector extension ID
+- replaces the extension icon set with Citate's red-C connector icons
 - preserves translator-provided `snapshotContent`
 
 When Citate runs via `build_and_run -d`, the patched connector sends a raw

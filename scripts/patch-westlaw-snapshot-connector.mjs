@@ -39,6 +39,7 @@ const itemSaverPath = path.join(connectorDir, 'itemSaver.js');
 const itemSaverBackgroundPath = path.join(connectorDir, 'itemSaver_background.js');
 const pageSavingPath = path.join(connectorDir, 'inject', 'pageSaving.js');
 const connectorSchemaPath = path.join(connectorDir, 'utilities', 'resource', 'zoteroTypeSchemaData.js');
+const connectorIconSourceDir = path.join(scriptDir, 'assets', 'citate-connector-icons');
 const citateConnectorSchemaPath = path.join(
 	repoRoot,
 	'chrome',
@@ -60,6 +61,12 @@ const LEGAL_ITEM_TYPE_ICON_ALIASES = {
 	regulation: 'statute',
 	treaty: 'standard'
 };
+const CONNECTOR_ICON_FILES = [
+	'Icon-16.png',
+	'Icon-48.png',
+	'Icon-96.png',
+	'Icon-128.png'
+];
 
 if (!existsSync(manifestPath)) {
 	console.error(`Connector manifest not found: ${manifestPath}`);
@@ -95,6 +102,7 @@ manifest.content_scripts = manifest.content_scripts
 await mkdir(connectorDir, { recursive: true });
 await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 await rm(contentScriptPath, { force: true });
+await patchConnectorIcons();
 await patchConnector();
 await patchItemSaver();
 await patchItemSaverBackground();
@@ -131,6 +139,8 @@ async function patchItemSaver() {
 
 	let source = await readFile(itemSaverPath, 'utf8');
 	let patched = source;
+	const oldSemanticSnapshotDebugPrefix = ['[Juris', 'Lit semantic snapshots]'].join('-');
+	patched = patched.replaceAll(oldSemanticSnapshotDebugPrefix, '[Citate semantic snapshots]');
 	const rawHTMLAttachmentMethod = `	async _saveCitateRawHTMLAttachments(attachmentCallback) {
 		for (let item of this._items) {
 			await ItemSaver.saveCitateRawHTMLAttachmentToZotero(
@@ -299,67 +309,78 @@ const CITATE_RAW_HTML_ATTACHMENT_FILENAME_PREFIX = 'citate-raw-page-html-';`
 		};`
 	);
 
-	patched = replaceOnce(
-		patched,
-		`					if (!zoteroSupportsAttachmentUpload) {
+	if (!patched.includes('let hasTranslatorSnapshotContent = !!')) {
+		patched = replaceOnce(
+			patched,
+			`					if (!zoteroSupportsAttachmentUpload) {
 						payload.singleFile = true;
 						attachment.singleFile = true;
 					}`,
-		`					let hasTranslatorSnapshotContent = !!attachment.snapshotContent;
+			`					let hasTranslatorSnapshotContent = !!attachment.snapshotContent;
 					if (!zoteroSupportsAttachmentUpload && !hasTranslatorSnapshotContent) {
 						payload.singleFile = true;
 						attachment.singleFile = true;
 					}`
-	);
+		);
+	}
 
-	patched = replaceOnce(
-		patched,
-		`					// If Zotero doesn't support attachment upload then we need to pass the snapshot
+	if (!patched.includes('return !zoteroSupportsAttachmentUpload && !hasTranslatorSnapshotContent;')) {
+		patched = replaceOnce(
+			patched,
+			`					// If Zotero doesn't support attachment upload then we need to pass the snapshot
 					// as an attachment to Zotero via saveItems endpoint.
 					return !zoteroSupportsAttachmentUpload;`,
-		`					// If Zotero doesn't support attachment upload then we need to pass ordinary
+			`					// If Zotero doesn't support attachment upload then we need to pass ordinary
 					// snapshots as attachments to Zotero via saveItems endpoint. Translator-provided
 					// HTML is already the finished snapshot, so keep it for saveSingleFile below.
 					return !zoteroSupportsAttachmentUpload && !hasTranslatorSnapshotContent;`
-	);
+		);
+	}
 
-	patched = replaceOnce(
-		patched,
-		`			let data = { items: this._items, sessionID: this._sessionID };
+	if (!patched.includes('data.snapshotContent = this._snapshotAttachment.snapshotContent')
+			&& !patched.includes('let semanticSnapshotContent = this._snapshotAttachment.semanticSnapshotContent')) {
+		patched = replaceOnce(
+			patched,
+			`			let data = { items: this._items, sessionID: this._sessionID };
 			data.snapshotContent = await Zotero.SingleFile.retrievePageData();
 			data.url = this._items[0].url || document.location.href;
 			data.title = this._snapshotAttachment.title;`,
-		`			let data = { items: this._items, sessionID: this._sessionID };
+			`			let data = { items: this._items, sessionID: this._sessionID };
 			data.snapshotContent = this._snapshotAttachment.snapshotContent
 				|| await Zotero.SingleFile.retrievePageData();
 			data.url = this._snapshotAttachment.url || this._items[0].url || document.location.href;
 			data.title = this._snapshotAttachment.title;`
-	);
+		);
+	}
 
-	patched = replaceOnce(
-		patched,
-		`		if (this._singleFile) {
+	if (!patched.includes('await this._saveCitateRawHTMLAttachments(attachmentCallback);')) {
+		patched = replaceOnce(
+			patched,
+			`		if (this._singleFile) {
 			promises.push(this._executeSingleFile(attachmentCallback));
 		}
 		await Promise.all(promises);
 	},`,
-		`		if (this._singleFile) {
+			`		if (this._singleFile) {
 			promises.push(this._executeSingleFile(attachmentCallback));
 		}
 		await Promise.all(promises);
 		await this._saveCitateRawHTMLAttachments(attachmentCallback);
 	},`
-	);
+		);
+	}
 
-	patched = replaceOnce(
-		patched,
-		`	async _saveAttachmentsToZotero(attachmentCallback) {
+	if (!patched.includes('async _saveCitateRawHTMLAttachments')) {
+		patched = replaceOnce(
+			patched,
+			`	async _saveAttachmentsToZotero(attachmentCallback) {
 		const shouldAttemptToDownloadOAAttachments = await Zotero.Connector.getPref('downloadAssociatedFiles')`,
-		`${rawHTMLAttachmentMethod}
+			`${rawHTMLAttachmentMethod}
 
 	async _saveAttachmentsToZotero(attachmentCallback) {
 		const shouldAttemptToDownloadOAAttachments = await Zotero.Connector.getPref('downloadAssociatedFiles')`
-	);
+		);
+	}
 
 	if (!patched.includes(rawHTMLStaticMethods)) {
 		patched = patched.replace(
@@ -379,13 +400,15 @@ const CITATE_RAW_HTML_ATTACHMENT_FILENAME_PREFIX = 'citate-raw-page-html-';`
 		}
 	}
 
-	patched = replaceOnce(
-		patched,
-		`				attachment.filename = baseName+".html";
+	if (!patched.includes('attachment.data = attachment.snapshotContent || await Zotero.SingleFile.retrievePageData();')) {
+		patched = replaceOnce(
+			patched,
+			`				attachment.filename = baseName+".html";
 				attachment.data = await Zotero.SingleFile.retrievePageData();`,
-		`				attachment.filename = baseName+".html";
+			`				attachment.filename = baseName+".html";
 				attachment.data = attachment.snapshotContent || await Zotero.SingleFile.retrievePageData();`
-	);
+		);
+	}
 
 	if (patched !== source) {
 		await writeFile(itemSaverPath, patched, 'utf8');
@@ -400,20 +423,40 @@ async function patchItemSaverBackground() {
 	}
 
 	let source = await readFile(itemSaverBackgroundPath, 'utf8');
-	let patched = replaceOnce(
-		source,
-		`		parentItemID: attachment.parentItem,
+	let patched = source;
+	if (!patched.includes('citateRawHTML: !!attachment.citateRawHTML')) {
+		if (patched.includes('jurisLitRawHTML: !!attachment.jurisLitRawHTML,')) {
+			patched = patched.replace(
+				`		jurisLitRawHTML: !!attachment.jurisLitRawHTML,`,
+				`		jurisLitRawHTML: !!attachment.jurisLitRawHTML,
+		citateRawHTML: !!attachment.citateRawHTML,`
+			);
+		}
+		else {
+			patched = replaceOnce(
+				patched,
+				`		parentItemID: attachment.parentItem,
 		title: this._rfc2047Encode(attachment.title),
 	});`,
-		`		parentItemID: attachment.parentItem,
+				`		parentItemID: attachment.parentItem,
 		title: this._rfc2047Encode(attachment.title),
 		filename: attachment.filename,
 		citateRawHTML: !!attachment.citateRawHTML,
 	});`
-	);
-	patched = replaceOnce(
-		patched,
-		`	return Zotero.Connector.callMethod({
+			);
+		}
+	}
+	if (patched.includes('if (attachment.jurisLitRawHTML) {')) {
+		patched = patched.replace(
+			'if (attachment.jurisLitRawHTML) {',
+			'if (attachment.jurisLitRawHTML || attachment.citateRawHTML) {'
+		);
+	}
+	else if (!patched.includes('attachment.jurisLitRawHTML || attachment.citateRawHTML')
+			&& !patched.includes('if (attachment.citateRawHTML) {')) {
+		patched = replaceOnce(
+			patched,
+			`	return Zotero.Connector.callMethod({
 		method: "saveAttachment",
 		headers: {
 			"Content-Type": \`\${attachment.mimeType}\`,
@@ -433,7 +476,8 @@ async function patchItemSaverBackground() {
 		options.timeout = 60e3;
 	}
 	return Zotero.Connector.callMethod(options, arrayBuffer);`
-	);
+		);
+	}
 
 	if (patched !== source) {
 		await writeFile(itemSaverBackgroundPath, patched, 'utf8');
@@ -449,24 +493,59 @@ async function patchPageSaving() {
 
 	let source = await readFile(pageSavingPath, 'utf8');
 	let patched = source;
-	patched = replaceOnce(
-		patched,
-		`	async _saveAsWebpage({ title, saveSnapshot } = {}) {
+	if (!patched.includes('buildCitateRawHTMLContent')) {
+		if (patched.includes('const rawHTMLContent = Zotero.ItemSaver.buildJurisLitRawHTMLContent();')) {
+			patched = patched.replace(
+				`		const rawHTMLContent = Zotero.ItemSaver.buildJurisLitRawHTMLContent();`,
+				`		const rawHTMLContent = Zotero.ItemSaver.buildJurisLitRawHTMLContent();
+		const citateRawHTMLContent = Zotero.ItemSaver.buildCitateRawHTMLContent();`
+			);
+		}
+		else {
+			patched = replaceOnce(
+				patched,
+				`	async _saveAsWebpage({ title, saveSnapshot } = {}) {
 		const supportsAttachmentUpload = await Zotero.Connector.getPref('supportsAttachmentUpload');
 		const sessionID = this.sessionDetails.id;`,
-		`	async _saveAsWebpage({ title, saveSnapshot } = {}) {
+				`	async _saveAsWebpage({ title, saveSnapshot } = {}) {
 		const rawHTMLContent = Zotero.ItemSaver.buildCitateRawHTMLContent();
 		const supportsAttachmentUpload = await Zotero.Connector.getPref('supportsAttachmentUpload');
 		const sessionID = this.sessionDetails.id;`
-	);
-	patched = replaceOnce(
-		patched,
-		`			if (saveSnapshot) {
+			);
+		}
+	}
+	if (!patched.includes('saveCitateRawHTMLAttachmentToZotero')) {
+		if (patched.includes('saveJurisLitRawHTMLAttachmentToZotero')) {
+			patched = patched.replace(
+				`			await Zotero.ItemSaver.saveJurisLitRawHTMLAttachmentToZotero(
+				data.url,
+				sessionID,
+				rawHTMLContent,
+				PageSaving._onAttachmentProgress
+			);`,
+				`			await Zotero.ItemSaver.saveJurisLitRawHTMLAttachmentToZotero(
+				data.url,
+				sessionID,
+				rawHTMLContent,
+				PageSaving._onAttachmentProgress
+			);
+			await Zotero.ItemSaver.saveCitateRawHTMLAttachmentToZotero(
+				data.url,
+				sessionID,
+				citateRawHTMLContent,
+				PageSaving._onAttachmentProgress
+			);`
+			);
+		}
+		else {
+			patched = replaceOnce(
+				patched,
+				`			if (saveSnapshot) {
 				await this._saveSingleFile(items[0], data);
 			}
 
 			Zotero.Messaging.sendMessage("progressWindow.done", [true]);`,
-		`			if (saveSnapshot) {
+				`			if (saveSnapshot) {
 				await this._saveSingleFile(items[0], data);
 			}
 			await Zotero.ItemSaver.saveCitateRawHTMLAttachmentToZotero(
@@ -477,7 +556,9 @@ async function patchPageSaving() {
 			);
 
 			Zotero.Messaging.sendMessage("progressWindow.done", [true]);`
-	);
+			);
+		}
+	}
 
 	if (patched !== source) {
 		await writeFile(pageSavingPath, patched, 'utf8');
@@ -516,6 +597,17 @@ async function patchLegalItemTypeIcons() {
 			}
 			await copyFile(sourcePath, targetPath);
 		}
+	}
+}
+
+async function patchConnectorIcons() {
+	for (let filename of CONNECTOR_ICON_FILES) {
+		let source = path.join(connectorIconSourceDir, filename);
+		if (!existsSync(source)) {
+			console.warn(`Citate connector icon not found, skipping: ${source}`);
+			continue;
+		}
+		await copyFile(source, path.join(connectorDir, filename));
 	}
 }
 

@@ -4,6 +4,30 @@ This file records Citate changes made directly in the Zotero core tree. See
 the sibling submodule docs for changes that live in `translators`, `reader`,
 `note-editor`, or `app/modules/zotero-word-for-windows-integration`.
 
+## Branding Icons
+
+Date: 2026-07-02
+
+Citate replaces Zotero's big-Z app branding with C-shaped assets in the same
+icon families:
+
+- `chrome/skin/default/zotero/z.svg` is the small app/window icon used by the
+  custom titlebar.
+- `chrome/skin/default/zotero/zotero.svg` is the about-window wordmark.
+- `chrome/skin/default/zotero/zotero-new-z-16px.png` is used by integration UI
+  CSS.
+- `chrome/skin/default/zotero/zotero-z-32px-australis*.svg` are the source SVGs
+  for the platform-specific 16px/32px PNGs in
+  `chrome/content/zotero-platform/{mac,unix,win}/`.
+- `app/linux/icons/` holds the Linux launcher icon set.
+- `app/win/zotero.ico` is the Windows app/taskbar icon source. Local Windows
+  staging extracts `zotero.exe` from `app/win/zotero.exe.tar.xz`, whose embedded
+  icon resources are generated from the `.ico`; if the `.ico` changes, refresh
+  that tarball too or the taskbar can keep showing the stale embedded icon.
+
+Browser connector icon replacement lives in `docs/translators.md`, because the
+generated connector is patched by `scripts/patch-westlaw-snapshot-connector.mjs`.
+
 ## Citation Processor Direction
 
 Date: 2026-06-17
