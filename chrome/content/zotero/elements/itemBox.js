@@ -1606,7 +1606,7 @@
 				case 'code':
 				case 'reporter':
 				case 'archive':
-					return 'name';
+					return 'Name';
 				default:
 					return Zotero.ItemFields.getLocalizedString(fieldName);
 			}

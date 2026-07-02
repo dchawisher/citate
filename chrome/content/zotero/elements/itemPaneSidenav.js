@@ -89,6 +89,8 @@
 
 		_prefObserverID = null;
 
+		_citateVisibilityPrefObserverID = null;
+
 		get observedAttributes() {
 			return ["no-context-notes"];
 		}
@@ -103,6 +105,21 @@
 
 		get _builtInPanes() {
 			return ["info", "notes", "abstract", "attachments", "note-info", "attachment-info", "attachment-annotations", "libraries-collections", "tags", "related"];
+		}
+
+		get _isCitateLibrarySidenav() {
+			return this.id === "zotero-view-item-sidenav";
+		}
+
+		syncCitateVisibility() {
+			if (!this._isCitateLibrarySidenav) {
+				return true;
+			}
+			let enabled = Zotero.Prefs.get('citate.itemPaneSidenav.enabled') !== false;
+			this.hidden = !enabled;
+			this.toggleAttribute('aria-hidden', !enabled);
+			this.closest('item-pane')?.toggleAttribute('data-citate-sidenav-hidden', !enabled);
+			return enabled;
 		}
 
 		get container() {
@@ -325,6 +342,16 @@
 			this.setAttribute("role", "tablist");
 
 			this._prefObserverID = Zotero.Prefs.registerObserver("sidenav.order", this.handlePaneOrderChange);
+			if (this._isCitateLibrarySidenav) {
+				this._citateVisibilityPrefObserverID = Zotero.Prefs.registerObserver(
+					'citate.itemPaneSidenav.enabled',
+					() => {
+						this.syncCitateVisibility();
+						this.render();
+					}
+				);
+				this.syncCitateVisibility();
+			}
 
 			this._initialized = true;
 		}
@@ -341,11 +368,15 @@
 			this._buttonContainer.removeEventListener('dragleave', this.handleButtonDragLeave);
 
 			Zotero.Prefs.unregisterObserver(this._prefObserverID);
+			if (this._citateVisibilityPrefObserverID) {
+				Zotero.Prefs.unregisterObserver(this._citateVisibilityPrefObserverID);
+			}
 
 			this._initialized = false;
 		}
 
 		render() {
+			if (!this.syncCitateVisibility()) return;
 			if (!this.container) return;
 
 			for (let paneElem of this.container.getPanes()) {

@@ -29,6 +29,7 @@ describe("Zotero.Utilities.Item", function () {
 
 		it("should display US jurisdictions without country components by default", function () {
 			assert.equal(Zotero.Utilities.Item.jurisdictionNameFromID('us:nc', true), 'North Carolina');
+			assert.equal(Zotero.Utilities.Item.jurisdictionNameFromID('us', true), 'United States');
 			assert.equal(
 				Zotero.Utilities.Item.jurisdictionNameFromID(
 					'us:nc',

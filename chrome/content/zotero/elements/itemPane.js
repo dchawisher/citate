@@ -58,12 +58,18 @@
 			this._itemDetails.sidenav = this._sidenav;
 
 			this._notifierID = Zotero.Notifier.registerObserver(this, ['item']);
+			this._itemPaneSidenavPrefObserverID = Zotero.Prefs.registerObserver(
+				'citate.itemPaneSidenav.enabled',
+				() => this.syncCitateSidenavVisibility()
+			);
+			this.syncCitateSidenavVisibility();
 
 			this._translationTarget = null;
 		}
 
 		destroy() {
 			Zotero.Notifier.unregisterObserver(this._notifierID);
+			Zotero.Prefs.unregisterObserver(this._itemPaneSidenavPrefObserverID);
 		}
 
 		get data() {
@@ -117,6 +123,17 @@
 
 		set collapsed(val) {
 			setPaneCollapsed(this, val);
+		}
+
+		syncCitateSidenavVisibility({ updateLayoutConstraints = true } = {}) {
+			let enabled = this._sidenav.syncCitateVisibility?.()
+				?? Zotero.Prefs.get('citate.itemPaneSidenav.enabled') !== false;
+			this.toggleAttribute('data-citate-sidenav-hidden', !enabled);
+			this._sidenav.hidden = !enabled;
+			this._sidenav.toggleAttribute('aria-hidden', !enabled);
+			if (updateLayoutConstraints) {
+				window.ZoteroPane?.updateLayoutConstraints?.();
+			}
 		}
 
 		render() {
@@ -602,8 +619,9 @@
 			else {
 				// Must have width or height to auto-resize when changing sidenav visibility
 				// Keep in sync with $min-width-item-pane and min-height + sidebar size
-				let minWidth = 337;
-				let minHeight = 205;
+				let sidenavEnabled = Zotero.Prefs.get('citate.itemPaneSidenav.enabled') !== false;
+				let minWidth = sidenavEnabled ? 337 : 320;
+				let minHeight = sidenavEnabled ? 205 : 168;
 				let width = this.getAttribute("width");
 				let height = this.getAttribute("height");
 				if (!width || Number(width) < minWidth) this.setAttribute("width", String(minWidth));

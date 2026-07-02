@@ -25,15 +25,18 @@
 }
 
 .zotero-view-item-main {
+	--citate-standard-splitter-height: 8px;
 	flex: 1;
 	display: flex;
 	flex-direction: column;
+	min-height: 0;
 	background: var(--material-sidepane);
 }
 
 .zotero-view-item {
 	position: relative;
 	flex: 1;
+	min-height: 0;
 	overflow-y: scroll;
 	padding: 0 8px;
 	overflow-anchor: none; /* Work around tags box causing scroll to jump - figure this out */
@@ -90,6 +93,88 @@ item-reading-pane {
 		&[hidden] {
 			display: none;
 		}
+	}
+}
+
+.citate-standard-primary-host {
+	display: flex;
+	flex: 0 0 calc((100% - var(--citate-standard-splitter-height)) * var(--citate-standard-reader-ratio, .45));
+	min-height: min(180px, 45%);
+	max-height: 75%;
+	box-sizing: border-box;
+	padding: 0 8px 4px;
+	overflow: hidden;
+	background: var(--material-sidepane);
+
+	&[hidden] {
+		display: none;
+	}
+
+	&[data-citate-reading-host-empty] {
+		flex-basis: 0;
+		min-height: 0;
+		max-height: 0;
+		padding-block: 0;
+	}
+
+	> [data-citate-reading-primary] {
+		box-sizing: border-box;
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		min-width: 0;
+		min-height: 0;
+		max-height: 100%;
+		overflow: hidden;
+	}
+
+	> [data-citate-reading-primary] attachment-preview {
+		flex: 1 1 auto;
+		min-height: 0;
+		min-width: 0;
+		max-width: 100%;
+		box-sizing: border-box;
+		height: 100%;
+		--max-height: 100%;
+		max-height: 100%;
+		padding-block: 2px 4px;
+	}
+
+	> [data-citate-reading-primary] attachment-preview #preview {
+		min-height: 0;
+	}
+}
+
+item-pane[data-citate-standard-dragging]::after {
+	content: '';
+	position: fixed;
+	inset: 0;
+	z-index: 2147483647;
+	cursor: row-resize;
+}
+
+.citate-standard-splitter {
+	flex: 0 0 var(--citate-standard-splitter-height);
+	width: 100%;
+	min-height: 0;
+	cursor: row-resize;
+
+	&[hidden] {
+		display: none;
+	}
+
+	&::before {
+		content: '';
+		display: block;
+		width: 100%;
+		height: 1px;
+		margin-block: calc((var(--citate-standard-splitter-height) - 1px) / 2);
+		background: var(--fill-quinary);
+	}
+
+	&:hover::before,
+	&:focus-visible::before {
+		background: var(--color-accent);
 	}
 }
 

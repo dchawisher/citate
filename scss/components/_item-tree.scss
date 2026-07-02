@@ -75,6 +75,11 @@
 	
 	.virtualized-table, .drag-image-container {
 		.row {
+			--citate-row-background-outset: 4px;
+			width: calc(100% + (2 * var(--citate-row-background-outset)));
+			margin-inline: calc(-1 * var(--citate-row-background-outset));
+			padding-inline: var(--citate-row-background-outset);
+
 			&.odd:not(.selected) {
 				background-color: var(--material-stripe);
 			}
@@ -212,6 +217,68 @@
 			
 			.icon-missing-file {
 				opacity: 0.4;
+			}
+		}
+
+		.row.compact-row {
+			flex-direction: column;
+			align-items: stretch;
+			justify-content: center;
+			row-gap: 1px;
+
+			.cell.primary {
+				flex: 0 0 auto;
+				width: 100%;
+			}
+
+			// Citate compact-row twisty experiment: row 1 keeps only
+			// indent + item icon + title, with the twisty moved to row 2.
+			.compact-primary-cell {
+				.cell-icon {
+					width: 1em;
+					height: 1em;
+					min-width: 1em;
+					background-size: 1em;
+				}
+			}
+
+			.compact-info {
+				box-sizing: border-box;
+				display: flex;
+				align-items: center;
+				width: 100%;
+				padding-inline-end: 8px;
+				font-size: 0.9em;
+				line-height: 1.25;
+				opacity: 0.85;
+				white-space: nowrap;
+				overflow: hidden;
+				text-overflow: ellipsis;
+
+				.compact-info-twisty {
+					flex: 0 0 16px;
+					width: 16px;
+					min-width: 16px;
+					margin-inline-end: 4px;
+					overflow: visible;
+				}
+
+				.spacer-twisty.compact-info-twisty {
+					display: inline-block;
+				}
+
+				.compact-info-text {
+					flex: 1 1 auto;
+					min-width: 0;
+					overflow: hidden;
+					text-overflow: ellipsis;
+				}
+
+				.compact-info-segment + .compact-info-segment::before {
+					content: "|";
+					margin: 0 4px;
+					opacity: 0.5;
+				}
 			}
 		}
 

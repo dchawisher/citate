@@ -1671,6 +1671,7 @@ var ZoteroPane = new function () {
 				dragAndDrop: true,
 				persistColumns: true,
 				columnPicker: true,
+				allowCompactLayout: true,
 				onSelectionChange: selection => ZoteroPane.itemSelected(selection),
 				onContextMenu: (...args) => ZoteroPane.onItemsContextMenuOpen(...args),
 				onActivate: (event, items) => ZoteroPane.onItemTreeActivate(event, items),
@@ -7100,6 +7101,7 @@ var ZoteroPane = new function () {
 		let isStackedMode = Zotero.Prefs.get('layout') === 'stacked';
 		let isTempStackedMode = Zotero.Prefs.get('tempStackedMode');
 		let isItemPaneCollapsed = ZoteroPane.itemPane.collapsed && ZoteroContextPane.collapsed;
+		let isItemPaneSidenavEnabled = Zotero.Prefs.get('citate.itemPaneSidenav.enabled') !== false;
 
 		// Keep in sycn with abstracts/variables.scss > $min-width-collections-pane
 		const collectionsPaneMinWidth = collectionsPane.hasAttribute("collapsed") ? 0 : 200;
@@ -7107,7 +7109,7 @@ var ZoteroPane = new function () {
 		const itemPaneMinWidth = (isStackedMode || isItemPaneCollapsed) ? 0 : 320;
 		const libraryItemPaneMinWidth = (isStackedMode || ZoteroPane.itemPane.collapsed) ? 0 : 320;
 		// Keep in sycn with abstracts/variables.scss > $width-sidenav
-		const sideNavMinWidth = isStackedMode ? 0 : 37;
+		const sideNavMinWidth = (isStackedMode || !isItemPaneSidenavEnabled) ? 0 : 37;
 		// Keep in sycn with abstracts/variables.scss > $min-width-items-pane
 		const itemsPaneMinWidth = 370;
 

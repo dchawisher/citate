@@ -110,7 +110,8 @@ var ItemTree = class ItemTree extends LibraryTree {
 		onActivate: noop,
 		emptyMessage: '',
 		getExtraField: noop,
-		filterChildItems: null
+		filterChildItems: null,
+		allowCompactLayout: false
 	};
 
 	static propTypes = {
@@ -128,6 +129,7 @@ var ItemTree = class ItemTree extends LibraryTree {
 		onActivate: PropTypes.func,
 		emptyMessage: PropTypes.string,
 		getExtraField: PropTypes.func,
+		allowCompactLayout: PropTypes.bool,
 	};
 	
 	constructor(props) {
@@ -171,6 +173,15 @@ var ItemTree = class ItemTree extends LibraryTree {
 			Zotero.Prefs.registerObserver('jurisdictions.omitUSFromLabels', () => {
 				this._rowCache = {};
 				this.tree.invalidate();
+			}),
+			Zotero.Prefs.registerObserver('citate.itemTree.layout', () => {
+				if (!this.props.allowCompactLayout) return;
+				this._rowCache = {};
+				// Re-render so the virtualized table picks up the new
+				// showHeader/linesPerRow props, then recompute row height
+				this.forceUpdate(() => {
+					this.tree?.updateFontSize();
+				});
 			})
 		];
 		
@@ -1142,6 +1153,7 @@ var ItemTree = class ItemTree extends LibraryTree {
 		let virtualizedTable = (<div style={{display: showMessage ? 'none' : 'flex'}}
 			className="virtualized-table focus-states-target" key="virtualized-table-stub"></div>);
 		if (this.collectionTreeRow) {
+			let compactLayout = this._isCompactLayout();
 			virtualizedTable = React.createElement(VirtualizedTable,
 				{
 					getRowCount: () => this._rows.length,
@@ -1152,7 +1164,8 @@ var ItemTree = class ItemTree extends LibraryTree {
 					hide: showMessage,
 					key: "virtualized-table",
 
-					showHeader: true,
+					showHeader: !compactLayout,
+					linesPerRow: compactLayout ? 2 : 1,
 					columns: this._getColumns(),
 					onColumnPickerMenu: this._displayColumnPickerMenu,
 					onColumnSort: this.collectionTreeRow.isSortable() ? this._handleColumnSort : null,
@@ -3207,6 +3220,120 @@ var ItemTree = class ItemTree extends LibraryTree {
 		return span;
 	}
 
+	_isCompactLayout() {
+		return this.props.allowCompactLayout
+			&& Zotero.Prefs.get('citate.itemTree.layout') == 'compact';
+	}
+
+	_usesCompactRow(index) {
+		let item = this.getRow(index).ref;
+		return this._isCompactLayout()
+			&& item instanceof Zotero.Item
+			&& item.isRegularItem();
+	}
+
+	/**
+	 * Render the second, smaller line of a compact-layout row:
+	 * jurisdiction/court | year | creator | container (reporter cite,
+	 * publication, code...). Values that don't exist are silently omitted.
+	 */
+	_renderCompactInfoLine(index, compactTwisty) {
+		let div = document.createElement('div');
+		div.className = 'compact-info';
+		// Citate compact-row twisty experiment: row 2 carries the
+		// expand/collapse arrow under the item icon to save row-1 width.
+		div.style.paddingInlineStart = (CHILD_INDENT * this.getLevel(index)) + 'px';
+		if (compactTwisty) {
+			compactTwisty.classList.add('compact-info-twisty');
+			div.appendChild(compactTwisty);
+		}
+		let text = document.createElement('span');
+		text.className = 'compact-info-text';
+		for (let segment of this._getCompactInfoSegments(index)) {
+			let span = document.createElement('span');
+			span.className = 'compact-info-segment';
+			span.textContent = segment;
+			text.appendChild(span);
+		}
+		div.appendChild(text);
+		return div;
+	}
+
+	_getCompactInfoSegments(index) {
+		let rowData = this._getRowData(index);
+		if (rowData.compactInfo) {
+			return rowData.compactInfo;
+		}
+		let item = this.getRow(index).ref;
+		let segments = [];
+		if (item instanceof Zotero.Item && item.isRegularItem()) {
+			let normalize = text => ('' + text).replace(/\u00a0/g, ' ');
+			let jurisdictionCourt = item.getJurisdictionCourtDisplay();
+			if (jurisdictionCourt) {
+				segments.push(jurisdictionCourt);
+			}
+			if (rowData.year) {
+				segments.push('' + rowData.year);
+			}
+			if (rowData.firstCreator) {
+				segments.push(rowData.firstCreator);
+			}
+			let container = this._getCompactContainerText(item);
+			// Skip container info already visible in the title (e.g. untitled
+			// statutes, whose display title is the code citation itself)
+			if (container && !normalize(rowData.title).includes(normalize(container))) {
+				segments.push(container);
+			}
+			let attachmentCount = item.numAttachments();
+			let attachmentLikeCount = attachmentCount + item.numNotes(false, true);
+			if (!segments.length && attachmentCount) {
+				segments.push(`${attachmentLikeCount} ${attachmentLikeCount == 1 ? 'attachment' : 'attachments'}`);
+			}
+		}
+		return rowData.compactInfo = segments;
+	}
+
+	/**
+	 * A single set of container information for the compact info line,
+	 * hardcoded per item type. Only complete sets are returned.
+	 */
+	_getCompactContainerText(item) {
+		let get = field => ('' + (item.getField(field, false, true) || '')).trim();
+		switch (Zotero.ItemTypes.getName(item.itemTypeID)) {
+			case 'case': {
+				let reporterVolume = get('reporterVolume');
+				let reporter = get('reporter');
+				let firstPage = get('firstPage');
+				if (reporterVolume && reporter && firstPage) {
+					return `${reporterVolume} ${reporter} ${firstPage}`;
+				}
+				let yearAsVolume = get('yearAsVolume');
+				let archive = get('archive');
+				let archiveLocation = get('archiveLocation');
+				if (yearAsVolume && archive && archiveLocation) {
+					return `${yearAsVolume} ${archive} ${archiveLocation}`;
+				}
+				return '';
+			}
+			case 'statute':
+			case 'regulation':
+				return get('code') ? item.getLegalSourceDisplay() : '';
+		}
+		// Generic containers: a complete volume + publication + first page
+		// set if one exists (journal articles), otherwise the base-mapped
+		// publication title alone (book/proceedings/website titles...)
+		let publication = get('publicationTitle');
+		if (!publication) {
+			return '';
+		}
+		let volume = get('volume');
+		let firstPage = get('pages').split(/[-–—,]/)[0].trim();
+		if (volume && firstPage) {
+			return `${volume} ${publication} ${firstPage}`;
+		}
+		return publication;
+	}
+
 	_renderHasAttachmentCell(index, data, column) {
 		let span = document.createElement('span');
 		span.className = `cell ${column.className}`;
@@ -3296,7 +3423,7 @@ var ItemTree = class ItemTree extends LibraryTree {
 		return span;
 	}
 
-	_renderCell(index, data, column, isFirstColumn) {
+	_renderCell(index, data, column, isFirstColumn, options = {}) {
 		let cell;
 		if (column.primary) {
 			cell = this._renderPrimaryCell(index, data, column);
@@ -3335,6 +3462,7 @@ var ItemTree = class ItemTree extends LibraryTree {
 		}
 
 		if (isFirstColumn) {
+			let compactLayout = !!options.compactLayout;
 			// Add depth indent, twisty and icon
 			const depth = this.getLevel(index);
 			let indentSpan = document.createElement('span');
@@ -3371,7 +3499,17 @@ var ItemTree = class ItemTree extends LibraryTree {
 				cell.append(textSpan);
 			}
 
-			cell.prepend(indentSpan, twisty, icon);
+			if (compactLayout) {
+				// Citate compact-row twisty experiment: keep the title line to
+				// indent + icon + title, and let _renderCompactInfoLine place
+				// the twisty under the icon on row 2.
+				cell.prepend(indentSpan, icon);
+				cell._compactTwisty = twisty;
+				cell.classList.add('compact-primary-cell');
+			}
+			else {
+				cell.prepend(indentSpan, twisty, icon);
+			}
 			cell.classList.add('first-column');
 		}
 		return cell;
@@ -3413,19 +3551,39 @@ var ItemTree = class ItemTree extends LibraryTree {
 			}
 		}
 
-		let { firstColumn } = columns.reduce((acc, column) => {
-			return !column.hidden && column.ordinal < acc.lowestOrdinal
-				? { lowestOrdinal: column.ordinal, firstColumn: column }
-				: acc;
-		}, { lowestOrdinal: Infinity, firstColumn: null });
-
 		let item = this.getRow(index).ref;
-		for (let column of columns) {
-			if (column.hidden) continue;
-			// Annotation rows have a single cell, created below
-			if (item.isAnnotation()) continue;
-			
-			div.appendChild(this._renderCell(index, rowData[column.dataKey], column, column === firstColumn));
+		let compactLayout = this._usesCompactRow(index);
+		div.classList.toggle('compact-row', compactLayout);
+		if (compactLayout) {
+			let titleColumn = columns.find(column => column.primary)
+				|| columns.find(column => column.dataKey == 'title');
+			let title = rowData.title;
+			// The jurisdiction/court parenthetical moves to the info line in
+			// compact layout, so drop the duplicated display-title suffix
+			if (item instanceof Zotero.Item && item.itemTypeID == Zotero.ItemTypes.getID('case')) {
+				let parenthetical = item.getJurisdictionCourtDisplay();
+				if (parenthetical && typeof title == 'string' && title.endsWith(` (${parenthetical})`)) {
+					title = title.slice(0, -(parenthetical.length + 3));
+				}
+			}
+			let titleCell = this._renderCell(index, title, titleColumn, true, { compactLayout: true });
+			div.appendChild(titleCell);
+			div.appendChild(this._renderCompactInfoLine(index, titleCell._compactTwisty));
+		}
+		else {
+			let { firstColumn } = columns.reduce((acc, column) => {
+				return !column.hidden && column.ordinal < acc.lowestOrdinal
+					? { lowestOrdinal: column.ordinal, firstColumn: column }
+					: acc;
+			}, { lowestOrdinal: Infinity, firstColumn: null });
+
+			for (let column of columns) {
+				if (column.hidden) continue;
+				// Annotation rows have a single cell, created below
+				if (item.isAnnotation()) continue;
+
+				div.appendChild(this._renderCell(index, rowData[column.dataKey], column, column === firstColumn));
+			}
 		}
 
 		if (!oldDiv) {

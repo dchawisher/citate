@@ -87,12 +87,28 @@
 				return;
 			}
 			this._preview ||= this.querySelector('attachment-preview');
-			if (this._isAlreadyRendered('async')) {
-				this._preview.keepAlive();
+			if (!await this._waitForPreviewReady()) {
 				return;
 			}
 			this._preview.item = this._readingItem;
+			this._preview.disableResize = false;
+			if (this._isAlreadyRendered('async')
+					&& this._preview.hasPreview
+					&& this._preview.item?.id === this._readingItem.id) {
+				this._preview.keepAlive();
+				return;
+			}
 			await this._preview.render();
+		}
+
+		async _waitForPreviewReady() {
+			for (let i = 0; i < 20; i++) {
+				if (this._preview?.initialized && this._preview.clientWidth && this._preview.clientHeight) {
+					return true;
+				}
+				await new Promise(resolve => requestAnimationFrame(resolve));
+			}
+			return !!(this._preview?.initialized && this._preview.clientWidth && this._preview.clientHeight);
 		}
 
 		discard() {

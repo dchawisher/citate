@@ -782,6 +782,9 @@ var Utilities_Item = {
 		if (parts[0] == 'US') {
 			parts.shift();
 		}
+		if (!parts.length && row.id == 'us') {
+			return 'United States';
+		}
 		return parts.length ? parts.join('|') : name;
 	},
 

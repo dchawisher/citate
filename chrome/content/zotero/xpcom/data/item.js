@@ -886,6 +886,23 @@ Zotero.Item.prototype.getDisplayTitle = function (includeAuthorAndDate) {
 	return this._displayTitle = this.getField('title', false, true);
 }
 
+/**
+ * Get jurisdiction/court display text, formatted the same way as the case
+ * display-title parenthetical. Returns an empty string when the item has
+ * neither field.
+ */
+Zotero.Item.prototype.getJurisdictionCourtDisplay = function () {
+	return getCaseTitleParenthetical(this);
+};
+
+/**
+ * Get "codeNumber code section" display text for legal sources
+ * (e.g. "N.C.G.S. § 90-21.11"). Empty string when no parts exist.
+ */
+Zotero.Item.prototype.getLegalSourceDisplay = function () {
+	return getLegalSourceDisplayTitle(this);
+};
+
 function getCaseTitleParenthetical(item) {
 	let jurisdiction = item.getField('jurisdiction');
 	let court = item.getField('court');

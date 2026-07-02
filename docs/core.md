@@ -28,6 +28,52 @@ icon families:
 Browser connector icon replacement lives in `docs/translators.md`, because the
 generated connector is patched by `scripts/patch-westlaw-snapshot-connector.mjs`.
 
+## Item Tree Compact Layout
+
+Date: 2026-07-02
+
+The item tree supports two layouts, selected from View -> Layout with the
+Tabular Items / Compact Items radio pair and stored in
+`extensions.zotero.citate.itemTree.layout` (`tabular` | `compact`).
+
+- The layout pref is honored only by trees created with the
+  `allowCompactLayout` prop, currently just the main items tree in
+  `zoteroPane.js`. Dialog item trees (citation dialog, select items, advanced
+  search, Citation Explorer) stay tabular.
+- Compact layout hides the column header and makes every row the same two-line
+  height. Regular parent items use the top line for the display title and the
+  second line for a 0.9em info line that shows, when they exist and silently
+  omitting them when not: jurisdiction/court (formatted the same way as the
+  case display-title parenthetical), year, first creator, one hardcoded
+  container set per item type. If none of those values exists, items with at
+  least one attachment show the child attachment/note count as a chevron
+  companion.
+- Container sets are the first complete set available: cases use
+  reporter volume/reporter/first page, then year-as-volume/archive/archive
+  location; statutes and regulations use the legal-source code citation;
+  everything else uses volume + base-mapped publication title + first page,
+  then the publication title alone. Container text that already appears in the
+  display title (e.g. untitled statutes) is skipped after non-breaking-space
+  normalization.
+- Case items drop the trailing court parenthetical from the compact title row
+  because the info line carries the same value.
+- `Zotero.Item.prototype.getJurisdictionCourtDisplay()` and
+  `Zotero.Item.prototype.getLegalSourceDisplay()` expose the previously
+  private display-title helpers used by the info line.
+- Annotation, child attachment, and child note rows keep their existing
+  one-line content rendering in compact layout, but share the same compact row
+  height as parent rows.
+- Compact rows intentionally keep the expand/collapse twisty on row 2 under the
+  item icon to save title-line width. The relevant code and CSS are marked as a
+  Citate compact-row twisty experiment so it can be reverted easily.
+- Compact row styling lives in `scss/components/_item-tree.scss` under
+  `.row.compact-row`; run `npm run sass` after changing it.
+- Sorting and column configuration remain tabular-mode operations for now; the
+  header is hidden in compact mode and the last sort order continues to apply.
+- Bare `us` jurisdiction display is normalized to `United States` when US
+  prefixes are omitted; state/federal child jurisdictions still use the
+  abbreviated jurisdiction display when available.
+
 ## Citation Processor Direction
 
 Date: 2026-06-17
@@ -627,6 +673,21 @@ Core pieces:
   enabled in stacked layout, the item pane remains split left/right even if the
   selected item has no readable note or snapshot, so item selection does not
   resize the whole item pane.
+- In standard layout, the reading pane is hosted directly below the item title
+  header and outside the metadata scroll container. Info, Abstract,
+  Attachments, Notes, and the remaining sections scroll beneath it without
+  moving the reader.
+- The standard-layout reader/metadata divider is draggable. It stores the
+  current split as `--citate-standard-reader-ratio` on `item-pane`, matching the
+  stacked layout's draggable reader split.
+- The Layout menu's Item Pane Sidebar toggle controls
+  `extensions.zotero.citate.itemPaneSidenav.enabled`. When disabled, the
+  library item pane hides the side navigation strip and layout constraints stop
+  reserving its width. The sidenav SCSS explicitly maps `[hidden]` to
+  `display: none` so a persisted disabled pref stays visually disabled on the
+  next app startup. The library `item-pane-sidenav` instance also applies the
+  pref during its own `render()` cycle, because side-navigation buttons are
+  rendered by the sidebar component after the parent item pane connects.
 - When a newly imported Westlaw source is merged into an existing item, the new
   snapshot becomes that parent item's persisted reading document so it replaces
   any older note or snapshot selection.

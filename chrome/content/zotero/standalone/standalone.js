@@ -461,6 +461,15 @@ const ZoteroStandalone = new function () {
 			'view-menuitem-item-reader',
 			Zotero.Prefs.get('citate.itemReadingPane.enabled')
 		);
+		this.updateMenuItemCheckmark(
+			'view-menuitem-item-pane-sidebar',
+			this.isItemPaneSidebarEnabled()
+		);
+
+		// Item tree layout
+		var itemTreeLayout = Zotero.Prefs.get('citate.itemTree.layout');
+		this.updateMenuItemCheckmark('view-menuitem-item-tree-tabular', itemTreeLayout != 'compact');
+		this.updateMenuItemCheckmark('view-menuitem-item-tree-compact', itemTreeLayout == 'compact');
 		
 		// Density
 		let density = Zotero.Prefs.get('uiDensity');
@@ -598,6 +607,23 @@ const ZoteroStandalone = new function () {
 			case 'item-reader':
 				this.toggleBooleanPref('citate.itemReadingPane.enabled');
 				break;
+
+			case 'item-pane-sidebar':
+				Zotero.Prefs.set('citate.itemPaneSidenav.enabled', !this.isItemPaneSidebarEnabled());
+				this.updateMenuItemCheckmark(
+					'view-menuitem-item-pane-sidebar',
+					this.isItemPaneSidebarEnabled()
+				);
+				ZoteroPane.updateLayoutConstraints();
+				break;
+
+			case 'item-tree-tabular':
+				Zotero.Prefs.set('citate.itemTree.layout', 'tabular');
+				break;
+
+			case 'item-tree-compact':
+				Zotero.Prefs.set('citate.itemTree.layout', 'compact');
+				break;
 			
 			case 'ui-density-comfortable':
 				Zotero.Prefs.set('uiDensity', 'comfortable');
@@ -713,6 +739,10 @@ const ZoteroStandalone = new function () {
 	
 	this.toggleBooleanPref = function (pref) {
 		Zotero.Prefs.set(pref, !Zotero.Prefs.get(pref));
+	};
+
+	this.isItemPaneSidebarEnabled = function () {
+		return Zotero.Prefs.get('citate.itemPaneSidenav.enabled') !== false;
 	};
 	
 	

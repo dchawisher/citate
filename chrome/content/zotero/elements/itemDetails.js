@@ -54,6 +54,13 @@
 			<hbox id="zotero-view-item-container" class="zotero-view-item-container" flex="1">
 				<html:div class="zotero-view-item-main">
 					<item-pane-header id="zotero-item-pane-header" />
+
+					<html:div class="citate-standard-primary-host" data-citate-reading-host-empty="">
+						<item-reading-pane id="zotero-citate-reading-pane" data-pane="citate-reading-pane"
+							data-citate-reading-primary=""
+							data-sidenav-options='{"l10nID":"sidenav-attachment-preview","icon":"chrome://zotero/skin/itempane/20/attachment-preview.svg"}'/>
+					</html:div>
+					<html:div class="citate-standard-splitter" role="separator" aria-orientation="horizontal" tabindex="0" hidden="true"/>
 					
 					<html:div id="zotero-view-item" class="zotero-view-item" tabindex="0" data-l10n-id="item-details-pane">
 						<info-box id="zotero-editpane-info-box" data-pane="info"/>
@@ -63,9 +70,6 @@
 						<abstract-box id="zotero-editpane-abstract" class="zotero-editpane-abstract" data-pane="abstract"/>
 
 						<notes-box id="zotero-editpane-notes" class="zotero-editpane-notes" data-pane="notes"/>
-
-						<item-reading-pane id="zotero-citate-reading-pane" data-pane="citate-reading-pane"
-							data-sidenav-options='{"l10nID":"sidenav-attachment-preview","icon":"chrome://zotero/skin/itempane/20/attachment-preview.svg"}'/>
 
 						<note-box id="zotero-note-box" data-pane="note-info" hidden="true"/>
 
@@ -222,6 +226,8 @@
 			this._header = this.querySelector('#zotero-item-pane-header');
 			this._paneParent = this.querySelector('#zotero-view-item');
 			this._readingPane = this.querySelector('#zotero-citate-reading-pane');
+			this._standardPrimaryHost = this.querySelector('.citate-standard-primary-host');
+			this._standardSplitter = this.querySelector('.citate-standard-splitter');
 			this._stackedSplitter = this.querySelector('.citate-stacked-splitter');
 			this._stackedPrimaryHost = this.querySelector('.citate-stacked-primary-host');
 			this._itemPane = this.closest('item-pane');
@@ -229,6 +235,8 @@
 			this._container.addEventListener("keydown", this._handleKeydown);
 			this._container.addEventListener('citate-reading-document-select', this._handleCitateReadingDocumentSelect);
 			this._paneParent.addEventListener('scroll', this._handleContainerScroll);
+			this._standardSplitter.addEventListener('mousedown', this._handleCitateStandardSplitterMouseDown);
+			this._standardSplitter.addEventListener('keydown', this._handleCitateStandardSplitterKeyDown);
 			this._stackedSplitter.addEventListener('mousedown', this._handleCitateStackedSplitterMouseDown);
 			this._stackedSplitter.addEventListener('keydown', this._handleCitateStackedSplitterKeyDown);
 			this._citateItemPaneClassObserver = new MutationObserver(() => {
@@ -278,10 +286,11 @@
 			this._container.removeEventListener("keydown", this._handleKeydown);
 			this._container.removeEventListener('citate-reading-document-select', this._handleCitateReadingDocumentSelect);
 			this._paneParent.removeEventListener('scroll', this._handleContainerScroll);
+			this._standardSplitter?.removeEventListener('mousedown', this._handleCitateStandardSplitterMouseDown);
+			this._standardSplitter?.removeEventListener('keydown', this._handleCitateStandardSplitterKeyDown);
 			this._stackedSplitter?.removeEventListener('mousedown', this._handleCitateStackedSplitterMouseDown);
 			this._stackedSplitter?.removeEventListener('keydown', this._handleCitateStackedSplitterKeyDown);
 			this._citateItemPaneClassObserver?.disconnect();
-			this._restoreCitateReadingPane();
 
 			this._paneHiddenOb.disconnect();
 			this._intersectionOb.disconnect();
@@ -502,14 +511,11 @@
 		}
 
 		getPane(id) {
-			return this._container.querySelector(`:scope .zotero-view-item > [data-pane="${CSS.escape(id)}"], :scope .citate-stacked-primary-host > [data-pane="${CSS.escape(id)}"]`);
+			return this._container.querySelector(`:scope .citate-standard-primary-host > [data-pane="${CSS.escape(id)}"], :scope .zotero-view-item > [data-pane="${CSS.escape(id)}"], :scope .citate-stacked-primary-host > [data-pane="${CSS.escape(id)}"]`);
 		}
 
 		_applyCitatePaneOrder(item) {
-			let order = this._readingPane?.parentElement === this._stackedPrimaryHost
-				? ['info', 'abstract', 'attachments', 'notes', 'libraries-collections', 'tags', 'related']
-				: ['info', 'abstract', 'attachments', 'notes', 'citate-reading-pane',
-					'libraries-collections', 'tags', 'related'];
+			let order = ['info', 'abstract', 'attachments', 'notes', 'libraries-collections', 'tags', 'related'];
 			this.initPaneOrder(order);
 		}
 
@@ -674,6 +680,7 @@
 		_setCitateReadingPanePlacement() {
 			let readerEnabled = this._isCitateReadingPaneEnabled();
 			let useSplit = readerEnabled && this._itemPane?.classList.contains('stacked');
+			let targetHost = useSplit ? this._stackedPrimaryHost : this._standardPrimaryHost;
 			if (this._readingPane) {
 				this._readingPane.readerEnabled = readerEnabled;
 				this._readingPane.showEmptyState = useSplit && !this._readingPane.readingItem;
@@ -683,30 +690,86 @@
 			this._itemPane?.toggleAttribute('data-citate-stacked-split', useSplit);
 			this._stackedSplitter.hidden = !useSplit;
 			this._stackedPrimaryHost.hidden = !useSplit;
-
-			let readingPaneInHost = this._readingPane?.parentElement === this._stackedPrimaryHost;
-			if (useSplit && readingPaneInHost) {
-				return;
-			}
-			if (!useSplit && !readingPaneInHost) {
-				return;
-			}
-
-			this._restoreCitateReadingPane();
-			if (!useSplit) {
-				return;
-			}
-			this._minScrollHeight = 0;
+			this._standardPrimaryHost.hidden = useSplit;
+			this._standardSplitter.hidden = useSplit || this._readingPane.hidden;
+			this._standardPrimaryHost.toggleAttribute(
+				'data-citate-reading-host-empty',
+				!useSplit && this._readingPane.hidden
+			);
 			this._readingPane.setAttribute('data-citate-reading-primary', '');
-			this._stackedPrimaryHost.append(this._readingPane);
+
+			if (this._readingPane?.parentElement === targetHost) {
+				return;
+			}
+
+			this._minScrollHeight = 0;
+			targetHost.append(this._readingPane);
 		}
 
-		_restoreCitateReadingPane() {
-			if (!this._readingPane || this._readingPane.parentElement !== this._stackedPrimaryHost) {
+		_handleCitateStandardSplitterMouseDown = (event) => {
+			if (event.button !== 0) {
 				return;
 			}
-			this._readingPane.removeAttribute('data-citate-reading-primary');
-			this._paneParent.append(this._readingPane);
+			event.preventDefault();
+			this._draggingCitateStandardSplitter = true;
+			this._citateStandardDragItemPane = this.closest('item-pane');
+			this._citateStandardDragItemPane?.setAttribute('data-citate-standard-dragging', '');
+			document.addEventListener('mousemove', this._handleCitateStandardSplitterMouseMove, true);
+			document.addEventListener('mouseup', this._handleCitateStandardSplitterMouseUp, true);
+			this._setCitateStandardSplitFromClientY(event.clientY);
+		};
+
+		_handleCitateStandardSplitterMouseMove = (event) => {
+			if (!this._draggingCitateStandardSplitter) {
+				return;
+			}
+			event.preventDefault();
+			this._setCitateStandardSplitFromClientY(event.clientY);
+		};
+
+		_handleCitateStandardSplitterMouseUp = () => {
+			this._draggingCitateStandardSplitter = false;
+			this._citateStandardDragItemPane?.removeAttribute('data-citate-standard-dragging');
+			this._citateStandardDragItemPane = null;
+			document.removeEventListener('mousemove', this._handleCitateStandardSplitterMouseMove, true);
+			document.removeEventListener('mouseup', this._handleCitateStandardSplitterMouseUp, true);
+		};
+
+		_handleCitateStandardSplitterKeyDown = (event) => {
+			if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
+				return;
+			}
+			event.preventDefault();
+			let itemPane = this.closest('item-pane');
+			let current = parseFloat(itemPane?.style.getPropertyValue('--citate-standard-reader-ratio')) || 0.45;
+			let next = current;
+			if (event.key === 'Home') {
+				next = 0.25;
+			}
+			else if (event.key === 'End') {
+				next = 0.75;
+			}
+			else {
+				next += (event.key === 'ArrowUp' ? -0.05 : 0.05);
+			}
+			this._setCitateStandardSplitRatio(next);
+		};
+
+		_setCitateStandardSplitFromClientY(clientY) {
+			let mainRect = this._standardPrimaryHost.parentElement.getBoundingClientRect();
+			let headerRect = this._header.getBoundingClientRect();
+			let top = headerRect.bottom;
+			let height = mainRect.bottom - top;
+			if (!height) {
+				return;
+			}
+			let ratio = (clientY - top) / height;
+			this._setCitateStandardSplitRatio(ratio);
+		}
+
+		_setCitateStandardSplitRatio(ratio) {
+			ratio = Math.min(0.75, Math.max(0.2, ratio));
+			this._itemPane?.style.setProperty('--citate-standard-reader-ratio', ratio.toFixed(3));
 		}
 
 		_handleCitateStackedSplitterMouseDown = (event) => {
@@ -773,15 +836,15 @@
 		}
 
 		getEnabledPane(id) {
-			return this._container.querySelector(`:scope .zotero-view-item > [data-pane="${CSS.escape(id)}"]:not([hidden]), :scope .citate-stacked-primary-host > [data-pane="${CSS.escape(id)}"]:not([hidden])`);
+			return this._container.querySelector(`:scope .citate-standard-primary-host > [data-pane="${CSS.escape(id)}"]:not([hidden]), :scope .zotero-view-item > [data-pane="${CSS.escape(id)}"]:not([hidden]), :scope .citate-stacked-primary-host > [data-pane="${CSS.escape(id)}"]:not([hidden])`);
 		}
 
 		getPanes() {
-			return Array.from(this._container.querySelectorAll(':scope .zotero-view-item > [data-pane], :scope .citate-stacked-primary-host > [data-pane]'));
+			return Array.from(this._container.querySelectorAll(':scope .citate-standard-primary-host > [data-pane], :scope .zotero-view-item > [data-pane], :scope .citate-stacked-primary-host > [data-pane]'));
 		}
 
 		getEnabledPanes() {
-			return Array.from(this._container.querySelectorAll(':scope .zotero-view-item > [data-pane]:not([hidden]), :scope .citate-stacked-primary-host > [data-pane]:not([hidden])'));
+			return Array.from(this._container.querySelectorAll(':scope .citate-standard-primary-host > [data-pane]:not([hidden]), :scope .zotero-view-item > [data-pane]:not([hidden]), :scope .citate-stacked-primary-host > [data-pane]:not([hidden])'));
 		}
 
 		getVisiblePanes() {
@@ -807,7 +870,9 @@
 			let paneElem = this.getEnabledPane(paneID);
 			if (!paneElem) return false;
 			let paneRect = paneElem.getBoundingClientRect();
-			let containerRect = this._paneParent.getBoundingClientRect();
+			let containerRect = (paneElem.parentElement === this._paneParent
+				? this._paneParent
+				: paneElem.parentElement).getBoundingClientRect();
 			if (paneRect.top >= containerRect.bottom || paneRect.bottom <= containerRect.top) {
 				return false;
 			}
@@ -819,7 +884,7 @@
 		}
 
 		initPaneOrder(order) {
-			let panes = this.getPanes();
+			let panes = this.getPanes().filter(elem => elem.parentElement === this._paneParent);
 			let paneIDs = panes.map(elem => elem.dataset.pane);
 
 			// Compare the order of paneIDs with the given order
@@ -860,7 +925,7 @@
 		 * @param {boolean} options.render - Whether to rerender panes after reordering
 		 */
 		async changePaneOrder(paneID, newIdx, options = {}) {
-			let panes = this.getPanes();
+			let panes = this.getPanes().filter(elem => elem.parentElement === this._paneParent);
 			let paneIDs = panes.map(elem => elem.dataset.pane);
 			let currentIndex = paneIDs.indexOf(paneID);
 			if (currentIndex == -1) return;
@@ -893,6 +958,14 @@
 			if (this._collapsed) {
 				this._lastScrollPaneID = paneID;
 				return null;
+			}
+
+			if (pane.parentElement !== this._paneParent) {
+				pane.focus();
+				if (pane.asyncRender) {
+					await pane.asyncRender();
+				}
+				return true;
 			}
 
 			// If the pane is already at the top, no need to scroll

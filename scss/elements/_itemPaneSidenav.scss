@@ -1,6 +1,10 @@
 @use "sass:map";
 
 item-pane-sidenav {
+	&[hidden] {
+		display: none;
+	}
+
 	&:not([hidden]) {
 		display: flex;
 	}
