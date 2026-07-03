@@ -1234,18 +1234,20 @@ Zotero.Integration.Session.prototype.addField = async function (note, fieldIndex
 		// Older doc plugins do not initialize the field code to anything meaningful
 		// so we ensure it here manually
 		field.setCode('TEMP');
-	}
-	// If fields already retrieved, further this.getFields() calls will returned the cached version
-	// So add this field to the cache
-	if (this._fields) {
-		if (fieldIndex == -1) {
-			this._fields.push(field);
+		// If fields already retrieved, further this.getFields() calls will return
+		// the cached version, so add this field to the cache. (Only for fields we
+		// actually inserted -- a field returned by cursorInField() is an existing
+		// field and already present in the cache.)
+		if (this._fields) {
+			if (fieldIndex == -1) {
+				this._fields.push(field);
+			}
+			else {
+				this._fields.splice(fieldIndex, 0, field);
+			}
 		}
-		else {
-			this._fields.splice(fieldIndex, 0, field);
-		}
 	}
-	
+
 	return field;
 }
 
@@ -1495,14 +1497,18 @@ Zotero.Integration.Session.prototype._updateDocument = async function (forceCita
 				Zotero.logError(e);
 			}
 		}
-		// Jump to next event loop step for UI updates
-		await Zotero.Promise.delay();
+		// Jump to next event loop step for UI updates, batched to avoid paying
+		// an event-loop turn per field
+		if (nUpdated % 10 == 0) {
+			await Zotero.Promise.delay();
+		}
 		
 		var citation = this.citationsByIndex[i];
 		if (citation) {
 			let citationField = citation.field;
-			
+
 			var isRich = false;
+			var textRewritten = false;
 			if (!citation.properties.dontUpdate) {
 				var formattedCitation = citation.properties.custom
 					? citation.properties.custom : citation.text;
@@ -1552,17 +1558,26 @@ Zotero.Integration.Session.prototype._updateDocument = async function (forceCita
 					} else {
 						isRich = await citationField.setText(formattedCitation);
 					}
-					
+					textRewritten = true;
+
 					citation.properties.formattedCitation = formattedCitation;
 					citation.properties.plainCitation = await citationField.getText();
 				}
 			}
-			
+
 			var serializedCitation = citation.serialize();
 			if (serializedCitation != citation.properties.field) {
 				await citationField.setCode(serializedCitation);
 			}
-			await citationField.setTOAMarks(citation.toaMarks || []);
+			let toaMarks = citation.toaMarks || [];
+			// setTOAMarks() clears and re-inserts nested TOA fields, a costly
+			// per-field native operation. It's only needed when the marks
+			// themselves changed, or when setText() just rewrote the field
+			// (destroying any nested TOA fields) and there are marks to restore.
+			if ((this._toaDirtyIndices && this._toaDirtyIndices[i])
+					|| (textRewritten && toaMarks.length)) {
+				await citationField.setTOAMarks(toaMarks);
+			}
 			nUpdated++;
 		}
 		else {
@@ -2049,7 +2064,13 @@ Zotero.Integration.Session.prototype.createEmbeddedCitationItem = async function
 Zotero.Integration.Session.prototype.resetRequest = function (doc) {
 	this.uriMap = new Zotero.Integration.URIMap(this);
 	this.authorityItems = {};
-	
+
+	// Item metadata may have changed since the last request; make sure the
+	// style engine's CSL item memoization doesn't outlive the transaction
+	if (this.style && this.style.sys && this.style.sys.flushItemCache) {
+		this.style.sys.flushItemCache();
+	}
+
 	this.bibliographyHasChanged = false;
 	this.bibliographyDataHasChanged = false;
 
@@ -2386,6 +2407,11 @@ Zotero.Integration.Session.prototype.init = async function (require, dontRunSetD
 			var fields = await this._doc.getFields(fieldType);
 			if (fields.length) {
 				haveFields = true;
+				// Enumerating fields walks the entire document in the plugin;
+				// don't make getFields() repeat it for the same field type
+				if (data.prefs.fieldType && this._fields == undefined) {
+					this._fields = Array.from(fields);
+				}
 				break;
 			}
 		}
@@ -2475,6 +2501,9 @@ Zotero.Integration.Session.prototype.setData = async function (data, resetStyle)
 			this.style = getStyle.getCiteProc(data.style.locale, this.outputFormat, {
 				automaticJournalAbbreviations: data.prefs.automaticJournalAbbreviations,
 				disableIdPositions: !!data.prefs[DISABLE_ID_PREF],
+				// Memoize itemToCSLJSON conversions; flushed at each resetRequest()
+				// so every transaction still observes current item metadata
+				cacheItems: true,
 			});
 			this._syncDocumentHereinaftersToCiteproc();
 			// Disable wrap_url_and_doi to prevent double-encoding of special characters in DOIs
@@ -2813,6 +2842,7 @@ Zotero.Integration.Session.prototype._updateCitations = async function () {
 	Zotero.debug(Object.keys(this.updateIndices));
 	
 	let citations, fieldToCitationIdxMapping, citationToFieldIdxMapping;
+	let nProcessed = 0;
 	for (let indexList of [this.newIndices, this.updateIndices]) {
 		for (let index in indexList) {
 			if (indexList == this.newIndices) {
@@ -2821,20 +2851,28 @@ Zotero.Integration.Session.prototype._updateCitations = async function () {
 				[citations, fieldToCitationIdxMapping, citationToFieldIdxMapping] =
 					this.getCiteprocLists()
 			}
-		
-			// Jump to next event loop step for UI updates
-			await Zotero.Promise.delay();
+
+			// Jump to next event loop step for UI updates, but not on every
+			// iteration -- each yield costs an event-loop turn, which adds up
+			// across hundreds of citations
+			if (nProcessed++ % 10 == 0) {
+				await Zotero.Promise.delay();
+			}
 			index = parseInt(index);
-			
+
 			var citation = this.citationsByIndex[index];
 			if (!citation) continue;
 			citation = citation.toJSON();
 
 			let citationsPre = citations.slice(0, citationToFieldIdxMapping[index]);
 			var citationsPost = citations.slice(citationToFieldIdxMapping[index]+1);
-			
+
 			Zotero.Cite.getAbbreviation.preloadAbbreviations(this.style, citation);
-			Zotero.debug("Integration: style.processCitationCluster("+citation.toSource()+", "+citationsPre.toSource()+", "+citationsPost.toSource());
+			if (Zotero.Debug.enabled) {
+				// toSource() on the full pre/post lists is O(N) string building
+				// per citation; only do it when debug logging is actually on
+				Zotero.debug("Integration: style.processCitationCluster("+citation.toSource()+", "+citationsPre.toSource()+", "+citationsPost.toSource());
+			}
 			let [info, newCitations] = this.style.processCitationCluster(citation, citationsPre, citationsPost);
 			
 			this.bibliographyHasChanged |= info.bibchange;
@@ -2985,36 +3023,55 @@ Zotero.Integration.Session.prototype._formatTOARTFURLs = function (text) {
 	);
 };
 
-Zotero.Integration.Session.prototype._getTOALongCitation = function (citationItem) {
-	let style = Zotero.Styles.get(this.data.style.styleID);
-	let cslEngine = style.getCiteProc(this.data.style.locale, "rtf", {
-		automaticJournalAbbreviations: this.data.prefs.automaticJournalAbbreviations,
-	});
-	try {
+Zotero.Integration.Session.prototype._getTOALongCitationEngine = function () {
+	// Constructing a CSL engine means re-parsing the style, which is far too
+	// expensive to do once per authority, so share a single lazily-created
+	// engine. _updateTOAMarks() frees it when done; the item cache is scoped
+	// to the engine's lifetime, so metadata changes are picked up per-refresh.
+	if (!this._toaLongCitationEngine) {
+		let style = Zotero.Styles.get(this.data.style.styleID);
+		let cslEngine = style.getCiteProc(this.data.style.locale, "rtf", {
+			automaticJournalAbbreviations: this.data.prefs.automaticJournalAbbreviations,
+			cacheItems: true,
+		});
 		// Keep DOI/URL behavior aligned with the main integration engine.
 		cslEngine.opt.development_extensions.wrap_url_and_doi = false;
-		Zotero.Cite.getAbbreviation.preloadAbbreviations(cslEngine, {
-			citationItems: [{ id: citationItem.id }],
-			properties: {}
-		});
-		cslEngine.updateItems([citationItem.id]);
-		let bibliography = cslEngine.makeBibliography();
-		if (bibliography) {
-			return this._formatTOARTFURLs("{\\rtf " + bibliography[1][0] + "}");
-		}
-		let citation = cslEngine.previewCitationCluster(
-			{ citationItems: [{ id: citationItem.id }], properties: {} },
-			[],
-			[],
-			"rtf"
-		);
-		return this._formatTOARTFURLs("{\\rtf " + citation + "}");
+		this._toaLongCitationEngine = cslEngine;
 	}
-	finally {
-		if (cslEngine.free) {
-			cslEngine.free();
+	return this._toaLongCitationEngine;
+};
+
+Zotero.Integration.Session.prototype._freeTOALongCitationEngine = function () {
+	if (this._toaLongCitationEngine) {
+		if (this._toaLongCitationEngine.free) {
+			this._toaLongCitationEngine.free();
 		}
+		this._toaLongCitationEngine = null;
 	}
+};
+
+Zotero.Integration.Session.prototype._getTOALongCitation = function (citationItem) {
+	let cslEngine = this._getTOALongCitationEngine();
+	Zotero.Cite.getAbbreviation.preloadAbbreviations(cslEngine, {
+		citationItems: [{ id: citationItem.id }],
+		properties: {}
+	});
+	// Clear the item list first so state (e.g. disambiguation) from previously
+	// rendered authorities can't leak into this one; each TOA long citation
+	// should render as if it were the only item in the document
+	cslEngine.updateItems([]);
+	cslEngine.updateItems([citationItem.id]);
+	let bibliography = cslEngine.makeBibliography();
+	if (bibliography) {
+		return this._formatTOARTFURLs("{\\rtf " + bibliography[1][0] + "}");
+	}
+	let citation = cslEngine.previewCitationCluster(
+		{ citationItems: [{ id: citationItem.id }], properties: {} },
+		[],
+		[],
+		"rtf"
+	);
+	return this._formatTOARTFURLs("{\\rtf " + citation + "}");
 };
 
 Zotero.Integration.Session.prototype._plainTextToTOARTF = function (text) {
@@ -3260,11 +3317,16 @@ Zotero.Integration.Session.prototype._updateTOAMarks = async function () {
 	this._normalizeCitatePrefs();
 	let forceTOAMarkRefresh = !!this._forceTOAMarkRefresh;
 	this._forceTOAMarkRefresh = false;
+	// Indices whose TOA marks changed and must be rewritten in the document.
+	// _updateDocument() skips the (expensive, per-field) native setTOAMarks
+	// call for fields not marked here whose text it didn't rewrite.
+	this._toaDirtyIndices = {};
 	if (!this.data.prefs[TABLE_OF_AUTHORITIES_PREF]) {
 		for (let index in this.citationsByIndex) {
 			this.citationsByIndex[index].toaMarks = [];
 			if (forceTOAMarkRefresh) {
 				this.processIndices[index] = true;
+				this._toaDirtyIndices[index] = true;
 			}
 		}
 		return;
@@ -3274,41 +3336,47 @@ Zotero.Integration.Session.prototype._updateTOAMarks = async function () {
 	let shortCitationCache = new Map();
 	let longCitationCache = new Map();
 
-	for (let index of Object.keys(this.citationsByIndex).sort((a, b) => a - b)) {
-		let citation = this.citationsByIndex[index];
-		let toaMarks = [];
-		for (let citationItem of citation.citationItems) {
-			for (let entry of this._getResolvedTOAEntriesForCitationItem(citationItem)) {
-				let entryKey = entry.canonicalKey;
-				let entryCitationItem = entry.citationItem;
-				if (!shortCitationCache.has(entryKey)) {
-					shortCitationCache.set(entryKey, this._getTOAEntryShortCitation(entry, entryCitationItem));
-				}
-
-				let isInitial = !firstSeen.has(entryKey);
-				firstSeen.add(entryKey);
-
-				let longCitation = "";
-				if (isInitial) {
-					if (!longCitationCache.has(entryKey)) {
-						longCitationCache.set(entryKey, this._getTOAEntryLongCitation(entry, entryCitationItem));
+	try {
+		for (let index of Object.keys(this.citationsByIndex).sort((a, b) => a - b)) {
+			let citation = this.citationsByIndex[index];
+			let toaMarks = [];
+			for (let citationItem of citation.citationItems) {
+				for (let entry of this._getResolvedTOAEntriesForCitationItem(citationItem)) {
+					let entryKey = entry.canonicalKey;
+					let entryCitationItem = entry.citationItem;
+					if (!shortCitationCache.has(entryKey)) {
+						shortCitationCache.set(entryKey, this._getTOAEntryShortCitation(entry, entryCitationItem));
 					}
-					longCitation = longCitationCache.get(entryKey);
-				}
 
-				toaMarks.push({
-					shortCitation: shortCitationCache.get(entryKey),
-					longCitation,
-					category: entry.category,
-					isInitial
-				});
+					let isInitial = !firstSeen.has(entryKey);
+					firstSeen.add(entryKey);
+
+					let longCitation = "";
+					if (isInitial) {
+						if (!longCitationCache.has(entryKey)) {
+							longCitationCache.set(entryKey, this._getTOAEntryLongCitation(entry, entryCitationItem));
+						}
+						longCitation = longCitationCache.get(entryKey);
+					}
+
+					toaMarks.push({
+						shortCitation: shortCitationCache.get(entryKey),
+						longCitation,
+						category: entry.category,
+						isInitial
+					});
+				}
 			}
+			if (forceTOAMarkRefresh
+					|| JSON.stringify(citation.toaMarks || []) != JSON.stringify(toaMarks)) {
+				this.processIndices[index] = true;
+				this._toaDirtyIndices[index] = true;
+			}
+			citation.toaMarks = toaMarks;
 		}
-		if (forceTOAMarkRefresh
-				|| JSON.stringify(citation.toaMarks || []) != JSON.stringify(toaMarks)) {
-			this.processIndices[index] = true;
-		}
-		citation.toaMarks = toaMarks;
+	}
+	finally {
+		this._freeTOALongCitationEngine();
 	}
 }
 
@@ -3370,21 +3438,59 @@ Zotero.Integration.Session.prototype.restoreProcessorState = function () {
 	if (this.bibliography) {
 		uncited = Array.from(this.bibliography.uncitedItemIDs.values());
 	}
-	
-	var citations = [];
-	for(var i in this.citationsByIndex) {
-		if(this.citationsByIndex[i] && !this.newIndices[i]) {
-			citations.push(this.citationsByIndex[i]);
+
+	if (Zotero.Prefs.get('cite.useCiteprocRs')) {
+		let citations = [];
+		for (let i in this.citationsByIndex) {
+			if (this.citationsByIndex[i] && !this.newIndices[i]) {
+				citations.push(this.citationsByIndex[i]);
+			}
 		}
+		this.style.rebuildProcessorState(citations, this.outputFormat, uncited);
+		return;
 	}
-	if (!Zotero.Prefs.get('cite.useCiteprocRs')) {
-		// rebuildProcessorState() doesn't reset the disambiguation cache when
-		// passed a non-empty citation list. This causes items to be disambiguated
-		// even after being modified so they're no longer ambiguous. Work around
-		// this by manually clearing the item list first.
-		this.style.updateItems([]);
+
+	// citeproc-js: rebuild in a single batched pass and consume the returned
+	// [citationID, noteIndex, text] triples, so that _updateCitations() doesn't
+	// have to run processCitationCluster() again for every citation in the
+	// document. Each of those calls re-walks all citations, so the second pass
+	// costs O(N^2) across a document with N citations and is fully redundant
+	// with the rebuild.
+	//
+	// Citations in newIndices are safe to include here: addCitation() has
+	// already assigned them session-unique citationIDs, and a batch rebuild
+	// registers them exactly like the incremental insertion path would.
+	let citations = [];
+	let citationIndices = [];
+	for (let i in this.citationsByIndex) {
+		let citation = this.citationsByIndex[i];
+		if (!citation) continue;
+		// _updateCitations() preloads abbreviations before processing each
+		// cluster; do the same so the consumed output is identical
+		Zotero.Cite.getAbbreviation.preloadAbbreviations(this.style, citation);
+		citations.push(citation.toJSON());
+		citationIndices.push(i);
 	}
-	this.style.rebuildProcessorState(citations, this.outputFormat, uncited);
+	// rebuildProcessorState() doesn't reset the disambiguation cache when
+	// passed a non-empty citation list. This causes items to be disambiguated
+	// even after being modified so they're no longer ambiguous. Work around
+	// this by manually clearing the item list first.
+	this.style.updateItems([]);
+	let rebuilt = this.style.rebuildProcessorState(citations, this.outputFormat, uncited);
+	for (let j = 0; j < citationIndices.length; j++) {
+		if (!rebuilt[j] || typeof rebuilt[j][2] != 'string') {
+			// No output for this citation; leave it for _updateCitations()
+			continue;
+		}
+		let index = citationIndices[j];
+		this.citationsByIndex[index].text = rebuilt[j][2];
+		this.processIndices[index] = true;
+		delete this.newIndices[index];
+		delete this.updateIndices[index];
+	}
+	// A full rebuild can change bibliography entries (sort order, disambiguation,
+	// added/removed items) and we no longer see per-cluster bibchange reports
+	this.bibliographyHasChanged = true;
 }
 
 

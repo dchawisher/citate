@@ -1413,8 +1413,11 @@ Zotero.CachedJurisdictionData = new function() {
  * @param {Boolean} [options.uppercaseSubtitles]
  * @param {Boolean} [options.disableIdPositions] - Route ibid/ibid-with-locator
  *     positions to subsequent, so "Id." never renders
+ * @param {Boolean} [options.cacheItems] - Memoize itemToCSLJSON conversions.
+ *     Callers must call flushItemCache() whenever item metadata may have
+ *     changed (e.g. at the start of every integration transaction)
  */
-Zotero.Cite.System = function ({ automaticJournalAbbreviations, uppercaseSubtitles, disableIdPositions }) {
+Zotero.Cite.System = function ({ automaticJournalAbbreviations, uppercaseSubtitles, disableIdPositions, cacheItems }) {
 	this.automaticJournalAbbreviations = !!automaticJournalAbbreviations;
 	this.getAbbreviation = Zotero.Cite.getAbbreviation;
 	this.documentHereinaftersByItemID = {};
@@ -1424,6 +1427,11 @@ Zotero.Cite.System = function ({ automaticJournalAbbreviations, uppercaseSubtitl
 	this.disable_id_positions = !!disableIdPositions;
 	this.main_title_from_short_title = true;
 	this.prioritize_disambiguate_condition = true;
+	// Opt-in memoization of itemToCSLJSON conversions. Item metadata can change
+	// at any time, so callers that enable this MUST call flushItemCache() at the
+	// start of every operation that should observe current data (e.g. each
+	// integration refresh transaction).
+	this._cslItemCache = cacheItems ? new Map() : null;
 };
 
 Zotero.Cite.System.prototype = {
@@ -1453,7 +1461,6 @@ Zotero.Cite.System.prototype = {
 	"retrieveItem":function retrieveItem(item) {
 		var zoteroItem, slashIndex;
 		if(typeof item === "object" && item !== null &&  item instanceof Zotero.Item) {
-			//if(this._cache[item.id]) return this._cache[item.id];
 			zoteroItem = item;
 		} else if(typeof item === "string" && (slashIndex = item.indexOf("/")) !== -1) {
 			// is an embedded item
@@ -1473,7 +1480,6 @@ Zotero.Cite.System.prototype = {
 			}
 		} else {
 			// is an item ID
-			//if(this._cache[item]) return this._cache[item];
 			try {
 				zoteroItem = Zotero.Items.get(item);
 			} catch(e) {}
@@ -1482,7 +1488,12 @@ Zotero.Cite.System.prototype = {
 		if(!zoteroItem) {
 			throw new Error("Zotero.Cite.System.retrieveItem called on non-item "+item);
 		}
-		
+
+		if (this._cslItemCache) {
+			let cached = this._cslItemCache.get(zoteroItem.id);
+			if (cached) return cached;
+		}
+
 		var cslItem = Zotero.Utilities.Item.itemToCSLJSON(zoteroItem);
 		
 		// TEMP: citeproc-js currently expects the id property to be the item DB id
@@ -1499,8 +1510,22 @@ Zotero.Cite.System.prototype = {
 				delete cslItem.accessed;
 			}
 		}
-		
+
+		if (this._cslItemCache) {
+			this._cslItemCache.set(zoteroItem.id, cslItem);
+		}
+
 		return cslItem;
+	},
+
+	/**
+	 * Drop memoized itemToCSLJSON conversions so subsequent retrieveItem calls
+	 * observe current item metadata. No-op unless constructed with cacheItems.
+	 */
+	"flushItemCache": function () {
+		if (this._cslItemCache) {
+			this._cslItemCache.clear();
+		}
 	},
 
 	/**

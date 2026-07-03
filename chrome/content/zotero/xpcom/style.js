@@ -733,12 +733,13 @@ Zotero.Style.prototype.getCiteProc = function (locale, format, options = {}) {
 	if (typeof options === 'boolean') {
 		options = { automaticJournalAbbreviations: options };
 	}
-	let { automaticJournalAbbreviations, disableIdPositions, cache } = options;
+	let { automaticJournalAbbreviations, disableIdPositions, cache, cacheItems } = options;
 
 	locale = locale || Zotero.locale || 'en-US';
 	format = format || 'text';
 	automaticJournalAbbreviations = !!automaticJournalAbbreviations;
 	disableIdPositions = !!disableIdPositions;
+	cacheItems = !!cacheItems;
 
 	let useCiteprocRs = Zotero.Prefs.get('cite.useCiteprocRs');
 
@@ -746,7 +747,7 @@ Zotero.Style.prototype.getCiteProc = function (locale, format, options = {}) {
 	// and this is an installed style. The output format is excluded from
 	// the cache key because setOutputFormat() can switch it cheaply.
 	let cacheKey = cache && !useCiteprocRs && this.path
-		? JSON.stringify({ locale, automaticJournalAbbreviations, disableIdPositions })
+		? JSON.stringify({ locale, automaticJournalAbbreviations, disableIdPositions, cacheItems })
 		: null;
 	if (cacheKey && this._cachedEngines.has(cacheKey)) {
 		let engine = this._cachedEngines.get(cacheKey);
@@ -755,6 +756,9 @@ Zotero.Style.prototype.getCiteProc = function (locale, format, options = {}) {
 		// integration.js.
 		engine.setOutputFormat(format);
 		engine.rebuildProcessorState([], format, []);
+		if (engine.sys.flushItemCache) {
+			engine.sys.flushItemCache();
+		}
 		return engine;
 	}
 	
@@ -826,7 +830,8 @@ Zotero.Style.prototype.getCiteProc = function (locale, format, options = {}) {
 				new Zotero.Cite.System({
 					automaticJournalAbbreviations,
 					uppercaseSubtitles: uppercaseSubtitles,
-					disableIdPositions
+					disableIdPositions,
+					cacheItems
 				}),
 				this,
 				xml,
@@ -841,7 +846,8 @@ Zotero.Style.prototype.getCiteProc = function (locale, format, options = {}) {
 				new Zotero.Cite.System({
 					automaticJournalAbbreviations,
 					uppercaseSubtitles,
-					disableIdPositions
+					disableIdPositions,
+					cacheItems
 				}),
 				xml,
 				locale,
