@@ -493,11 +493,6 @@ const ZoteroStandalone = new function () {
 			'view-menuitem-workspaces',
 			document.getElementById('zotero-workspaces-container').getAttribute('collapsed') != 'true'
 		);
-		this.updateMenuItemCheckmark(
-			'view-menuitem-jurisdiction-filter',
-			document.getElementById('zotero-jurisdiction-filter-container').getAttribute('collapsed') != 'true'
-		);
-		
 		// Font size
 		var fontSize = Zotero.Prefs.get('fontSize');
 		this.updateMenuItemEnabled('view-menuitem-font-size-bigger', fontSize < FONT_SIZES[FONT_SIZES.length - 1]);
@@ -671,10 +666,6 @@ const ZoteroStandalone = new function () {
 				ZoteroPane.toggleWorkspaces();
 				break;
 
-			case 'jurisdiction-filter':
-				ZoteroPane.toggleJurisdictionFilter();
-				break;
-			
 			case 'font-size-bigger':
 				increaseFontSize('fontSize', FONT_SIZES);
 				break;

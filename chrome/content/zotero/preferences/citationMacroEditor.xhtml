@@ -1,0 +1,150 @@
+<?xml version="1.0"?>
+<!--
+    ***** BEGIN LICENSE BLOCK *****
+
+    Copyright © 2026 Citate
+
+    This file is part of Zotero.
+
+    Zotero is free software: you can redistribute it and/or modify
+    it under the terms of the GNU Affero General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Zotero is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU Affero General Public License for more details.
+
+    You should have received a copy of the GNU Affero General Public License
+    along with Zotero.  If not, see <http://www.gnu.org/licenses/>.
+
+    ***** END LICENSE BLOCK *****
+-->
+
+<?xml-stylesheet href="chrome://global/skin/global.css"?>
+<?xml-stylesheet href="chrome://zotero-platform/content/preferences.css"?>
+<?xml-stylesheet href="chrome://zotero/skin/preferences.css"?>
+
+<window xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
+	xmlns:html="http://www.w3.org/1999/xhtml"
+	data-l10n-id="citation-macro-editor-window"
+	width="640"
+	height="720"
+	persist="width height"
+	onload="Zotero_CitationMacroEditor.init()">
+<dialog
+	buttons="accept,cancel"
+	id="citation-macro-editor">
+
+	<linkset>
+		<html:link rel="localization" href="branding/brand.ftl"/>
+		<html:link rel="localization" href="zotero.ftl"/>
+		<html:link rel="localization" href="preferences.ftl"/>
+	</linkset>
+
+	<script src="chrome://zotero/content/include.js"/>
+	<script src="citationMacroEditor.js"/>
+
+	<html:div id="macro-editor">
+		<html:fieldset>
+			<html:legend data-l10n-id="citation-macro-editor-general"></html:legend>
+			<html:div class="macro-editor-grid">
+				<html:label for="macro-editor-label" data-l10n-id="citation-macro-editor-label"></html:label>
+				<html:input type="text" id="macro-editor-label"/>
+
+				<html:label for="macro-editor-trigger" data-l10n-id="citation-macro-editor-trigger"></html:label>
+				<html:div class="macro-editor-trigger-box">
+					<html:span aria-hidden="true">\</html:span>
+					<html:input type="text" id="macro-editor-trigger" spellcheck="false"/>
+				</html:div>
+
+				<html:label for="macro-editor-family" data-l10n-id="citation-macro-editor-family"></html:label>
+				<html:select id="macro-editor-family"/>
+
+				<html:label for="macro-editor-item-type" id="macro-editor-item-type-label" data-l10n-id="citation-macro-editor-item-type"></html:label>
+				<html:select id="macro-editor-item-type"/>
+
+				<html:label for="macro-editor-jurisdiction" data-l10n-id="citation-macro-editor-jurisdiction"></html:label>
+				<html:div class="macro-editor-typeahead">
+					<html:input type="text" id="macro-editor-jurisdiction"
+						data-l10n-id="citation-macro-editor-jurisdiction-input"/>
+					<html:select id="macro-editor-jurisdiction-results" size="5" hidden="hidden"
+						data-l10n-id="citation-macro-editor-jurisdiction-results" data-l10n-attrs="aria-label"/>
+				</html:div>
+
+				<html:label for="macro-editor-enabled" data-l10n-id="citation-macro-editor-enabled"></html:label>
+				<html:input type="checkbox" id="macro-editor-enabled"/>
+			</html:div>
+			<html:p class="macro-editor-hint" data-l10n-id="citation-macro-editor-trigger-hint"></html:p>
+		</html:fieldset>
+
+		<html:fieldset>
+			<html:legend data-l10n-id="citation-macro-editor-captures"></html:legend>
+			<html:table class="macro-editor-captures">
+				<html:thead>
+					<html:tr>
+						<html:th></html:th>
+						<html:th data-l10n-id="citation-macro-editor-capture-field"></html:th>
+						<html:th data-l10n-id="citation-macro-editor-capture-locator"></html:th>
+					</html:tr>
+				</html:thead>
+				<html:tbody>
+					<html:tr>
+						<html:th data-l10n-id="citation-macro-editor-capture-before"></html:th>
+						<html:td><html:select id="macro-editor-before-field"/></html:td>
+						<html:td><html:select id="macro-editor-before-locator"/></html:td>
+					</html:tr>
+					<html:tr>
+						<html:th data-l10n-id="citation-macro-editor-capture-after"></html:th>
+						<html:td><html:select id="macro-editor-after-field"/></html:td>
+						<html:td><html:select id="macro-editor-after-locator"/></html:td>
+					</html:tr>
+				</html:tbody>
+			</html:table>
+		</html:fieldset>
+
+		<html:fieldset>
+			<html:legend data-l10n-id="citation-macro-editor-fixed"></html:legend>
+			<html:table class="macro-editor-fixed-table">
+				<html:thead>
+					<html:tr>
+						<html:th data-l10n-id="citation-macro-editor-fixed-field"></html:th>
+						<html:th data-l10n-id="citation-macro-editor-fixed-value"></html:th>
+						<html:th></html:th>
+					</html:tr>
+				</html:thead>
+				<html:tbody id="macro-editor-fixed-fields"/>
+			</html:table>
+			<html:button type="button" id="macro-editor-add-fixed" data-l10n-id="citation-macro-editor-add-fixed"></html:button>
+		</html:fieldset>
+
+		<html:fieldset>
+			<html:legend data-l10n-id="citation-macro-editor-test"></html:legend>
+			<html:input type="text" id="macro-editor-test-input" spellcheck="false"
+				data-l10n-id="citation-macro-editor-test-input"/>
+			<html:div id="macro-editor-test-output"/>
+		</html:fieldset>
+
+		<html:details id="macro-editor-advanced">
+			<html:summary data-l10n-id="citation-macro-editor-advanced"></html:summary>
+			<html:div class="macro-editor-grid">
+				<html:label for="macro-editor-id" data-l10n-id="citation-macro-editor-id"></html:label>
+				<html:input type="text" id="macro-editor-id" spellcheck="false"/>
+
+				<html:label for="macro-editor-uri-template" data-l10n-id="citation-macro-editor-uri-template"></html:label>
+				<html:input type="text" id="macro-editor-uri-template" spellcheck="false"/>
+
+				<html:label for="macro-editor-examples" data-l10n-id="citation-macro-editor-examples"></html:label>
+				<html:textarea id="macro-editor-examples" rows="2" spellcheck="false"/>
+
+				<html:label for="macro-editor-json" data-l10n-id="citation-macro-editor-json"></html:label>
+				<html:textarea id="macro-editor-json" rows="10" spellcheck="false"/>
+			</html:div>
+			<html:button type="button" id="macro-editor-apply-json" data-l10n-id="citation-macro-editor-apply-json"></html:button>
+		</html:details>
+
+		<html:pre id="macro-editor-validation" hidden="hidden"/>
+	</html:div>
+</dialog>
+</window>

@@ -1621,8 +1621,145 @@ describe("Item pane", function () {
 
 			assert.equal(readingPane.readingItem.id, snapshot.id);
 		});
+
+		it("should list annotations instead of a preview in a reader tab's context pane", async function () {
+			let item = await createDataObject('item');
+			let file = getTestDataDirectory();
+			file.append('test.pdf');
+			let attachment = await Zotero.Attachments.importFromFile({
+				file,
+				parentItemID: item.id
+			});
+			let annotation = await createAnnotation('highlight', attachment);
+
+			// Open reader
+			await ZoteroPane.viewItems([attachment]);
+			let tabID = Zotero_Tabs.selectedID;
+			let reader = Zotero.Reader.getByTabID(tabID);
+			await reader._waitForReader();
+			// Ensure context pane is open
+			ZoteroContextPane.splitter.setAttribute("state", "open");
+			await waitForFrame();
+
+			let itemDetails = ZoteroContextPane.context._getItemContext(tabID);
+			await itemDetails._renderPromise;
+
+			let readingPane = itemDetails.getPane("citate-reading-pane");
+			// The tab already displays the document, so no embedded preview
+			assert.equal(readingPane.annotationsAttachment?.id, attachment.id);
+			assert.notExists(readingPane.readingItem);
+			assert.isFalse(readingPane.hidden);
+			assert.isTrue(readingPane._preview.hidden);
+
+			// All metadata sections start collapsed, regardless of persisted state
+			let infoBox = itemDetails.getPane("info");
+			assert.isFalse(infoBox.open);
+			// Toggling a section in the context pane is not persisted
+			Zotero.Prefs.set("panes.info.open", true);
+			infoBox.open = true;
+			infoBox.open = false;
+			assert.isTrue(Zotero.Prefs.get("panes.info.open"));
+			Zotero.Prefs.clear("panes.info.open");
+
+			await readingPane.asyncRender();
+			let row = readingPane.querySelector(`annotation-row[annotation-id="${annotation.id}"]`);
+			assert.exists(row);
+
+			// Clicking a row navigates the reader to the annotation
+			let navigate = sinon.stub(reader, 'navigate');
+			try {
+				row.click();
+				assert.isTrue(navigate.calledOnce);
+				assert.equal(navigate.firstCall.args[0].annotationID, annotation.key);
+			}
+			finally {
+				navigate.restore();
+			}
+		});
+
+		it("should update the context pane annotation list when annotations change", async function () {
+			let item = await createDataObject('item');
+			let file = getTestDataDirectory();
+			file.append('test.pdf');
+			let attachment = await Zotero.Attachments.importFromFile({
+				file,
+				parentItemID: item.id
+			});
+
+			await ZoteroPane.viewItems([attachment]);
+			let tabID = Zotero_Tabs.selectedID;
+			await Zotero.Reader.getByTabID(tabID)._waitForReader();
+			ZoteroContextPane.splitter.setAttribute("state", "open");
+			await waitForFrame();
+
+			let itemDetails = ZoteroContextPane.context._getItemContext(tabID);
+			await itemDetails._renderPromise;
+
+			let readingPane = itemDetails.getPane("citate-reading-pane");
+			await readingPane.asyncRender();
+			assert.notExists(readingPane.querySelector("annotation-row"));
+
+			let annotation = await createAnnotation('highlight', attachment);
+			await waitForCallback(
+				() => readingPane.querySelector(`annotation-row[annotation-id="${annotation.id}"]`)
+			);
+
+			await annotation.eraseTx();
+			await waitForCallback(
+				() => !readingPane.querySelector(`annotation-row[annotation-id="${annotation.id}"]`)
+			);
+		});
+
+		it("should sort the context pane annotation list by position in the document", async function () {
+			let item = await createDataObject('item');
+			let file = getTestDataDirectory();
+			file.append('test.pdf');
+			let attachment = await Zotero.Attachments.importFromFile({
+				file,
+				parentItemID: item.id
+			});
+			// Created in reverse document order
+			let later = await createAnnotation('highlight', attachment);
+			later.annotationSortIndex = '00002|000000|00000';
+			await later.saveTx({ skipEditCheck: true });
+			let earlier = await createAnnotation('highlight', attachment);
+			earlier.annotationSortIndex = '00001|000000|00000';
+			await earlier.saveTx({ skipEditCheck: true });
+
+			await ZoteroPane.viewItems([attachment]);
+			let tabID = Zotero_Tabs.selectedID;
+			await Zotero.Reader.getByTabID(tabID)._waitForReader();
+			ZoteroContextPane.splitter.setAttribute("state", "open");
+			await waitForFrame();
+
+			let itemDetails = ZoteroContextPane.context._getItemContext(tabID);
+			await itemDetails._renderPromise;
+
+			let readingPane = itemDetails.getPane("citate-reading-pane");
+			await readingPane.asyncRender();
+
+			let getRowIDs = () => [...readingPane.querySelectorAll("annotation-row")]
+				.map(row => Number(row.getAttribute("annotation-id")));
+			assert.deepEqual(getRowIDs(), [earlier.id, later.id]);
+
+			// Annotations added while the tab is open are inserted in position order
+			let earliest = await createAnnotation('highlight', attachment);
+			earliest.annotationSortIndex = '00000|000000|00000';
+			await earliest.saveTx({ skipEditCheck: true });
+			await waitForCallback(
+				() => readingPane.querySelector(`annotation-row[annotation-id="${earliest.id}"]`)
+			);
+			assert.deepEqual(getRowIDs(), [earliest.id, earlier.id, later.id]);
+
+			// Changing sortIndexes of existing annotations (e.g. the reader's
+			// lazy repair of imported annotations) reorders the list immediately
+			later.annotationSortIndex = '00000|000001|00000';
+			await later.saveTx({ skipEditCheck: true });
+			await waitForCallback(() => getRowIDs()[1] === later.id);
+			assert.deepEqual(getRowIDs(), [earliest.id, later.id, earlier.id]);
+		});
 	});
-	
+
 	describe("Notes pane", function () {
 		it("should appear immediately below Info in the default section order", async function () {
 			let itemDetails = ZoteroPane.itemPane._itemDetails;

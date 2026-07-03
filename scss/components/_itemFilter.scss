@@ -1,0 +1,243 @@
+//
+// Item filter dropdown and filter pills (items toolbar)
+// --------------------------------------------------
+
+#zotero-tb-item-filter {
+	@include svgicon-menu("filter", "universal", "16");
+
+	// With active filters the button grows into a pill that names the
+	// filtered fields (e.g. "Jurisdiction, Court, Type")
+	&.filters-active {
+		background-color: var(--fill-quinary);
+		border: 1px solid var(--fill-quarternary);
+		border-radius: 12px;
+		padding-inline: 6px 10px;
+
+		&:hover {
+			background-color: var(--fill-quarternary);
+		}
+
+		.toolbarbutton-text {
+			font-size: $font-size-small;
+			margin-inline-start: 4px;
+			max-width: 240px;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+	}
+}
+
+#zotero-item-filter-panel {
+	--panel-padding: 0;
+}
+
+#zotero-item-filter {
+	display: flex;
+	width: 640px;
+	max-width: calc(100vw - 40px);
+}
+
+// Three side-by-side columns: jurisdictions, item types, sort
+.item-filter {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: row;
+	height: 460px;
+	max-height: calc(100vh - 160px);
+	min-width: 0;
+	overflow: hidden;
+}
+
+.item-filter-section {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	min-width: 0;
+	overflow: hidden;
+
+	&:not(:first-child) {
+		border-inline-start: var(--material-panedivider);
+	}
+}
+
+// Jurisdiction names and court labels run a bit longer than the others;
+// the sort column needs the least
+.item-filter-section-jurisdiction {
+	flex-grow: 1.15;
+}
+
+.item-filter-section-sort {
+	flex-grow: .85;
+}
+
+.item-filter-section-header {
+	align-items: center;
+	display: flex;
+	flex: 0 0 auto;
+	gap: 6px;
+	min-height: 28px;
+	padding: 4px 8px 0;
+}
+
+.item-filter-section-title {
+	color: var(--fill-secondary);
+	flex: 1 1 auto;
+	font-size: $font-size-small;
+	font-weight: 600;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.item-filter-clear {
+	appearance: none;
+	background: transparent;
+	border: 0;
+	border-radius: 4px;
+	color: var(--fill-secondary);
+	flex: 0 0 auto;
+	font-size: $font-size-small;
+	margin: 0;
+	padding: 2px 4px;
+
+	&:not(:disabled) {
+		cursor: pointer;
+	}
+
+	&:not(:disabled):hover {
+		background-color: var(--fill-quinary);
+	}
+
+	&:disabled {
+		opacity: .45;
+	}
+
+	@include focus-ring;
+}
+
+.item-filter-list {
+	flex: 1 1 auto;
+	overflow-y: auto;
+	padding: 4px 0 8px;
+	scrollbar-color: var(--color-scrollbar) var(--color-scrollbar-background);
+}
+
+.item-filter-message {
+	align-items: center;
+	color: var(--fill-secondary);
+	display: flex;
+	justify-content: center;
+	padding: 8px;
+	text-align: center;
+}
+
+.item-filter-row {
+	appearance: none;
+	align-items: center;
+	background: transparent;
+	border: 0;
+	border-radius: 4px;
+	box-sizing: border-box;
+	color: var(--fill-primary);
+	cursor: pointer;
+	display: flex;
+	font-size: $font-size-small;
+	gap: 6px;
+	line-height: 1.272727273;
+	margin: 0 4px;
+	min-height: 22px;
+	min-width: 0;
+	padding: 2px 4px 2px calc(4px + (var(--item-filter-depth, 0) * 14px));
+	text-align: start;
+	width: calc(100% - 8px);
+
+	&:hover {
+		background-color: var(--fill-quinary);
+	}
+
+	&.selected {
+		background-color: var(--fill-quarternary);
+		color: var(--fill-primary);
+
+		&:hover {
+			background-color: var(--fill-quarternary);
+		}
+	}
+
+	@include focus-ring(true);
+}
+
+.item-filter-family {
+	font-weight: 600;
+}
+
+.item-filter-type {
+	color: var(--fill-secondary);
+
+	&.selected {
+		color: var(--fill-primary);
+	}
+}
+
+.item-filter-sort-more {
+	color: var(--fill-secondary);
+}
+
+.item-filter-sort-direction {
+	color: var(--fill-secondary);
+	flex: 0 0 auto;
+}
+
+.item-filter-disclosure,
+.item-filter-disclosure-spacer {
+	flex: 0 0 auto;
+	height: 16px;
+	width: 16px;
+}
+
+.item-filter-disclosure {
+	border-radius: 3px;
+	position: relative;
+
+	&::before {
+		border-bottom: 4px solid transparent;
+		border-left: 5px solid currentcolor;
+		border-top: 4px solid transparent;
+		content: "";
+		height: 0;
+		left: 6px;
+		opacity: .75;
+		position: absolute;
+		top: 4px;
+		width: 0;
+	}
+
+	&.open::before {
+		transform: rotate(90deg);
+		transform-origin: 2px 4px;
+	}
+}
+
+.item-filter-label {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+// Make the embedded jurisdiction tree's header match the sibling columns
+// and let its list fill the column height
+.item-filter-section-jurisdiction {
+	.jurisdiction-filter-header {
+		border-bottom: 0;
+		min-height: 28px;
+		padding: 4px 8px 0;
+	}
+
+	.jurisdiction-filter-message {
+		height: auto;
+	}
+}

@@ -1,83 +1,125 @@
 import { Zotero } from "chrome://zotero/content/zotero.mjs";
 import {
-	CITATION_MACRO_SEEDED_KEY,
+	CITATION_MACRO_SCHEMA_KEY,
+	CITATION_MACRO_SCHEMA_VERSION,
 	CITATION_MACRO_SETTING,
 	DEFAULT_CITATION_MACROS,
 	DEFAULT_LOCATOR_TYPES,
-	NORMALIZERS,
 	looksLikeMacroInput,
 	matchMacroInput,
 	normalizeMacroDefinition,
-	sortMacroDefinitions,
 	validateMacroDefinition
 } from "chrome://zotero/content/integration/citationMacrosCore.mjs";
 
-const CORE_FIELD_NAMES = new Set(["id", "type"]);
-
 export const CitateCitationMacros = {
-	async init() {
-		await this.ensureSeeded();
-	},
+	_definitions: null,
 
-	get normalizers() {
-		return NORMALIZERS;
+	async init() {
+		await this._ensureUpToDate();
 	},
 
 	get defaultLocatorTypes() {
 		return DEFAULT_LOCATOR_TYPES;
 	},
 
-	async ensureSeeded() {
-		let seeded = await Zotero.DB.valueQueryAsync(
-			"SELECT value FROM settings WHERE setting=? AND key=?",
-			[CITATION_MACRO_SETTING, CITATION_MACRO_SEEDED_KEY]
+	// Seed default definitions on first run and migrate stored legacy definitions
+	// to the current schema version
+	async _ensureUpToDate() {
+		if (this._upToDate) {
+			return;
+		}
+		let rows = await Zotero.DB.queryAsync(
+			"SELECT key, value FROM settings WHERE setting=?",
+			[CITATION_MACRO_SETTING]
 		);
-		if (seeded) {
+		let versionRow = rows.find(row => row.key == CITATION_MACRO_SCHEMA_KEY);
+		let version = parseInt(versionRow?.value) || 0;
+		if (version >= CITATION_MACRO_SCHEMA_VERSION) {
+			this._upToDate = true;
 			return;
 		}
 
+		let definitionRows = rows.filter(row => row.key != CITATION_MACRO_SCHEMA_KEY);
 		await Zotero.DB.executeTransaction(async () => {
-			for (let definition of DEFAULT_CITATION_MACROS) {
-				await this._saveDefinitionRow(definition);
+			if (!definitionRows.length) {
+				for (let definition of DEFAULT_CITATION_MACROS) {
+					await this._saveDefinitionRow(definition);
+				}
 			}
-			await Zotero.DB.queryAsync(
-				"REPLACE INTO settings (setting, key, value) VALUES (?, ?, ?)",
-				[CITATION_MACRO_SETTING, CITATION_MACRO_SEEDED_KEY, "1"]
-			);
+			else {
+				for (let row of definitionRows) {
+					try {
+						let migrated = normalizeMacroDefinition(JSON.parse(row.value));
+						migrated.itemType = this._canonicalizeItemType(migrated.itemType) || migrated.itemType;
+						if (migrated.id && migrated.id != row.key) {
+							await Zotero.DB.queryAsync(
+								"DELETE FROM settings WHERE setting=? AND key=?",
+								[CITATION_MACRO_SETTING, row.key]
+							);
+						}
+						await this._saveDefinitionRow(migrated);
+					}
+					catch (e) {
+						Zotero.logError(`Unable to migrate citation macro '${row.key}': ${e.message}`);
+					}
+				}
+			}
+			await this._writeSchemaVersion();
 		});
+		this._upToDate = true;
+		this._definitions = null;
 	},
 
 	async getDefinitions({ includeDisabled = true } = {}) {
-		await this.ensureSeeded();
-		let rows = await Zotero.DB.queryAsync(
-			"SELECT key, value FROM settings WHERE setting=? ORDER BY key",
-			[CITATION_MACRO_SETTING]
-		);
-		let definitions = [];
-		for (let row of rows) {
-			if (row.key == CITATION_MACRO_SEEDED_KEY) {
-				continue;
-			}
-			try {
-				let definition = normalizeMacroDefinition(JSON.parse(row.value));
-				if (includeDisabled || definition.enabled) {
-					definitions.push(definition);
+		await this._ensureUpToDate();
+		if (!this._definitions) {
+			let rows = await Zotero.DB.queryAsync(
+				"SELECT key, value FROM settings WHERE setting=? ORDER BY key",
+				[CITATION_MACRO_SETTING]
+			);
+			let definitions = [];
+			for (let row of rows) {
+				if (row.key == CITATION_MACRO_SCHEMA_KEY) {
+					continue;
+				}
+				try {
+					definitions.push(normalizeMacroDefinition(JSON.parse(row.value)));
+				}
+				catch (e) {
+					Zotero.logError(e);
 				}
 			}
-			catch (e) {
-				Zotero.logError(e);
-			}
+			definitions.sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
+			this._definitions = definitions;
 		}
-		return sortMacroDefinitions(definitions);
+		return this._definitions
+			.filter(definition => includeDisabled || definition.enabled)
+			.map(definition => JSON.parse(JSON.stringify(definition)));
 	},
 
-	async saveDefinition(definition) {
+	/**
+	 * @param definition Macro definition to save
+	 * @param originalID When saving under a changed ID, the previously stored ID,
+	 *     so the old row is removed instead of leaving a duplicate
+	 */
+	async saveDefinition(definition, { originalID = null } = {}) {
+		await this._ensureUpToDate();
 		let normalized = normalizeMacroDefinition(definition);
+		normalized.itemType = this._canonicalizeItemType(normalized.itemType) || normalized.itemType;
 		let errors = this.validateDefinition(normalized);
 		if (errors.length) {
 			throw new Error(errors.join("\n"));
 		}
-		await this._saveDefinitionRow(normalized);
+		await Zotero.DB.executeTransaction(async () => {
+			if (originalID && originalID != normalized.id) {
+				await Zotero.DB.queryAsync(
+					"DELETE FROM settings WHERE setting=? AND key=?",
+					[CITATION_MACRO_SETTING, originalID]
+				);
+			}
+			await this._saveDefinitionRow(normalized);
+		});
+		this._definitions = null;
 		return normalized;
 	},
 
@@ -86,9 +128,11 @@ export const CitateCitationMacros = {
 			"DELETE FROM settings WHERE setting=? AND key=?",
 			[CITATION_MACRO_SETTING, id]
 		);
+		this._definitions = null;
 	},
 
 	async importDefinitions(definitions, { replace = false } = {}) {
+		await this._ensureUpToDate();
 		if (!Array.isArray(definitions)) {
 			definitions = [definitions];
 		}
@@ -98,6 +142,7 @@ export const CitateCitationMacros = {
 		let normalizedDefinitions = [];
 		for (let definition of definitions) {
 			let normalized = normalizeMacroDefinition(definition);
+			normalized.itemType = this._canonicalizeItemType(normalized.itemType) || normalized.itemType;
 			let errors = this.validateDefinition(normalized);
 			if (errors.length) {
 				throw new Error(`Macro '${normalized.id || "(unknown)"}' is invalid:\n${errors.join("\n")}`);
@@ -115,11 +160,9 @@ export const CitateCitationMacros = {
 			for (let definition of normalizedDefinitions) {
 				await this._saveDefinitionRow(definition);
 			}
-			await Zotero.DB.queryAsync(
-				"REPLACE INTO settings (setting, key, value) VALUES (?, ?, ?)",
-				[CITATION_MACRO_SETTING, CITATION_MACRO_SEEDED_KEY, "1"]
-			);
+			await this._writeSchemaVersion();
 		});
+		this._definitions = null;
 		return normalizedDefinitions;
 	},
 
@@ -132,11 +175,10 @@ export const CitateCitationMacros = {
 			for (let definition of DEFAULT_CITATION_MACROS) {
 				await this._saveDefinitionRow(definition);
 			}
-			await Zotero.DB.queryAsync(
-				"REPLACE INTO settings (setting, key, value) VALUES (?, ?, ?)",
-				[CITATION_MACRO_SETTING, CITATION_MACRO_SEEDED_KEY, "1"]
-			);
+			await this._writeSchemaVersion();
 		});
+		this._upToDate = true;
+		this._definitions = null;
 	},
 
 	looksLikeInput(input) {
@@ -144,7 +186,11 @@ export const CitateCitationMacros = {
 	},
 
 	async matchInput(input, options = {}) {
-		return matchMacroInput(await this.getDefinitions({ includeDisabled: false }), input, options);
+		let definitions = await this.getDefinitions({ includeDisabled: false });
+		return matchMacroInput(definitions, input, {
+			...options,
+			cslTypeMap: Zotero.Schema.CSL_TYPE_MAPPINGS
+		});
 	},
 
 	validateDefinition(definition) {
@@ -158,14 +204,17 @@ export const CitateCitationMacros = {
 		}
 
 		let itemTypeID = this._getItemTypeID(normalized.itemType);
-		if (!itemTypeID) {
+		if (normalized.itemType && !itemTypeID) {
 			errors.push(`Unknown item type '${normalized.itemType}'.`);
 		}
-		else {
-			for (let field of Object.keys(normalized.fields || {})) {
-				if (CORE_FIELD_NAMES.has(field)) {
-					continue;
+		else if (itemTypeID) {
+			let mappedFields = Object.keys(normalized.fixedFields);
+			for (let capture of ["before", "after"]) {
+				if (normalized[capture]) {
+					mappedFields.push(normalized[capture].field);
 				}
+			}
+			for (let field of mappedFields) {
 				if (!this._fieldIsValidForType(field, itemTypeID)) {
 					errors.push(`Field '${field}' is not valid for item type '${normalized.itemType}'.`);
 				}
@@ -178,16 +227,18 @@ export const CitateCitationMacros = {
 		let itemTypeID = this._getItemTypeID(itemType);
 		let fields = [];
 		for (let [cslField, zoteroFields] of this._getCSLFieldMappings()) {
-			let validZoteroFields = !itemTypeID ? zoteroFields : zoteroFields.filter(field => {
-				let fieldID = Zotero.ItemFields.getID(field);
-				if (!fieldID) {
-					return false;
-				}
-				if (Zotero.ItemFields.isBaseField(fieldID)) {
-					fieldID = Zotero.ItemFields.getFieldIDFromTypeAndBase(itemTypeID, fieldID);
-				}
-				return fieldID && Zotero.ItemFields.isValidForType(fieldID, itemTypeID);
-			});
+			let validZoteroFields = !itemTypeID
+				? zoteroFields
+				: zoteroFields.filter((field) => {
+					let fieldID = Zotero.ItemFields.getID(field);
+					if (!fieldID) {
+						return false;
+					}
+					if (Zotero.ItemFields.isBaseField(fieldID)) {
+						fieldID = Zotero.ItemFields.getFieldIDFromTypeAndBase(itemTypeID, fieldID);
+					}
+					return fieldID && Zotero.ItemFields.isValidForType(fieldID, itemTypeID);
+				});
 			if (validZoteroFields.length) {
 				fields.push({
 					cslField,
@@ -199,16 +250,20 @@ export const CitateCitationMacros = {
 		return fields;
 	},
 
-	_getItemTypeID(itemType) {
+	_canonicalizeItemType(itemType) {
 		if (!itemType) {
 			return false;
 		}
-		let itemTypeID = Zotero.ItemTypes.getID(itemType);
-		if (itemTypeID) {
-			return itemTypeID;
+		if (Zotero.ItemTypes.getID(itemType)) {
+			return itemType;
 		}
 		let zoteroTypes = Zotero.Schema.CSL_TYPE_MAPPINGS_REVERSE[itemType];
-		return zoteroTypes?.length ? Zotero.ItemTypes.getID(zoteroTypes[0]) : false;
+		return zoteroTypes?.length ? zoteroTypes[0] : false;
+	},
+
+	_getItemTypeID(itemType) {
+		let canonical = this._canonicalizeItemType(itemType);
+		return canonical ? Zotero.ItemTypes.getID(canonical) : false;
 	},
 
 	_fieldIsValidForType(cslField, itemTypeID) {
@@ -249,6 +304,13 @@ export const CitateCitationMacros = {
 		await Zotero.DB.queryAsync(
 			"REPLACE INTO settings (setting, key, value) VALUES (?, ?, ?)",
 			[CITATION_MACRO_SETTING, normalized.id, JSON.stringify(normalized, null, 2)]
+		);
+	},
+
+	async _writeSchemaVersion() {
+		await Zotero.DB.queryAsync(
+			"REPLACE INTO settings (setting, key, value) VALUES (?, ?, ?)",
+			[CITATION_MACRO_SETTING, CITATION_MACRO_SCHEMA_KEY, String(CITATION_MACRO_SCHEMA_VERSION)]
 		);
 	}
 };

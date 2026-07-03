@@ -67,7 +67,13 @@ Zotero.CollectionTreeRow.prototype.__defineGetter__('id', function () {
 			
 		case 'trash':
 			return 'T' + this.ref.libraryID;
-		
+
+		case 'workspace':
+			return 'W' + this.ref.id;
+
+		case 'workspaceItems':
+			return 'WI' + this.ref.libraryID;
+
 		case 'feeds':
 			return 'F1';
 		
@@ -163,8 +169,20 @@ Zotero.CollectionTreeRow.prototype.isShare = function ()
 	return this.type == 'share';
 }
 
+// An aggregated Citate workspace row (selected from the Workspaces pane).
+// ref: { libraryID, id (node ID), name, collectionIDs }
+Zotero.CollectionTreeRow.prototype.isWorkspace = function () {
+	return this.type == 'workspace';
+}
+
+// The "Workspace Items" section of the collection tree, which contains
+// workspace container collections. ref: { libraryID }
+Zotero.CollectionTreeRow.prototype.isWorkspaceItems = function () {
+	return this.type == 'workspaceItems';
+}
+
 Zotero.CollectionTreeRow.prototype.isContainer = function () {
-	return this.isLibrary(true) || this.isCollection() || this.isPublications() || this.isBucket() || this.isFeeds();
+	return this.isLibrary(true) || this.isCollection() || this.isPublications() || this.isBucket() || this.isFeeds() || this.isWorkspaceItems();
 }
 
 
@@ -252,7 +270,10 @@ Zotero.CollectionTreeRow.prototype.getName = function ()
 		
 		case 'trash':
 			return Zotero.getString('pane.collections.trash');
-		
+
+		case 'workspaceItems':
+			return Zotero.getString('pane.collections.workspaceItems');
+
 		case 'header':
 			return this.ref.label;
 		
@@ -270,6 +291,9 @@ Zotero.CollectionTreeRow.prototype.getChildren = function () {
 	}
 	else if (this.isCollection()) {
 		return Zotero.Collections.getByParent(this.ref.id);
+	}
+	else if (this.isWorkspaceItems()) {
+		return Zotero.Workspaces.getContainerCollections();
 	}
 	else if (this.isFeeds()) {
 		return Zotero.Feeds.getAll().sort((a, b) => Zotero.localeCompare(a.name, b.name));
@@ -342,13 +366,18 @@ Zotero.CollectionTreeRow.prototype.getSearchResults = async function (asTempTabl
 	}
 	
 	let results = Zotero.CollectionTreeCache.lastResults;
-	if (!options.ignoreJurisdictionFilter && this.hasJurisdictionFilter()) {
-		results = await this._applyJurisdictionFilter(results);
+	if (!options.ignoreJurisdictionFilter) {
+		if (this.hasJurisdictionFilter()) {
+			results = await this._applyJurisdictionFilter(results);
+		}
+		if (this.hasItemTypeFilter()) {
+			results = await this._applyItemTypeFilter(results);
+		}
 	}
-	
+
 	if(asTempTable) {
-		if (!options.ignoreJurisdictionFilter && this.hasJurisdictionFilter()) {
-			let key = this.getJurisdictionFilterKey();
+		if (!options.ignoreJurisdictionFilter && this.hasItemFilters()) {
+			let key = this.getItemFilterKey();
 			if (Zotero.CollectionTreeCache.lastJurisdictionFilterTempTableKey != key) {
 				if (Zotero.CollectionTreeCache.lastJurisdictionFilterTempTable) {
 					await Zotero.DB.queryAsync(
@@ -393,6 +422,46 @@ Zotero.CollectionTreeRow.prototype.hasJurisdictionFilter = function () {
 			|| (filter.courts && filter.courts.size)
 		)
 	);
+};
+
+Zotero.CollectionTreeRow.prototype.hasItemTypeFilter = function () {
+	let filter = this.itemTypeFilter;
+	return !!(filter && filter.itemTypeIDs && filter.itemTypeIDs.size);
+};
+
+Zotero.CollectionTreeRow.prototype.hasItemFilters = function () {
+	return this.hasJurisdictionFilter() || this.hasItemTypeFilter();
+};
+
+Zotero.CollectionTreeRow.prototype.getItemFilterKey = function () {
+	let itemTypeIDs = this.itemTypeFilter
+		? Array.from(this.itemTypeFilter.itemTypeIDs).sort((a, b) => a - b)
+		: [];
+	return JSON.stringify({
+		jurisdiction: this.getJurisdictionFilterKey(),
+		itemTypeIDs
+	});
+};
+
+Zotero.CollectionTreeRow.prototype._applyItemTypeFilter = async function (ids) {
+	if (!ids.length) {
+		return [];
+	}
+
+	let itemTypeIDs = Array.from(this.itemTypeFilter.itemTypeIDs);
+	if (!itemTypeIDs.length) {
+		return ids;
+	}
+
+	let tmpTable = await Zotero.Search.idsToTempTable(ids);
+	try {
+		let sql = `SELECT I.itemID ${this._getJurisdictionFilterSubjectJoinSQL(tmpTable)} `
+			+ `WHERE JFS.itemTypeID IN (${itemTypeIDs.map(() => '?').join(', ')})`;
+		return await Zotero.DB.columnQueryAsync(sql, itemTypeIDs);
+	}
+	finally {
+		await Zotero.DB.queryAsync(`DROP TABLE IF EXISTS ${tmpTable}`, false, { noCache: true });
+	}
 };
 
 Zotero.CollectionTreeRow.prototype._getFieldSupportSubquery = function (fieldName) {
@@ -611,6 +680,28 @@ Zotero.CollectionTreeRow.prototype.getSearchObject = async function () {
 			// Allow tag selector to match child items in "Title, Creator, Year" mode
 			includeScopeChildren = true;
 		}
+		else if (this.isWorkspace() || this.isWorkspaceItems()) {
+			// Union of all member collections. Descendant collections are
+			// already enumerated in collectionIDs, so no 'recursive' condition
+			// — workspace views always aggregate their whole subtree,
+			// independent of the recursiveCollections pref
+			let collectionIDs = this.isWorkspace()
+				? this.ref.collectionIDs || []
+				: Zotero.Workspaces.getAllMemberCollectionIDs();
+			s.addCondition('noChildren', 'true');
+			if (collectionIDs.length) {
+				s.addCondition('joinMode', 'any');
+				for (let collectionID of collectionIDs) {
+					s.addCondition('collectionID', 'is', collectionID);
+				}
+			}
+			else {
+				// No member collections — match nothing
+				s.addCondition('itemID', 'is', 0);
+			}
+			// Allow tag selector to match child items in "Title, Creator, Year" mode
+			includeScopeChildren = true;
+		}
 		else if (this.isPublications()) {
 			s.addCondition('publications', 'true');
 		}
@@ -738,6 +829,21 @@ Zotero.CollectionTreeRow.prototype.getJurisdictionFilterData = async function ()
 	};
 };
 
+Zotero.CollectionTreeRow.prototype.getItemTypeFilterData = async function () {
+	switch (this.type) {
+		case 'share':
+		case 'bucket':
+		case 'feeds':
+			return { itemTypeIDs: [] };
+	}
+
+	let tmpTable = await this.getSearchResults(true, { ignoreJurisdictionFilter: true });
+	let itemTypeIDs = await Zotero.DB.columnQueryAsync(
+		`SELECT DISTINCT JFS.itemTypeID ${this._getJurisdictionFilterSubjectJoinSQL(tmpTable)}`
+	);
+	return { itemTypeIDs };
+};
+
 
 Zotero.CollectionTreeRow.prototype.setSearch = function (searchText, mode = null) {
 	Zotero.CollectionTreeCache.clear();
@@ -757,6 +863,13 @@ Zotero.CollectionTreeRow.prototype.setJurisdictionFilter = function (filter) {
 		jurisdictions: new Set(filter?.jurisdictions || []),
 		courts: new Set(filter?.courts || []),
 		includeMissingFields: filter?.includeMissingFields !== false
+	};
+}
+
+Zotero.CollectionTreeRow.prototype.setItemTypeFilter = function (filter) {
+	Zotero.CollectionTreeCache.clear();
+	this.itemTypeFilter = {
+		itemTypeIDs: new Set(filter?.itemTypeIDs || [])
 	};
 }
 
@@ -781,7 +894,7 @@ Zotero.CollectionTreeRow.prototype.isSearchMode = function () {
 		return true;
 	}
 	
-	if (this.hasJurisdictionFilter()) {
+	if (this.hasItemFilters()) {
 		return true;
 	}
 }
@@ -790,12 +903,12 @@ Zotero.CollectionTreeRow.prototype.hasActiveItemFilter = function () {
 	if (this.searchText != '') {
 		return true;
 	}
-	
+
 	if (this.tags && this.tags.size) {
 		return true;
 	}
-	
-	return this.hasJurisdictionFilter();
+
+	return this.hasItemFilters();
 }
 
 Zotero.CollectionTreeRow.prototype.isSortable = function () {

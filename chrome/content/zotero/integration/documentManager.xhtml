@@ -1,26 +1,26 @@
 <?xml version="1.0"?>
 <!--
     ***** BEGIN LICENSE BLOCK *****
-    
+
     Copyright © 2026 Corporation for Digital Scholarship
                      Vienna, Virginia, USA
 					http://zotero.org
-    
+
     This file is part of Zotero.
-    
+
     Zotero is free software: you can redistribute it and/or modify
     it under the terms of the GNU Affero General Public License as published by
     the Free Software Foundation, either version 3 of the License, or
     (at your option) any later version.
-    
+
     Zotero is distributed in the hope that it will be useful,
     but WITHOUT ANY WARRANTY; without even the implied warranty of
     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
     GNU Affero General Public License for more details.
-    
+
     You should have received a copy of the GNU Affero General Public License
     along with Zotero.  If not, see <http://www.gnu.org/licenses/>.
-    
+
     ***** END LICENSE BLOCK *****
 -->
 <?xml-stylesheet href="chrome://global/skin/" type="text/css"?>
@@ -29,14 +29,13 @@
 <?xml-stylesheet href="chrome://zotero-platform/content/overlay.css" type="text/css"?>
 <?xml-stylesheet href="chrome://zotero-platform/content/zotero.css"?>
 <?xml-stylesheet href="chrome://zotero/skin/bibliography.css"?>
-<?xml-stylesheet href="chrome://zotero/skin/integration.css" type="text/css"?>
 <!DOCTYPE window SYSTEM "chrome://zotero/locale/zotero.dtd">
 
 <window
 	xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
 	xmlns:html="http://www.w3.org/1999/xhtml"
 	id="integration-document-manager"
-	class="bibliography-window"
+	class="document-manager-window"
 	orient="vertical"
 	persist="screenX screenY width height sizemode"
 	data-l10n-id="integration-documentManager-window"
@@ -54,6 +53,7 @@
 		Services.scriptloader.loadSubScript('chrome://zotero/content/elements/styleConfigurator.js', this);
 		Services.scriptloader.loadSubScript("chrome://zotero/content/bibliography.js", this);
 		Services.scriptloader.loadSubScript("chrome://zotero/content/integration/citationExplorer.js", this);
+		Services.scriptloader.loadSubScript("chrome://zotero/content/integration/documentAuthorities.js", this);
 		Services.scriptloader.loadSubScript("chrome://zotero/content/integration/documentManager.js", this);
 	</script>
 	<linkset>
@@ -64,111 +64,128 @@
 
 	<tabbox id="document-manager-tabs" flex="1">
 		<tabs>
-			<tab id="document-manager-tab-citations" label="Citations"/>
-			<tab id="document-manager-tab-authorities" label="Authorities"/>
-			<tab id="document-manager-tab-preferences" label="Preferences"/>
+			<tab id="document-manager-tab-citations" data-l10n-id="integration-documentManager-tab-citations"/>
+			<tab id="document-manager-tab-authorities" data-l10n-id="integration-documentManager-tab-authorities"/>
+			<tab id="document-manager-tab-preferences" data-l10n-id="integration-documentManager-tab-preferences"/>
 		</tabs>
 		<tabpanels id="document-manager-tabpanels" flex="1">
 			<tabpanel id="document-manager-citations-panel" orient="vertical">
-				<vbox id="document-manager-citations-root" class="xul-border-div document-manager-citations" flex="1">
-					<hbox flex="1">
-						<vbox flex="1">
-							<html:div id="citations-label">Citations</html:div>
-							<vbox class="panel" style="border-right: none" flex="1">
-								<search-textbox id="citation-search" class="search-box" timeout="250" oncommand="ZoteroDocumentCitations.onCitationFilter()" dir="reverse"/>
-								<hbox id="citation-list-container" class="virtualized-table-container" flex="1">
-									<html:div id="citation-list"></html:div>
-								</hbox>
-								<hbox class="button-container">
-									<html:input type="button" id="button-show-in-document" value="Show in Document"/>
-									<html:input type="button" id="button-edit-citation" value="Edit Citation"/>
-								</hbox>
-							</vbox>
-						</vbox>
-						<splitter/>
-						<vbox flex="1">
-							<tabbox id="document-manager-item-tabs" onselect="ZoteroDocumentCitations.onSelectTab(this.selectedIndex)">
-								<tabs>
-									<tab id="tab-cited-items" label="Cited Items"/>
-									<tab id="tab-uncited-items" label="Uncited Items"/>
-								</tabs>
-								<tabpanels hidden="true"><tabpanel/><tabpanel/></tabpanels>
-							</tabbox>
-							<vbox id="items-panel" class="panel" flex="1">
-								<hbox id="item-list-container" class="virtualized-table-container" flex="1">
-									<html:div id="item-list"></html:div>
-								</hbox>
-								<hbox id="item-hereinafter-row" align="center">
-									<html:label id="item-hereinafter-label" for="item-hereinafter-editor">Hereinafter</html:label>
-									<html:iframe id="item-hereinafter-editor" src="hereinafterEditor.html"
-										flex="1" type="content" remote="false" maychangeremoteness="false"/>
-								</hbox>
-								<hbox class="button-container">
-									<html:input type="button" id="button-show-in-zotero" value="Show in Zotero"/>
-									<html:input type="button" id="button-abbreviations" value="Abbreviations..."/>
-									<html:input type="button" id="button-relink-item" value="Relink Item" hidden="true"/>
-									<html:button is="split-menu-button" id="button-addTo-library"
-												 onclick="ZoteroDocumentCitations.addToLibraryAndLink()"
-												 popup="item-addTo-menu" style="display: none"/>
-									<popupset>
-										<menupopup id="item-addTo-menu" onpopupshowing="ZoteroDocumentCitations.buildAddToLibraryContextMenu(event);"/>
-									</popupset>
-								</hbox>
-							</vbox>
-						</vbox>
-					</hbox>
-				</vbox>
+				<hbox id="document-manager-citations-layout" flex="1">
+					<vbox id="citations-pane" class="dm-pane" flex="1">
+						<html:div class="dm-pane-header" data-l10n-id="integration-documentManager-citations-header"></html:div>
+						<search-textbox id="citation-search" class="dm-search" timeout="250"
+							data-l10n-id="integration-documentManager-citations-search"
+							data-l10n-attrs="placeholder" dir="reverse"/>
+						<hbox id="citation-list-container" class="dm-list-container virtualized-table-container" flex="1">
+							<html:div id="citation-list"></html:div>
+						</hbox>
+						<hbox class="dm-button-row">
+							<button id="button-show-in-document" data-l10n-id="integration-documentManager-show-in-document"/>
+							<button id="button-edit-citation" data-l10n-id="integration-documentManager-edit-citation"/>
+						</hbox>
+					</vbox>
+					<splitter class="dm-splitter"/>
+					<vbox id="items-pane" class="dm-pane" flex="1">
+						<hbox id="item-scope-control" class="dm-segmented-control" role="tablist">
+							<button id="segment-cited-items" class="dm-segment" selected="true" role="tab"
+								data-l10n-id="integration-documentManager-cited-items"/>
+							<button id="segment-uncited-items" class="dm-segment" role="tab"
+								data-l10n-id="integration-documentManager-uncited-items"/>
+						</hbox>
+						<hbox id="item-list-container" class="dm-list-container virtualized-table-container" flex="1">
+							<html:div id="item-list"></html:div>
+						</hbox>
+						<hbox id="item-hereinafter-row" align="center">
+							<html:label id="item-hereinafter-label" for="item-hereinafter-editor"
+								data-l10n-id="integration-documentManager-hereinafter"></html:label>
+							<html:iframe id="item-hereinafter-editor" src="hereinafterEditor.html"
+								flex="1" type="content" remote="false" maychangeremoteness="false"/>
+						</hbox>
+						<hbox class="dm-button-row">
+							<button id="button-show-in-zotero" data-l10n-id="integration-documentManager-show-in-zotero"/>
+							<button id="button-abbreviations" data-l10n-id="integration-documentManager-abbreviations"/>
+							<button id="button-relink-item" hidden="true" data-l10n-id="integration-documentManager-relink-item"/>
+							<html:button is="split-menu-button" id="button-addTo-library" hidden="true"
+										 onclick="ZoteroDocumentCitations.addToLibraryAndLink()"
+										 popup="item-addTo-menu"/>
+							<popupset>
+								<menupopup id="item-addTo-menu" onpopupshowing="ZoteroDocumentCitations.buildAddToLibraryContextMenu(event);"/>
+							</popupset>
+						</hbox>
+					</vbox>
+				</hbox>
 			</tabpanel>
 			<tabpanel id="document-manager-authorities-panel" orient="vertical">
-				<vbox id="document-manager-authorities-content" class="document-manager-authorities" flex="1">
+				<vbox id="document-manager-authorities-layout" flex="1">
 					<hbox id="authority-toolbar" align="center">
-						<checkbox id="tableOfAuthorities" class="advanced-checkbox" data-l10n-id="integration-prefs-tableOfAuthorities" native="true"/>
+						<checkbox id="tableOfAuthorities" data-l10n-id="integration-prefs-tableOfAuthorities" native="true"/>
 						<spacer flex="1"/>
-						<button id="button-insert-table-of-authorities" label="Insert Table of Authorities"/>
-						<button id="button-insert-bibliography" label="Insert Bibliography"/>
+						<button id="button-insert-table-of-authorities" data-l10n-id="integration-documentManager-insert-toa"/>
+						<button id="button-insert-bibliography" data-l10n-id="integration-documentManager-insert-bibliography"/>
 					</hbox>
 					<hbox id="authority-layout" flex="1">
-						<vbox id="authority-source-pane" class="panel" flex="1">
-							<html:div id="authority-source-label">Sources</html:div>
-							<search-textbox id="authority-source-search" class="search-box" timeout="250"/>
-							<vbox class="authority-scroll-container" flex="1">
-								<html:div id="authority-source-list"></html:div>
+						<vbox id="authority-source-pane" class="dm-pane" flex="1">
+							<html:div class="dm-pane-header" data-l10n-id="integration-authorities-sources"></html:div>
+							<search-textbox id="authority-source-search" class="dm-search" timeout="250"
+								data-l10n-id="integration-authorities-search"
+								data-l10n-attrs="placeholder"/>
+							<vbox class="dm-scroll-container" flex="1">
+								<html:div id="authority-source-list" class="dm-list" role="listbox" tabindex="0"
+									data-l10n-id="integration-authorities-source-list"
+									data-l10n-attrs="aria-label"></html:div>
 							</vbox>
 						</vbox>
-						<splitter/>
-						<vbox id="authority-detail-pane" class="panel" flex="2">
-							<html:div id="authority-detail-title"></html:div>
+						<splitter class="dm-splitter"/>
+						<vbox id="authority-detail-pane" class="dm-pane" flex="2">
+							<html:div id="authority-detail-title" class="dm-pane-header"></html:div>
 							<hbox id="authority-source-controls" align="center">
-								<checkbox id="authority-source-suppressed" native="true" label="Suppress"/>
-								<html:label for="authority-source-category">Category</html:label>
-								<html:input id="authority-source-category" class="html-input" type="text" inputmode="numeric"/>
-								<html:button id="authority-clear-source" type="button">Use Defaults</html:button>
+								<checkbox id="authority-source-suppressed" native="true"
+									data-l10n-id="integration-authorities-suppress"/>
+								<label data-l10n-id="integration-authorities-category" control="authority-source-category"/>
+								<menulist id="authority-source-category" native="true">
+									<menupopup/>
+								</menulist>
+								<spacer flex="1"/>
+								<button id="authority-clear-source" data-l10n-id="integration-authorities-use-defaults"/>
 							</hbox>
-							<vbox class="authority-scroll-container" flex="1">
-								<html:div id="authority-entry-list"></html:div>
+							<vbox class="dm-scroll-container" flex="1">
+								<html:div id="authority-entry-list" class="dm-list" role="listbox" tabindex="0"
+									data-l10n-id="integration-authorities-entry-list"
+									data-l10n-attrs="aria-label"></html:div>
 							</vbox>
-							<hbox id="authority-entry-buttons">
-								<html:button id="authority-add-default" type="button">Add Default</html:button>
-								<html:button id="authority-add-range" type="button" hidden="true">Split Authorities</html:button>
+							<hbox class="dm-button-row">
+								<button id="authority-add-default" data-l10n-id="integration-authorities-add-entry"/>
+								<button id="authority-add-range" hidden="true" data-l10n-id="integration-authorities-split"/>
 							</hbox>
 							<vbox id="authority-selected-entry" hidden="true">
-								<html:label for="authority-entry-short">Short</html:label>
+								<label data-l10n-id="integration-authorities-short" control="authority-entry-short"/>
 								<html:textarea id="authority-entry-short" class="html-input" rows="2"></html:textarea>
-								<html:label for="authority-entry-long">Long</html:label>
+								<label data-l10n-id="integration-authorities-long" control="authority-entry-long"/>
 								<html:textarea id="authority-entry-long" class="html-input" rows="3"></html:textarea>
 							</vbox>
 						</vbox>
 					</hbox>
-					<vbox id="authority-category-pane" class="panel" flex="1">
-						<html:div id="authority-category-label">Category Mappings</html:div>
-						<vbox class="authority-scroll-container" flex="1">
-							<html:div id="authority-category-overrides"></html:div>
+					<vbox class="dm-section" id="authority-category-section">
+						<hbox class="dm-section-header" align="center">
+							<html:span class="dm-twisty"></html:span>
+							<html:div class="dm-section-title" data-l10n-id="integration-authorities-category-mappings"></html:div>
+						</hbox>
+						<vbox class="dm-section-body">
+							<vbox class="dm-scroll-container">
+								<html:div id="authority-category-overrides"></html:div>
+							</vbox>
 						</vbox>
 					</vbox>
-					<vbox id="authority-collisions-pane" class="panel" flex="1">
-						<html:div id="authority-collisions-label">Collisions</html:div>
-						<vbox class="authority-scroll-container" flex="1">
-							<html:div id="authority-collisions-list"></html:div>
+					<vbox class="dm-section" id="authority-collisions-section">
+						<hbox class="dm-section-header" align="center">
+							<html:span class="dm-twisty"></html:span>
+							<html:div class="dm-section-title" data-l10n-id="integration-authorities-collisions"></html:div>
+							<html:span class="dm-section-badge" id="authority-collisions-badge" hidden="true"></html:span>
+						</hbox>
+						<vbox class="dm-section-body">
+							<vbox class="dm-scroll-container">
+								<html:div id="authority-collisions-list"></html:div>
+							</vbox>
 						</vbox>
 					</vbox>
 				</vbox>
@@ -183,6 +200,11 @@
 							<vbox id="automaticCitationUpdates-vbox">
 								<checkbox id="automaticCitationUpdates-checkbox" data-l10n-id="integration-prefs-automaticCitationUpdates" native="true"/>
 								<description class="row-description" data-l10n-id="integration-prefs-automaticCitationUpdates-description"></description>
+							</vbox>
+
+							<vbox id="disableIdCitations-vbox">
+								<checkbox id="disableIdCitations" data-l10n-id="integration-prefs-disableIdCitations" native="true"/>
+								<description class="row-description" data-l10n-id="integration-prefs-disableIdCitations-description"></description>
 							</vbox>
 
 							<hbox id="exportImport" hidden="true">

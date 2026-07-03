@@ -25,6 +25,7 @@
 
 Zotero.Attachments = new function () {
 	const { HiddenBrowser } = ChromeUtils.importESModule("chrome://zotero/content/HiddenBrowser.mjs");
+	const { CitateSemanticSnapshot } = ChromeUtils.importESModule("chrome://zotero/content/citateSemanticSnapshot.mjs");
 	const CITATE_RAW_HTML_ATTACHMENT_TITLE = '[Citate Debug] Raw Page HTML';
 	const CITATE_RAW_HTML_ATTACHMENT_FILENAME_PREFIX = 'citate-raw-page-html-';
 	
@@ -1147,7 +1148,9 @@ Zotero.Attachments = new function () {
 		Zotero.debug("Importing attachment item from Snapshot Content");
 
 		let url = options.url;
-		let snapshotContent = options.snapshotContent;
+		// Semantic snapshots carry schema markup only; embed the canonical
+		// core-owned stylesheet so the saved file is readable on its own
+		let snapshotContent = CitateSemanticSnapshot.embedCSSInSnapshotContent(options.snapshotContent);
 		let parentItemID = options.parentItemID;
 		let collections = options.collections;
 		let title = options.title;
@@ -1231,6 +1234,7 @@ Zotero.Attachments = new function () {
 		let nodes = doc.querySelectorAll('[data-citate-annotation]');
 		if (!nodes.length) return;
 
+		let sortIndexes = _getCitateSnapshotSortIndexes(doc, nodes);
 		let annotationSaveOptions = Object.assign({}, saveOptions, { skipSelect: true });
 		for (let node of nodes) {
 			let encoded = node.getAttribute('data-citate-annotation');
@@ -1247,10 +1251,47 @@ Zotero.Attachments = new function () {
 				Zotero.debug("Skipping incomplete Citate snapshot annotation metadata", 2);
 				continue;
 			}
+			// Translator sortIndexes are creation-order counters; replace with the
+			// document-position value the reader would generate for the same range
+			if (sortIndexes.has(node)) {
+				json.sortIndex = sortIndexes.get(node);
+			}
 			json.key = Zotero.DataObjectUtilities.generateKey();
 			json.isExternal = false;
 			await Zotero.Annotations.saveFromJSON(attachmentItem, json, annotationSaveOptions);
 		}
+	}
+
+	/**
+	 * Compute reader-compatible snapshot sortIndexes for annotation anchor nodes:
+	 * the number of trimmed characters in body text nodes before each anchor,
+	 * as in reader/src/dom/snapshot/snapshot-view.ts _getSortIndex()
+	 *
+	 * @param {Document} doc
+	 * @param {NodeList} annotationNodes
+	 * @return {Map<Node, String>}
+	 */
+	function _getCitateSnapshotSortIndexes(doc, annotationNodes) {
+		const SORT_INDEX_LENGTH = 7;
+		let remaining = new Set(annotationNodes);
+		let sortIndexes = new Map();
+		let count = 0;
+		let iter = doc.createNodeIterator(doc.body, NodeFilter.SHOW_TEXT);
+		let textNode;
+		while (remaining.size && (textNode = iter.nextNode())) {
+			for (let node of remaining) {
+				if (node.contains(textNode)) {
+					let countString = String(count).padStart(SORT_INDEX_LENGTH, '0');
+					if (countString.length > SORT_INDEX_LENGTH) {
+						countString = countString.substring(0, SORT_INDEX_LENGTH);
+					}
+					sortIndexes.set(node, countString);
+					remaining.delete(node);
+				}
+			}
+			count += textNode.nodeValue.trim().length;
+		}
+		return sortIndexes;
 	}
 
 

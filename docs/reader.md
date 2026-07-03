@@ -66,6 +66,30 @@ Expected behavior:
 - PDF, EPUB, and media attachments still use Zotero's existing cold/discard
   preview paths outside the item reading pane.
 
+## Semantic Snapshot Support
+
+Date: 2026-07-02
+
+`reader/src/dom/snapshot/snapshot-view.ts` understands the semantic snapshot
+schema documented in `docs/semantic-snapshots.md`:
+
+- Semantic snapshot detection accepts the current `citate-semantic-snapshot`
+  body marker plus legacy `juris-lit-semantic-snapshot` and `westlaw-snapshot`
+  markers.
+- The annotation-gated search context keeps blocks inside
+  `data-citate-never-collapse` (or legacy `data-juris-lit-never-collapse`)
+  sections, honors `.subdocument` beside legacy `.opinion` scoping, and reads
+  both `data-citate-condensed-head` and legacy `data-juris-lit-condensed-head`.
+- Block indentation for indent-ancestor retention reads semantic nesting
+  levels (`data-citate-nesting-level`, legacy `data-juris-lit-nesting-level`,
+  or `nestingLevel-N` classes) before falling back to computed padding.
+- `setAnnotations()` refreshes the annotation overlay for semantic snapshots on
+  the next two animation frames so annotation rects settle after content
+  changes (ported from the semantic-web-snapshots branch).
+
+The reader ships no semantic snapshot CSS: Zotero core injects the canonical
+stylesheet into the snapshot document at render time.
+
 ## Build Invalidation
 
 `js-build/reader.js` includes dirty `reader` submodule state in its build

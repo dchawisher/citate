@@ -25,24 +25,19 @@
 
 'use strict';
 
+//
+// Workspaces pane — a view over the Zotero.Workspaces model. All data and
+// persistence live in chrome/content/zotero/xpcom/workspaces.js; this file
+// only renders the node tree and translates user gestures into model calls.
+//
 (function () {
 const React = require('react');
 const ReactDOM = require('react-dom');
 const PropTypes = require('prop-types');
 const { CSSIcon } = require('components/icons');
 
-const PREF_KEY = 'citate.workspaces';
-const LEGACY_SETTINGS_SETTING = 'citateWorkspaces';
-const LEGACY_SETTINGS_KEY = 'tree';
 const WORKSPACE_NODE_TYPE = 'zotero/workspace-node';
-
-function cloneNodes(nodes) {
-	return JSON.parse(JSON.stringify(nodes || []));
-}
-
-function makeID(prefix) {
-	return prefix + '-' + Date.now().toString(36) + '-' + Math.floor(Math.random() * 100000).toString(36);
-}
+const COLLAPSED_PREF_KEY = 'citate.workspaces.collapsedNodes';
 
 function getNodeLabel(node) {
 	if (node.type == 'collection') {
@@ -61,20 +56,6 @@ function promptForName(title, message, defaultName) {
 	return value.value.trim();
 }
 
-function removeNode(nodes, nodeID) {
-	for (let i = 0; i < nodes.length; i++) {
-		let node = nodes[i];
-		if (node.id == nodeID) {
-			return nodes.splice(i, 1)[0];
-		}
-		let child = removeNode(node.children || [], nodeID);
-		if (child) {
-			return child;
-		}
-	}
-	return null;
-}
-
 function findNode(nodes, nodeID, parent = null) {
 	for (let node of nodes) {
 		if (node.id == nodeID) {
@@ -86,22 +67,6 @@ function findNode(nodes, nodeID, parent = null) {
 		}
 	}
 	return null;
-}
-
-function isDescendant(nodes, nodeID, possibleDescendantID) {
-	let found = findNode(nodes, nodeID);
-	if (!found) {
-		return false;
-	}
-	return !!findNode(found.node.children || [], possibleDescendantID);
-}
-
-function getTargetArray(nodes, parentID) {
-	if (!parentID) {
-		return nodes;
-	}
-	let found = findNode(nodes, parentID);
-	return found?.node.children || null;
 }
 
 function appendMenuItem(popup, label, command, options = {}) {
@@ -121,485 +86,144 @@ function appendMenuSeparator(popup) {
 	popup.appendChild(document.createXULElement('menuseparator'));
 }
 
-function collectionAndDescendantIDs(collectionID) {
-	let collection = Zotero.Collections.get(collectionID);
-	if (!collection) {
+function parseItemIDs(dataTransfer) {
+	let data = dataTransfer.getData('zotero/item');
+	if (!data) {
 		return [];
 	}
-	return [
-		collectionID,
-		...collection.getDescendents(false, 'collection').map(collection => collection.id)
-	];
+	return data.split(',').map(id => parseInt(id)).filter(id => !isNaN(id));
 }
 
-function collectNodeCollectionIDs(node, ids = new Set()) {
-	if (node.type == 'collection') {
-		for (let id of collectionAndDescendantIDs(node.collectionID)) {
-			ids.add(id);
-		}
-		return ids;
-	}
-	for (let child of node.children || []) {
-		collectNodeCollectionIDs(child, ids);
-	}
-	return ids;
-}
-
-function normalizeRows(nodes) {
-	return cloneNodes(nodes).filter((node) => {
-		if (!['workspace', 'folder', 'collection'].includes(node.type)) {
-			return false;
-		}
-		if (!node.id) {
-			node.id = makeID(node.type);
-		}
-		if (node.type == 'collection') {
-			node.collectionID = parseInt(node.collectionID);
-			if (!Zotero.Collections.get(node.collectionID)) {
-				return false;
-			}
-		}
-		if (node.type != 'collection') {
-			node.children = normalizeRows(node.children || []);
-		}
-		else {
-			delete node.children;
-		}
-		return true;
-	});
-}
-
-Zotero.WorkspaceTreeRow = class WorkspaceTreeRow {
-	constructor({ id, name, collectionIDs }) {
-		this.id = id;
-		this.name = name;
-		this.collectionIDs = collectionIDs;
-		this.type = 'workspace';
-		this.view = {};
-		this.visibilityGroup = 'default';
-		this.ref = { libraryID: Zotero.Libraries.userLibraryID };
-		this.editable = false;
-		this.searchText = '';
-		this.tags = new Set();
-	}
-	
-	getName() {
-		return this.name;
-	}
-	
-	isLibrary() {
-		return false;
-	}
-
-	isCollection() {
-		return false;
-	}
-
-	isSearch() {
-		return false;
-	}
-
-	isDuplicates() {
-		return false;
-	}
-
-	isUnfiled() {
-		return false;
-	}
-
-	isRecentlyRead() {
-		return false;
-	}
-
-	isRetracted() {
-		return false;
-	}
-
-	isTrash() {
-		return false;
-	}
-
-	isHeader() {
-		return false;
-	}
-
-	isPublications() {
-		return false;
-	}
-
-	isGroup() {
-		return false;
-	}
-
-	isFeed() {
-		return false;
-	}
-
-	isFeeds() {
-		return false;
-	}
-
-	isFeedsOrFeed() {
-		return false;
-	}
-
-	isSeparator() {
-		return false;
-	}
-
-	isBucket() {
-		return false;
-	}
-
-	isShare() {
-		return false;
-	}
-
-	isSortable() {
-		return true;
-	}
-	
-	hasJurisdictionFilter() {
-		return Zotero.CollectionTreeRow.prototype.hasJurisdictionFilter.call(this);
-	}
-	
-	setSearch(searchText, mode = null) {
-		Zotero.CollectionTreeCache.clear();
-		this.searchText = searchText;
-		this.searchMode = mode;
-	}
-	
-	setTags(tags) {
-		Zotero.CollectionTreeCache.clear();
-		this.tags = tags || new Set();
-	}
-	
-	setJurisdictionFilter(filter) {
-		Zotero.CollectionTreeRow.prototype.setJurisdictionFilter.call(this, filter);
-	}
-	
-	isSearchMode() {
-		return Zotero.CollectionTreeRow.prototype.isSearchMode.call(this);
-	}
-	
-	hasActiveItemFilter() {
-		return Zotero.CollectionTreeRow.prototype.hasActiveItemFilter.call(this);
-	}
-	
-	async getSearchResults(asTempTable, options = {}) {
-		let ids = [];
-		let seen = new Set();
-		for (let collectionID of this.collectionIDs) {
-			let collection = Zotero.Collections.get(collectionID);
-			if (!collection) {
-				continue;
-			}
-			let row = new Zotero.CollectionTreeRow({}, 'collection', collection);
-			row.searchText = this.searchText;
-			row.searchMode = this.searchMode;
-			row.tags = this.tags;
-			if (!options.ignoreJurisdictionFilter) {
-				row.jurisdictionFilter = this.jurisdictionFilter;
-			}
-			for (let id of await row.getSearchResults(false, options)) {
-				if (!seen.has(id)) {
-					seen.add(id);
-					ids.push(id);
-				}
-			}
-		}
-		if (asTempTable) {
-			return Zotero.Search.idsToTempTable(ids);
-		}
-		return ids;
-	}
-	
-	async getItems() {
-		let ids = await this.getSearchResults(false);
-		return ids.length ? Zotero.Items.getAsync(ids) : [];
-	}
-	
-	async getTags(types, tagIDs) {
-		let tmpTable = await this.getSearchResults(true);
-		try {
-			return Zotero.Tags.getAllWithin({ tmpTable, types, tagIDs });
-		}
-		finally {
-			await Zotero.DB.queryAsync(`DROP TABLE IF EXISTS ${tmpTable}`, false, { noCache: true });
-		}
-	}
-	
-	async getJurisdictionFilterData() {
-		let tmpTable = await this.getSearchResults(true, { ignoreJurisdictionFilter: true });
-		try {
-			let jurisdictionFieldID = Zotero.ItemFields.getID('jurisdiction');
-			let courtFieldID = Zotero.ItemFields.getID('court');
-			let rows = await Zotero.DB.queryAsync(
-				`SELECT DISTINCT JDV.value AS jurisdiction, CDV.value AS court
-				${Zotero.CollectionTreeRow.prototype._getJurisdictionFilterSubjectJoinSQL.call(this, tmpTable)}
-				LEFT JOIN itemData JD ON JD.itemID=JFS.itemID AND JD.fieldID=?
-				LEFT JOIN itemDataValues JDV ON JDV.valueID=JD.valueID
-				LEFT JOIN itemData CD ON CD.itemID=JFS.itemID AND CD.fieldID=?
-				LEFT JOIN itemDataValues CDV ON CDV.valueID=CD.valueID
-				WHERE JDV.value IS NOT NULL OR CDV.value IS NOT NULL`,
-				[jurisdictionFieldID, courtFieldID]
-			);
-			let jurisdictions = new Set();
-			let courts = new Set();
-			for (let row of rows) {
-				let jurisdiction = Zotero.Utilities.Item.normalizeJurisdiction(
-					row.jurisdiction,
-					{ silent: true }
-				);
-				if (jurisdiction) {
-					jurisdictions.add(jurisdiction);
-					let parts = jurisdiction.split(':');
-					while (parts.length > 1) {
-						parts.pop();
-						jurisdictions.add(parts.join(':'));
-					}
-				}
-				if (row.court && jurisdiction) {
-					let court = Zotero.Utilities.Item.normalizeCourt(
-						row.court,
-						jurisdiction,
-						{ silent: true }
-					);
-					if (court) {
-						courts.add(jurisdiction + "\t" + court);
-					}
-				}
-			}
-			return {
-				jurisdictions: Array.from(jurisdictions),
-				courts: Array.from(courts)
-			};
-		}
-		finally {
-			await Zotero.DB.queryAsync(`DROP TABLE IF EXISTS ${tmpTable}`, false, { noCache: true });
-		}
-	}
-};
-
-Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
+Zotero.WorkspacesPane = class WorkspacesPane extends React.PureComponent {
 	constructor(props) {
 		super(props);
-		this.collapsedRows = new Set();
+		try {
+			this.collapsedRows = new Set(JSON.parse(Zotero.Prefs.get(COLLAPSED_PREF_KEY) || '[]'));
+		}
+		catch (e) {
+			this.collapsedRows = new Set();
+		}
+		this._lastEmittedMemberIDs = null;
 		this.state = {
 			nodes: props.initialNodes,
 			selectedID: null,
 			dropTarget: null
 		};
 	}
-	
+
 	componentDidMount() {
-		this._notifierID = Zotero.Notifier.registerObserver(
-			this,
-			['collection'],
-			'workspacesContainer',
-			25
-		);
+		this._unobserve = Zotero.Workspaces.addObserver(() => this.handleModelChange());
 	}
-	
+
 	componentDidCatch(error, info) {
 		if (this._uninitialized) return;
-		Zotero.debug("WorkspacesContainer: React threw an error");
+		Zotero.debug("WorkspacesPane: React threw an error");
 		Zotero.logError(error);
 		Zotero.debug(info);
 		Zotero.crash();
 	}
-	
-	notify() {
-		this.setState({ nodes: normalizeRows(this.state.nodes) }, () => this.persist());
-	}
-	
-	static parseNodes(value) {
-		try {
-			return normalizeRows(JSON.parse(value || '[]'));
+
+	uninit() {
+		this._uninitialized = true;
+		if (this._unobserve) {
+			this._unobserve();
+			this._unobserve = null;
 		}
-		catch (e) {
-			Zotero.logError(e);
-			return [];
-		}
+		this._contextMenu?.remove();
+		this.props.root.unmount();
 	}
 
-	static nodesFromRows(rows) {
-		let entries = new Map();
-		for (let row of rows) {
-			let node = {
-				id: row.nodeID,
-				type: row.nodeType
-			};
-			if (node.type == 'collection') {
-				node.collectionID = row.collectionID;
-			}
-			else {
-				node.name = row.name || '';
-				node.children = [];
-			}
-			entries.set(row.nodeID, {
-				node,
-				parentID: row.parentNodeID
-			});
-		}
-
-		let nodes = [];
-		for (let row of rows) {
-			let entry = entries.get(row.nodeID);
-			let parent = entries.get(entry.parentID)?.node;
-			if (parent && parent.type != 'collection') {
-				parent.children.push(entry.node);
-			}
-			else {
-				nodes.push(entry.node);
-			}
-		}
-		return normalizeRows(nodes);
-	}
-
-	static async loadLegacyNodes() {
-		let storedValue;
-		try {
-			storedValue = await Zotero.DB.valueQueryAsync(
-				"SELECT value FROM settings WHERE setting=? AND key=?",
-				[LEGACY_SETTINGS_SETTING, LEGACY_SETTINGS_KEY]
-			);
-		}
-		catch (e) {
-			Zotero.logError(e);
-		}
-		if (storedValue !== false && storedValue !== null && typeof storedValue !== 'undefined') {
-			return {
-				nodes: this.parseNodes(storedValue),
-				found: true
-			};
-		}
-
-		let prefValue = Zotero.Prefs.get(PREF_KEY);
-		if (prefValue !== false && prefValue !== null && typeof prefValue !== 'undefined') {
-			return {
-				nodes: this.parseNodes(prefValue),
-				found: true
-			};
-		}
-		return { nodes: [], found: false };
-	}
-
-	static async loadNodes() {
-		let rows;
-		try {
-			rows = await Zotero.DB.queryAsync(
-				"SELECT N.nodeID, N.parentNodeID, N.nodeType, N.name, N.orderIndex, R.collectionID "
-				+ "FROM citateWorkspaceNodes N "
-				+ "LEFT JOIN citateWorkspaceCollectionRefs R USING (nodeID) "
-				+ "ORDER BY N.parentNodeID IS NOT NULL, N.parentNodeID, N.orderIndex, N.nodeID"
-			);
-		}
-		catch (e) {
-			Zotero.logError(e);
-			return (await this.loadLegacyNodes()).nodes;
-		}
-		if (rows.length) {
-			return this.nodesFromRows(rows);
-		}
-
-		let legacy = await this.loadLegacyNodes();
-		if (legacy.found) {
-			try {
-				await this.persistNodes(legacy.nodes);
-			}
-			catch (e) {
-				Zotero.logError(e);
-			}
-		}
-		return legacy.nodes;
-	}
-
-	static async persistNode(node, parentID, orderIndex) {
-		await Zotero.DB.queryAsync(
-			"INSERT INTO citateWorkspaceNodes "
-			+ "(nodeID, parentNodeID, nodeType, name, orderIndex) VALUES (?, ?, ?, ?, ?)",
-			[
-				node.id,
-				parentID,
-				node.type,
-				node.type == 'collection' ? null : node.name,
-				orderIndex
-			]
-		);
-		if (node.type == 'collection') {
-			await Zotero.DB.queryAsync(
-				"INSERT INTO citateWorkspaceCollectionRefs (nodeID, collectionID) VALUES (?, ?)",
-				[node.id, node.collectionID]
-			);
+	handleModelChange() {
+		if (this._uninitialized) {
 			return;
 		}
-		for (let i = 0; i < node.children.length; i++) {
-			await this.persistNode(node.children[i], node.id, i);
-		}
-	}
-
-	static async persistNodes(nodes) {
-		nodes = normalizeRows(nodes);
-		await Zotero.DB.executeTransaction(async () => {
-			await Zotero.DB.queryAsync("DELETE FROM citateWorkspaceCollectionRefs");
-			await Zotero.DB.queryAsync("DELETE FROM citateWorkspaceNodes");
-			for (let i = 0; i < nodes.length; i++) {
-				await this.persistNode(nodes[i], null, i);
-			}
-			await Zotero.DB.queryAsync(
-				"DELETE FROM settings WHERE setting=? AND key=?",
-				[LEGACY_SETTINGS_SETTING, LEGACY_SETTINGS_KEY]
-			);
-		});
-		Zotero.Prefs.clear(PREF_KEY);
-	}
-
-	async persist(nodes = this.state.nodes) {
-		try {
-			await this.constructor.persistNodes(nodes);
-		}
-		catch (e) {
-			Zotero.logError(e);
-		}
-	}
-	
-	setNodes(nodes, callback) {
-		nodes = normalizeRows(nodes);
+		let nodes = Zotero.Workspaces.getNodes();
 		this.setState({ nodes }, () => {
-			this.persist(nodes);
-			callback?.();
+			let selectedID = this.state.selectedID;
+			if (!selectedID || selectedID.startsWith('collection:')) {
+				return;
+			}
+			let found = findNode(nodes, selectedID);
+			if (!found) {
+				// Selected node is gone
+				this.setState({ selectedID: null });
+				this.props.onSelection(null);
+				return;
+			}
+			// If the selected node's membership changed (e.g. a collection was
+			// added to the workspace), re-emit so the items view updates
+			let memberIDs = Zotero.Workspaces.getMemberCollectionIDs(selectedID);
+			let key = memberIDs.slice().sort((a, b) => a - b).join(',');
+			if (this._lastEmittedMemberIDs !== null && key != this._lastEmittedMemberIDs) {
+				this.selectNode(found.node);
+			}
 		});
 	}
 
-	addVirtualCollection(parentID) {
-		let parent = parentID ? findNode(this.state.nodes, parentID)?.node : null;
-		let name = promptForName(
-			Zotero.getString('pane.workspaces.newFolder.title'),
-			Zotero.getString('pane.workspaces.newFolder.message'),
-			Zotero.getString('pane.workspaces.newFolder.default')
-		);
-		if (!name) {
+	saveCollapsedState() {
+		try {
+			Zotero.Prefs.set(COLLAPSED_PREF_KEY, JSON.stringify(Array.from(this.collapsedRows)));
+		}
+		catch (e) {
+			Zotero.logError(e);
+		}
+	}
+
+	//
+	// Selection
+	//
+	makeWorkspaceRow(node) {
+		let row = new Zotero.CollectionTreeRow({}, 'workspace', {
+			libraryID: Zotero.Libraries.userLibraryID,
+			id: node.id,
+			name: getNodeLabel(node),
+			collectionIDs: Zotero.Workspaces.getMemberCollectionIDs(node.id)
+		});
+		row.searchText = '';
+		row.tags = new Set();
+		return row;
+	}
+
+	selectNode = (node, collectionID = null) => {
+		// Collection rows show their items in place — the main collection
+		// tree's selection and expansion state are left alone
+		if (collectionID || node.type == 'collection') {
+			let realCollectionID = collectionID || node.collectionID;
+			let collection = Zotero.Collections.get(realCollectionID);
+			if (!collection) {
+				return;
+			}
+			this.setState({
+				selectedID: node ? node.id : 'collection:' + realCollectionID
+			});
+			this._lastEmittedMemberIDs = null;
+			let row = new Zotero.CollectionTreeRow({}, 'collection', collection);
+			row.searchText = '';
+			row.tags = new Set();
+			this.props.onSelection(row);
 			return;
 		}
-		let nodes = cloneNodes(this.state.nodes);
-		let collection = { id: makeID('folder'), type: 'folder', name, children: [] };
-		if (parent) {
-			let target = findNode(nodes, parent.id)?.node;
-			target.children = target.children || [];
-			target.children.push(collection);
-			this.collapsedRows.delete(target.id);
-		}
-		else {
-			nodes.push(collection);
-		}
-		if (!parent) {
-			collection.type = 'workspace';
-		}
-		this.setNodes(nodes);
+		this.setState({ selectedID: node.id });
+		let row = this.makeWorkspaceRow(node);
+		this._lastEmittedMemberIDs = row.ref.collectionIDs.slice().sort((a, b) => a - b).join(',');
+		this.props.onSelection(row);
+	};
+
+	clearSelection() {
+		this._lastEmittedMemberIDs = null;
+		this.setState({ selectedID: null });
 	}
-	
-	addWorkspace = () => {
+
+	showCollectionInLibrary(collectionID) {
+		this.setState({ selectedID: 'collection:' + collectionID });
+		this._lastEmittedMemberIDs = null;
+		this.props.onCollectionSelected(collectionID);
+	}
+
+	//
+	// Node actions (all mutate via the model)
+	//
+	addWorkspace = async () => {
 		let name = promptForName(
 			Zotero.getString('pane.workspaces.newWorkspace.title'),
 			Zotero.getString('pane.workspaces.newWorkspace.message'),
@@ -608,27 +232,77 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 		if (!name) {
 			return;
 		}
-		this.setNodes([
-			...this.state.nodes,
-			{ id: makeID('workspace'), type: 'workspace', name, children: [] }
-		]);
+		try {
+			await Zotero.Workspaces.createWorkspace(name);
+		}
+		catch (e) {
+			Zotero.logError(e);
+		}
 	};
-	
-	addFolder = () => {
-		let selected = findNode(this.state.nodes, this.state.selectedID);
+
+	getTargetParentNode() {
+		let selected = this.state.selectedID && !this.state.selectedID.startsWith('collection:')
+			? findNode(this.state.nodes, this.state.selectedID)
+			: null;
 		let parent = selected?.node;
 		if (!parent || parent.type == 'collection') {
 			parent = this.state.nodes[0];
 		}
+		return parent || null;
+	}
+
+	addCollection = async (parentNodeID = null) => {
+		let parent = parentNodeID
+			? findNode(this.state.nodes, parentNodeID)?.node
+			: this.getTargetParentNode();
 		if (!parent) {
-			this.addWorkspace();
+			await this.addWorkspace();
 			return;
 		}
-		this.addVirtualCollection(parent.id);
+		let name = promptForName(
+			Zotero.getString('pane.workspaces.newCollection.title'),
+			Zotero.getString('pane.workspaces.newCollection.message'),
+			Zotero.getString('pane.workspaces.newCollection.default')
+		);
+		if (!name) {
+			return;
+		}
+		try {
+			this.collapsedRows.delete(parent.id);
+			await Zotero.Workspaces.createCollection(parent.id, name);
+		}
+		catch (e) {
+			Zotero.logError(e);
+		}
 	};
-	
-	renameNode(node) {
-		if (!node || node.type == 'collection') {
+
+	addFolder = async (parentNodeID = null) => {
+		let parent = parentNodeID
+			? findNode(this.state.nodes, parentNodeID)?.node
+			: this.getTargetParentNode();
+		if (!parent) {
+			await this.addWorkspace();
+			return;
+		}
+		let name = promptForName(
+			Zotero.getString('pane.workspaces.newFolder.title'),
+			Zotero.getString('pane.workspaces.newFolder.message'),
+			Zotero.getString('pane.workspaces.newFolder.default')
+		);
+		if (!name) {
+			return;
+		}
+		try {
+			this.collapsedRows.delete(parent.id);
+			await Zotero.Workspaces.createFolder(parent.id, name);
+		}
+		catch (e) {
+			Zotero.logError(e);
+		}
+	};
+
+	renameNode = async (node) => {
+		if (!node || (node.type == 'collection' && !node.owned)) {
 			return;
 		}
 		let name = promptForName(
@@ -639,72 +313,88 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 		if (!name) {
 			return;
 		}
-		let nodes = cloneNodes(this.state.nodes);
-		let target = findNode(nodes, node.id)?.node;
-		target.name = name;
-		this.setNodes(nodes);
-	}
-	
+		try {
+			await Zotero.Workspaces.rename(node.id, name);
+		}
+		catch (e) {
+			Zotero.logError(e);
+		}
+	};
+
 	deleteSelected = () => {
+		if (!this.state.selectedID || this.state.selectedID.startsWith('collection:')) {
+			return;
+		}
 		let selected = findNode(this.state.nodes, this.state.selectedID);
 		if (!selected) {
 			return;
 		}
 		this.deleteNode(selected.node);
 	};
-	
-	deleteNode(node) {
-		let confirmed = Services.prompt.confirm(
-			window,
-			Zotero.getString('pane.workspaces.delete.title'),
-			Zotero.getString('pane.workspaces.delete.message', getNodeLabel(node))
-		);
-		if (!confirmed) {
-			return;
+
+	async deleteNode(node) {
+		let label = getNodeLabel(node);
+		let options = {};
+		if (Zotero.Workspaces.nodeHasOwnedCollections(node.id)) {
+			// Removing real collections: offer to keep them (as normal
+			// collections) or move them to the trash
+			let ps = Services.prompt;
+			let buttonFlags = ps.BUTTON_POS_0 * ps.BUTTON_TITLE_IS_STRING
+				+ ps.BUTTON_POS_1 * ps.BUTTON_TITLE_CANCEL
+				+ ps.BUTTON_POS_2 * ps.BUTTON_TITLE_IS_STRING;
+			let index = ps.confirmEx(
+				window,
+				Zotero.getString('pane.workspaces.delete.title'),
+				Zotero.getString('pane.workspaces.deleteOwned.message', label),
+				buttonFlags,
+				Zotero.getString('pane.workspaces.deleteOwned.keep'),
+				null,
+				Zotero.getString('pane.workspaces.deleteOwned.trash'),
+				null,
+				{}
+			);
+			if (index == 1) {
+				return;
+			}
+			options.ownedDisposition = index == 2 ? 'trash' : 'keep';
 		}
-		let nodes = cloneNodes(this.state.nodes);
-		removeNode(nodes, node.id);
-		this.setNodes(nodes, () => {
+		else {
+			let confirmed = Services.prompt.confirm(
+				window,
+				Zotero.getString('pane.workspaces.delete.title'),
+				Zotero.getString('pane.workspaces.delete.message', label)
+			);
+			if (!confirmed) {
+				return;
+			}
+		}
+		try {
+			await Zotero.Workspaces.removeNode(node.id, options);
+		}
+		catch (e) {
+			Zotero.logError(e);
+		}
+		if (this.state.selectedID == node.id) {
 			this.setState({ selectedID: null });
 			this.props.onSelection(null);
-		});
-	}
-	
-	selectNode = (node, collectionID = null) => {
-		this.setState({ selectedID: collectionID ? 'collection:' + collectionID : node.id });
-		if (collectionID) {
-			this.props.onCollectionSelected(collectionID);
-			return;
 		}
-		let collectionIDs = Array.from(collectNodeCollectionIDs(node));
-		this.props.onSelection(new Zotero.WorkspaceTreeRow({
-			id: 'workspace-' + node.id,
-			name: getNodeLabel(node),
-			collectionIDs
-		}));
-	};
-	
-	clearSelection() {
-		this.setState({ selectedID: null });
 	}
 
-	showCollectionInLibrary(collectionID) {
-		this.setState({ selectedID: 'collection:' + collectionID });
-		this.props.onCollectionSelected(collectionID);
-	}
-	
-	openContextMenu = (event, { node = null, collectionID = null, removable = false } = {}) => {
+	//
+	// Context menus
+	//
+	openContextMenu = (event, { node = null, collectionID = null } = {}) => {
 		event.preventDefault();
 		event.stopPropagation();
 		if (node) {
 			this.setState({
-				selectedID: node.type == 'collection' ? 'collection:' + node.collectionID : node.id
+				selectedID: node.id
 			});
 		}
 		else if (collectionID) {
 			this.setState({ selectedID: 'collection:' + collectionID });
 		}
-		
+
 		let popup = this._contextMenu;
 		if (!popup) {
 			popup = this._contextMenu = document.createXULElement('menupopup');
@@ -712,7 +402,7 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 			document.documentElement.appendChild(popup);
 		}
 		popup.replaceChildren();
-		
+
 		if (!node && !collectionID) {
 			appendMenuItem(
 				popup,
@@ -722,16 +412,34 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 		}
 		else if (collectionID || node?.type == 'collection') {
 			let realCollectionID = collectionID || node.collectionID;
-			appendMenuItem(
-				popup,
-				Zotero.getString('pane.collections.showCollectionInLibrary'),
-				() => this.showCollectionInLibrary(realCollectionID)
-			);
-			if (removable && node) {
-				appendMenuSeparator(popup);
+			let hasItems = false;
+			// Owned collections live only in the Workspaces pane, so there's
+			// no library location to jump to
+			if (!Zotero.Workspaces.isOwnedCollection(realCollectionID)) {
 				appendMenuItem(
 					popup,
-					Zotero.getString('pane.workspaces.menu.remove'),
+					Zotero.getString('pane.collections.showCollectionInLibrary'),
+					() => this.showCollectionInLibrary(realCollectionID)
+				);
+				hasItems = true;
+			}
+			if (node) {
+				if (node.owned) {
+					appendMenuItem(
+						popup,
+						Zotero.getString('pane.workspaces.menu.rename'),
+						() => this.renameNode(node)
+					);
+					hasItems = true;
+				}
+				if (hasItems) {
+					appendMenuSeparator(popup);
+				}
+				appendMenuItem(
+					popup,
+					Zotero.getString(node.owned
+						? 'pane.workspaces.menu.remove'
+						: 'pane.workspaces.menu.removeReference'),
 					() => this.deleteNode(node)
 				);
 			}
@@ -739,8 +447,13 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 		else {
 			appendMenuItem(
 				popup,
-				Zotero.getString('pane.workspaces.menu.newVirtualCollection'),
-				() => this.addVirtualCollection(node.id)
+				Zotero.getString('pane.workspaces.menu.newCollection'),
+				() => this.addCollection(node.id)
+			);
+			appendMenuItem(
+				popup,
+				Zotero.getString('pane.workspaces.menu.newFolder'),
+				() => this.addFolder(node.id)
 			);
 			appendMenuSeparator(popup);
 			appendMenuItem(
@@ -754,10 +467,13 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 				() => this.deleteNode(node)
 			);
 		}
-		
+
+		if (!popup.childElementCount) {
+			return;
+		}
 		popup.openPopupAtScreen(event.screenX + 1, event.screenY + 1, true);
 	};
-	
+
 	toggleCollapsed = (nodeID, event) => {
 		event.stopPropagation();
 		if (this.collapsedRows.has(nodeID)) {
@@ -766,17 +482,56 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 		else {
 			this.collapsedRows.add(nodeID);
 		}
+		this.saveCollapsedState();
 		this.forceUpdate();
 	};
-	
-	handleDragStart = (event, node) => {
-		if (node.type == 'workspace' || node.type == 'folder' || node.type == 'collection') {
-			event.dataTransfer.effectAllowed = 'copyMove';
-			event.dataTransfer.setData(WORKSPACE_NODE_TYPE, node.id);
+
+	//
+	// Keyboard navigation
+	//
+	handleListKeyDown = (event) => {
+		let rows = Array.from(event.currentTarget.querySelectorAll('.workspace-row'));
+		if (!rows.length) {
+			return;
+		}
+		let index = rows.indexOf(document.activeElement);
+		if (event.key == 'ArrowDown' || event.key == 'ArrowUp') {
+			event.preventDefault();
+			let next = event.key == 'ArrowDown'
+				? Math.min(index + 1, rows.length - 1)
+				: Math.max(index - 1, 0);
+			rows[next].focus();
+		}
+		else if (event.key == 'ArrowLeft' || event.key == 'ArrowRight') {
+			let nodeID = document.activeElement?.dataset?.nodeId;
+			if (!nodeID) {
+				return;
+			}
+			event.preventDefault();
+			let collapsed = this.collapsedRows.has(nodeID);
+			if ((event.key == 'ArrowLeft' && !collapsed) || (event.key == 'ArrowRight' && collapsed)) {
+				this.toggleCollapsed(nodeID, event);
+			}
+		}
+		else if (event.key == 'Delete' || (Zotero.isMac && event.key == 'Backspace')) {
+			event.preventDefault();
+			this.deleteSelected();
 		}
 	};
-	
+
+	//
+	// Drag and drop
+	//
+	handleDragStart = (event, node) => {
+		event.dataTransfer.effectAllowed = 'copyMove';
+		event.dataTransfer.setData(WORKSPACE_NODE_TYPE, node.id);
+	};
+
 	getDropPosition(event, node) {
+		// Item drops always target the row's collection
+		if (event.dataTransfer.types.includes('zotero/item')) {
+			return 'inside';
+		}
 		let rect = event.currentTarget.getBoundingClientRect();
 		let offset = event.clientY - rect.top;
 		if (offset < rect.height * 0.25) {
@@ -787,108 +542,207 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 		}
 		return node.type == 'collection' ? 'after' : 'inside';
 	}
-	
+
+	getRootNodeID(nodeID) {
+		for (let root of this.state.nodes) {
+			if (root.id == nodeID || findNode(root.children || [], nodeID)) {
+				return root.id;
+			}
+		}
+		return null;
+	}
+
 	canDrop(event, node, position) {
 		let target = findNode(this.state.nodes, node.id);
-		if (event.dataTransfer.getData('zotero/collection')) {
-			if (position == 'inside') {
-				return node.type != 'collection';
-			}
-			return !!target?.parent;
+		if (!target) {
+			return false;
 		}
+		// Items: droppable on any node that maps to a collection
+		if (event.dataTransfer.types.includes('zotero/item')) {
+			return !!Zotero.Workspaces.getDropTargetCollectionID(node.id);
+		}
+		// Real collections dragged from the collection tree
+		if (event.dataTransfer.getData('zotero/collection')) {
+			let collectionID = parseInt(event.dataTransfer.getData('zotero/collection'));
+			if (Zotero.Workspaces.isOwnedCollection(collectionID)) {
+				return false;
+			}
+			let parentID = position == 'inside' ? node.id : target.parent?.id;
+			if (!parentID) {
+				return false;
+			}
+			if (position == 'inside' && node.type == 'collection') {
+				return false;
+			}
+			let rootID = this.getRootNodeID(parentID);
+			if (rootID && Zotero.Workspaces.workspaceContainsCollection(rootID, collectionID)) {
+				return false;
+			}
+			return true;
+		}
+		// Workspace nodes dragged within the pane
 		let draggedNodeID = event.dataTransfer.getData(WORKSPACE_NODE_TYPE);
 		if (!draggedNodeID || draggedNodeID == node.id) {
 			return false;
 		}
-		if (isDescendant(this.state.nodes, draggedNodeID, node.id)) {
-			return false;
-		}
-		let dragged = findNode(this.state.nodes, draggedNodeID)?.node;
+		let dragged = findNode(this.state.nodes, draggedNodeID);
 		if (!dragged) {
 			return false;
+		}
+		// No dropping into own descendants
+		if (findNode([dragged.node], node.id) && dragged.node.id != node.id) {
+			return false;
+		}
+		// Workspaces can only be reordered at the root
+		if (dragged.node.type == 'workspace') {
+			return position != 'inside' && !target.parent;
 		}
 		if (position == 'inside') {
 			return node.type != 'collection';
 		}
-		if (!target?.parent && dragged.type == 'collection') {
+		// Collection nodes can't sit at the root
+		if (!target.parent && dragged.node.type == 'collection') {
 			return false;
+		}
+		// Moving a ref into a workspace that already contains that collection
+		if (dragged.node.type == 'collection') {
+			let targetRootID = this.getRootNodeID(position == 'inside' ? node.id : (target.parent?.id || node.id));
+			let sourceRootID = this.getRootNodeID(draggedNodeID);
+			if (targetRootID && targetRootID != sourceRootID && !dragged.node.owned
+					&& Zotero.Workspaces.workspaceContainsCollection(targetRootID, dragged.node.collectionID)) {
+				return false;
+			}
 		}
 		return true;
 	}
-	
+
 	handleDragOver = (event, node) => {
 		let position = this.getDropPosition(event, node);
 		if (!this.canDrop(event, node, position)) {
 			return;
 		}
 		event.preventDefault();
-		event.dataTransfer.dropEffect = event.dataTransfer.getData('zotero/collection') ? 'copy' : 'move';
-		this.setState({ dropTarget: { id: node.id, position } });
+		event.stopPropagation();
+		event.dataTransfer.dropEffect = event.dataTransfer.types.includes(WORKSPACE_NODE_TYPE)
+			? 'move'
+			: 'copy';
+		if (this.state.dropTarget?.id != node.id || this.state.dropTarget?.position != position) {
+			this.setState({ dropTarget: { id: node.id, position } });
+		}
 	};
-	
-	handleDragLeave = () => {
+
+	handleDragLeave = (event) => {
+		// Ignore transitions between children of the same row
+		if (event.currentTarget.contains(event.relatedTarget)) {
+			return;
+		}
 		this.setState({ dropTarget: null });
 	};
-	
-	handleDrop = (event, node) => {
+
+	handleDrop = async (event, node) => {
 		let position = this.getDropPosition(event, node);
+		this.setState({ dropTarget: null });
 		if (!this.canDrop(event, node, position)) {
 			return;
 		}
 		event.preventDefault();
 		event.stopPropagation();
-		let nodes = cloneNodes(this.state.nodes);
-		let target = findNode(nodes, node.id);
-		let parentID = position == 'inside' ? target.node.id : target.parent?.id || null;
-		let targetArray = getTargetArray(nodes, parentID);
-		let insertIndex = position == 'inside'
-			? targetArray.length
-			: targetArray.findIndex(child => child.id == target.node.id) + (position == 'after' ? 1 : 0);
-		
-		let draggedNodeID = event.dataTransfer.getData(WORKSPACE_NODE_TYPE);
-		let droppedCollectionID = event.dataTransfer.getData('zotero/collection');
-		let nodeToInsert;
-		if (draggedNodeID) {
-			nodeToInsert = removeNode(nodes, draggedNodeID);
-			if (!nodeToInsert) {
+
+		try {
+			// Item drops
+			let itemIDs = parseItemIDs(event.dataTransfer);
+			if (itemIDs.length) {
+				let collectionID = Zotero.Workspaces.getDropTargetCollectionID(node.id);
+				await this.addItemsToCollection(collectionID, itemIDs);
 				return;
 			}
-			target = findNode(nodes, node.id);
-			parentID = position == 'inside' ? target.node.id : target.parent?.id || null;
-			targetArray = getTargetArray(nodes, parentID);
-			insertIndex = position == 'inside'
-				? targetArray.length
-				: targetArray.findIndex(child => child.id == target.node.id) + (position == 'after' ? 1 : 0);
-			insertIndex = Math.min(insertIndex, targetArray.length);
-		}
-		else if (droppedCollectionID) {
-			let collection = Zotero.Collections.get(parseInt(droppedCollectionID));
-			if (!collection) {
+
+			let target = findNode(this.state.nodes, node.id);
+			let parentID = position == 'inside' ? node.id : (target.parent?.id || null);
+			let siblings = position == 'inside'
+				? (target.node.children || [])
+				: (target.parent ? target.parent.children : this.state.nodes);
+			let index = position == 'inside'
+				? siblings.length
+				: siblings.findIndex(child => child.id == node.id) + (position == 'after' ? 1 : 0);
+
+			// Collection dragged from the collection tree
+			let droppedCollectionID = event.dataTransfer.getData('zotero/collection');
+			if (droppedCollectionID) {
+				if (parentID) {
+					this.collapsedRows.delete(parentID);
+					this.saveCollapsedState();
+				}
+				await Zotero.Workspaces.addCollectionRef(
+					parentID, parseInt(droppedCollectionID), index
+				);
 				return;
 			}
-			nodeToInsert = {
-				id: makeID('collection'),
-				type: 'collection',
-				collectionID: collection.id
-			};
+
+			// Node moved within the pane
+			let draggedNodeID = event.dataTransfer.getData(WORKSPACE_NODE_TYPE);
+			if (draggedNodeID) {
+				// Adjust for the dragged node's removal from the same array
+				let draggedIndex = siblings.findIndex(child => child.id == draggedNodeID);
+				if (draggedIndex != -1 && draggedIndex < index) {
+					index--;
+				}
+				if (parentID) {
+					this.collapsedRows.delete(parentID);
+					this.saveCollapsedState();
+				}
+				await Zotero.Workspaces.moveNode(draggedNodeID, parentID, index);
+			}
 		}
-		else {
+		catch (e) {
+			Zotero.logError(e);
+		}
+	};
+
+	async addItemsToCollection(collectionID, itemIDs) {
+		let collection = collectionID ? Zotero.Collections.get(collectionID) : null;
+		if (!collection || !collection.editable) {
 			return;
 		}
-		if (nodeToInsert.type != 'collection') {
-			nodeToInsert.type = parentID ? 'folder' : 'workspace';
+		let ids = Zotero.Items.get(itemIDs)
+			.filter(item => item.libraryID == collection.libraryID && item.isTopLevelItem())
+			.map(item => item.id);
+		if (ids.length) {
+			await collection.addItems(ids);
 		}
-		targetArray.splice(insertIndex, 0, nodeToInsert);
-		if (parentID) {
-			this.collapsedRows.delete(parentID);
+	}
+
+	handleRealCollectionDragOver = (event, collectionID) => {
+		if (!event.dataTransfer.types.includes('zotero/item')) {
+			return;
 		}
-		this.setState({ dropTarget: null });
-		this.setNodes(nodes);
+		event.preventDefault();
+		event.stopPropagation();
+		event.dataTransfer.dropEffect = 'copy';
 	};
-	
-	renderCollectionChildren(collectionID, depth) {
-		let children = Zotero.Collections.getByParent(collectionID) || [];
-		return children.map((collection) => {
+
+	handleRealCollectionDrop = async (event, collectionID) => {
+		let itemIDs = parseItemIDs(event.dataTransfer);
+		if (!itemIDs.length) {
+			return;
+		}
+		event.preventDefault();
+		event.stopPropagation();
+		try {
+			await this.addItemsToCollection(collectionID, itemIDs);
+		}
+		catch (e) {
+			Zotero.logError(e);
+		}
+	};
+
+	//
+	// Rendering
+	//
+	renderCollectionChildren(collectionID, depth, level, linked) {
+		let children = (Zotero.Collections.getByParent(collectionID) || [])
+			.filter(collection => !collection.deleted);
+		return children.map((collection, i) => {
 			let selected = this.state.selectedID == 'collection:' + collection.id;
 			return (
 				<React.Fragment key={'real-collection:' + collection.id}>
@@ -896,55 +750,99 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 						type="button"
 						className={`workspace-row workspace-row-real-collection${selected ? ' selected' : ''}`}
 						style={{ '--workspace-depth': String(depth) }}
+						title={Zotero.getString(linked
+							? 'pane.workspaces.tooltip.reference'
+							: 'pane.workspaces.tooltip.collection')}
 						role="treeitem"
+						aria-level={level}
+						aria-posinset={i + 1}
+						aria-setsize={children.length}
 						aria-selected={selected ? 'true' : 'false'}
 						onClick={() => this.selectNode(null, collection.id)}
 						onContextMenu={event => this.openContextMenu(event, { collectionID: collection.id })}
+						onDragOver={event => this.handleRealCollectionDragOver(event, collection.id)}
+						onDrop={event => this.handleRealCollectionDrop(event, collection.id)}
 					>
 						<span className="workspace-disclosure-spacer" />
-						<CSSIcon name="collection" className="workspace-row-icon" />
+						{linked
+							? <span className="workspace-row-icon workspace-icon-linked">
+								<CSSIcon name="collection" className="workspace-icon-linked-base" />
+								<CSSIcon name="link" className="workspace-ref-badge" />
+							</span>
+							: <CSSIcon name="collection" className="workspace-row-icon" />}
 						<span className="workspace-label">{collection.name}</span>
 					</button>
-					{this.renderCollectionChildren(collection.id, depth + 1)}
+					{this.renderCollectionChildren(collection.id, depth + 1, level + 1, linked)}
 				</React.Fragment>
 			);
 		});
 	}
-	
-	renderNode(node, depth) {
+
+	renderNodeIcon(node) {
+		if (node.type == 'workspace') {
+			return <CSSIcon name="library" className="workspace-row-icon" />;
+		}
+		if (node.type == 'folder') {
+			return <CSSIcon name="folder" className="workspace-row-icon workspace-icon-folder" />;
+		}
+		if (node.owned) {
+			return <CSSIcon name="collection" className="workspace-row-icon" />;
+		}
+		// A reference to a library collection — collection icon with a link badge
+		return (
+			<span className="workspace-row-icon workspace-icon-linked">
+				<CSSIcon name="collection" className="workspace-icon-linked-base" />
+				<CSSIcon name="link" className="workspace-ref-badge" />
+			</span>
+		);
+	}
+
+	getNodeTooltip(node) {
+		if (node.type == 'workspace') {
+			return Zotero.getString('pane.workspaces.tooltip.workspace');
+		}
+		if (node.type == 'folder') {
+			return Zotero.getString('pane.workspaces.tooltip.folder');
+		}
+		return Zotero.getString(node.owned
+			? 'pane.workspaces.tooltip.collection'
+			: 'pane.workspaces.tooltip.reference');
+	}
+
+	renderNode(node, depth, level, posinset, setsize) {
 		let label = getNodeLabel(node);
 		let childRows = node.type == 'collection'
-			? this.renderCollectionChildren(node.collectionID, depth + 1)
-			: (node.children || []).map(child => this.renderNode(child, depth + 1));
+			? this.renderCollectionChildren(node.collectionID, depth + 1, level + 1, !node.owned)
+			: (node.children || []).map((child, i) => this.renderNode(
+				child, depth + 1, level + 1, i + 1, node.children.length
+			));
 		let collapsible = !!childRows.length;
 		let collapsed = this.collapsedRows.has(node.id);
-		let selected = node.type == 'collection'
-			? this.state.selectedID == 'collection:' + node.collectionID
-			: this.state.selectedID == node.id;
+		let selected = this.state.selectedID == node.id;
 		let dropClass = '';
 		if (this.state.dropTarget?.id == node.id) {
 			dropClass = ' drop-' + this.state.dropTarget.position;
 		}
-		let onClick = node.type == 'collection'
-			? () => this.selectNode(null, node.collectionID)
-			: () => this.selectNode(node);
-		let iconClassName = 'workspace-row-icon'
-			+ (node.type == 'collection' ? '' : ' workspace-row-icon-virtual');
+		let typeClass = node.type == 'collection' && !node.owned
+			? 'workspace-row-reference'
+			: `workspace-row-${node.type}`;
 		return (
 			<React.Fragment key={node.id}>
 				<button
 					type="button"
-					className={`workspace-row workspace-row-${node.type}${selected ? ' selected' : ''}${dropClass}`}
+					className={`workspace-row ${typeClass}${selected ? ' selected' : ''}${dropClass}`}
 					style={{ '--workspace-depth': String(depth) }}
+					data-node-id={node.id}
+					title={this.getNodeTooltip(node)}
 					role="treeitem"
+					aria-level={level}
+					aria-posinset={posinset}
+					aria-setsize={setsize}
 					aria-selected={selected ? 'true' : 'false'}
 					aria-expanded={collapsible ? collapsed ? 'false' : 'true' : undefined}
 					draggable="true"
-					onClick={onClick}
-					onContextMenu={event => this.openContextMenu(event, {
-						node,
-						removable: true
-					})}
+					onClick={() => this.selectNode(node)}
+					onContextMenu={event => this.openContextMenu(event, { node })}
 					onDragStart={event => this.handleDragStart(event, node)}
 					onDragOver={event => this.handleDragOver(event, node)}
 					onDragLeave={this.handleDragLeave}
@@ -956,19 +854,18 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 							onClick={event => this.toggleCollapsed(node.id, event)}
 						/>
 						: <span className="workspace-disclosure-spacer" />}
-					<CSSIcon
-						name={node.type == 'workspace' ? 'library' : 'collection'}
-						className={iconClassName}
-					/>
+					{this.renderNodeIcon(node)}
 					<span className="workspace-label">{label}</span>
 				</button>
 				{collapsible && !collapsed ? childRows : null}
 			</React.Fragment>
 		);
 	}
-	
+
 	render() {
-		let selected = findNode(this.state.nodes, this.state.selectedID);
+		let hasNodeSelection = this.state.selectedID
+			&& !this.state.selectedID.startsWith('collection:')
+			&& !!findNode(this.state.nodes, this.state.selectedID);
 		return (
 			<div className="workspaces">
 				<div className="workspaces-header">
@@ -986,9 +883,9 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 					<button
 						type="button"
 						className="workspaces-action"
-						title={Zotero.getString('pane.workspaces.newFolder.title')}
+						title={Zotero.getString('pane.workspaces.newCollection.title')}
 						disabled={!this.state.nodes.length}
-						onClick={this.addFolder}
+						onClick={() => this.addCollection()}
 					>
 						<CSSIcon name="new-collection" className="icon-16" />
 					</button>
@@ -996,7 +893,7 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 						type="button"
 						className="workspaces-action"
 						title={Zotero.getString('pane.workspaces.delete.title')}
-						disabled={!selected}
+						disabled={!hasNodeSelection}
 						onClick={this.deleteSelected}
 					>
 						<CSSIcon name="x-8" className="icon-16" />
@@ -1005,31 +902,32 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 				<div
 					className="workspaces-list"
 					role="tree"
+					onKeyDown={this.handleListKeyDown}
 					onDragOver={(event) => {
 						if (!this.state.nodes.length && event.dataTransfer.getData('zotero/collection')) {
 							event.preventDefault();
 							event.dataTransfer.dropEffect = 'copy';
 						}
 					}}
-					onDrop={(event) => {
+					onDrop={async (event) => {
 						if (this.state.nodes.length || !event.dataTransfer.getData('zotero/collection')) {
 							return;
 						}
-						let collection = Zotero.Collections.get(parseInt(event.dataTransfer.getData('zotero/collection')));
-						if (!collection) {
+						let collectionID = parseInt(event.dataTransfer.getData('zotero/collection'));
+						let collection = Zotero.Collections.get(collectionID);
+						if (!collection || Zotero.Workspaces.isOwnedCollection(collectionID)) {
 							return;
 						}
 						event.preventDefault();
-						this.setNodes([{
-							id: makeID('workspace'),
-							type: 'workspace',
-							name: Zotero.getString('pane.workspaces.defaultWorkspaceName'),
-							children: [{
-								id: makeID('collection'),
-								type: 'collection',
-								collectionID: collection.id
-							}]
-						}]);
+						try {
+							let workspaceID = await Zotero.Workspaces.createWorkspace(
+								Zotero.getString('pane.workspaces.defaultWorkspaceName')
+							);
+							await Zotero.Workspaces.addCollectionRef(workspaceID, collectionID);
+						}
+						catch (e) {
+							Zotero.logError(e);
+						}
 					}}
 					onContextMenu={(event) => {
 						if (event.target == event.currentTarget || event.target.classList.contains('workspaces-message')) {
@@ -1038,7 +936,9 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 					}}
 				>
 					{this.state.nodes.length
-						? this.state.nodes.map(node => this.renderNode(node, 0))
+						? this.state.nodes.map((node, i) => this.renderNode(
+							node, 0, 1, i + 1, this.state.nodes.length
+						))
 						: <div className="workspaces-message">
 							{Zotero.getString('pane.workspaces.empty')}
 						</div>}
@@ -1046,30 +946,22 @@ Zotero.Workspaces = class WorkspacesContainer extends React.PureComponent {
 			</div>
 		);
 	}
-	
+
 	static async init(domEl, opts) {
 		var ref;
-		let initialNodes = await WorkspacesContainer.loadNodes();
+		await Zotero.Workspaces.init();
+		let initialNodes = Zotero.Workspaces.getNodes();
 		await new Promise((resolve) => {
 			let root = ReactDOM.createRoot(domEl);
 			opts.root = root;
-			root.render(<WorkspacesContainer {...opts} initialNodes={initialNodes} ref={(c) => {
+			root.render(<WorkspacesPane {...opts} initialNodes={initialNodes} ref={(c) => {
 				ref = c;
 				resolve();
 			}} />);
 		});
 		return ref;
 	}
-	
-	uninit() {
-		this._uninitialized = true;
-		if (this._notifierID) {
-			Zotero.Notifier.unregisterObserver(this._notifierID);
-		}
-		this._contextMenu?.remove();
-		this.props.root.unmount();
-	}
-	
+
 	static propTypes = {
 		initialNodes: PropTypes.array.isRequired,
 		onCollectionSelected: PropTypes.func.isRequired,

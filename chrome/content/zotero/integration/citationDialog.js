@@ -72,6 +72,14 @@ var DIALOG_STATE = {
 async function onLoad() {
 	doc = document;
 	io = window.arguments[0].wrappedJSObject;
+	// Make every menu-selectable locator label (Zotero.Cite.labels) known to
+	// the parser, so typed labels and serialized label pills round-trip
+	// instead of collapsing into the value under the default label.
+	CitationLocatorParser.registerExternalLabels((Zotero.Cite.labels || []).map(label => ({
+		label,
+		name: Zotero.Cite.getLocatorString(label) || "",
+		short: Zotero.Cite.getLocatorString(label, "short") || ""
+	})));
 	ioReadyPromise = io.allCitedDataLoadedPromise;
 	// if io did not send the promise indiciating when io.sort() and io.getItems() will be ready to run,
 	// use an immediately resolved promise
@@ -1971,8 +1979,7 @@ class BubbleItem {
 		this.cslItemData = item.cslItemData;
 		this.cslURIs = item.cslURIs;
 
-		this.structuredLocators = citationItem[CITATE_LOCATORS_KEY]
-			|| CitationLocatorParser.fromLegacy(citationItem.label, citationItem.locator);
+		this.structuredLocators = BubbleItem.adoptStructuredLocators(citationItem);
 		this.locator = citationItem.locator;
 		this.label = citationItem.label;
 		if (this.structuredLocators) {
@@ -1991,6 +1998,25 @@ class BubbleItem {
 		// so we have a reliable way to identify which bubble refers to which citationItem.
 		this.dialogReferenceID = Zotero.Utilities.randomString(5);
 		this.updateBubbleString();
+	}
+
+	// Normalize the stored structured locator (upgrading older range shapes)
+	// and verify it still agrees with the legacy label/locator projection.
+	// If another tool edited the legacy locator without updating
+	// citate-locators — or the data was written by a newer schema version —
+	// the visible legacy value wins over stale structure.
+	static adoptStructuredLocators(citationItem) {
+		let structured = CitationLocatorParser.normalize(citationItem[CITATE_LOCATORS_KEY]);
+		if (structured && citationItem.locator) {
+			let projected = CitationLocatorParser.projectToLegacy(structured);
+			let collapse = value => String(value || "").replace(/\s+/g, " ").trim();
+			let sameLocator = collapse(projected?.locator) === collapse(citationItem.locator);
+			let sameLabel = !projected?.label || !citationItem.label || projected.label === citationItem.label;
+			if (!sameLocator || !sameLabel) {
+				structured = null;
+			}
+		}
+		return structured || CitationLocatorParser.fromLegacy(citationItem.label, citationItem.locator);
 	}
 
 	get id() {

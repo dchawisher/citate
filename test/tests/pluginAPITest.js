@@ -190,10 +190,15 @@ describe("Plugin API", function () {
 			await reader._initPromise;
 			// Ensure context pane is open
 			ZoteroContextPane.collapsed = false;
+			// Context pane sections start collapsed; expand Info so its rows render
+			let itemDetails;
+			await waitForCallback(() => itemDetails = ZoteroContextPane.context._getItemContext(tabID));
+			let contextInfoBox = itemDetails.getPane("info");
+			contextInfoBox.open = true;
+			await contextInfoBox._forceRenderAll();
 			result = await itemChangePromise;
 
-			let itemDetails = ZoteroContextPane.context._getItemContext(tabID);
-			rowElem = itemDetails.getPane("info").querySelector(`[data-custom-row-id="${CSS.escape(rowID)}"]`);
+			rowElem = contextInfoBox.querySelector(`[data-custom-row-id="${CSS.escape(rowID)}"]`);
 			valueElem = rowElem.querySelector(".value");
 
 			// Should not be enabled in non-library tab

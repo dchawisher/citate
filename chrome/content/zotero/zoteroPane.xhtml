@@ -88,6 +88,7 @@
 		Services.scriptloader.loadSubScript("chrome://zotero/content/menuAccessKey.js", this);
 		Services.scriptloader.loadSubScript("chrome://zotero/content/containers/workspacesContainer.js", this);
 		Services.scriptloader.loadSubScript("chrome://zotero/content/containers/jurisdictionFilterContainer.js", this);
+		Services.scriptloader.loadSubScript("chrome://zotero/content/containers/itemFilterContainer.js", this);
 		Services.scriptloader.loadSubScript("chrome://zotero/content/containers/tagSelectorContainer.js", this);
 	</script>
 	
@@ -623,11 +624,6 @@
 									<menuitem
 										id="view-menuitem-workspaces"
 										label="Workspaces"
-										type="checkbox"
-									/>
-									<menuitem
-										id="view-menuitem-jurisdiction-filter"
-										label="Jurisdictions"
 										type="checkbox"
 									/>
 									<menuitem
@@ -1282,18 +1278,6 @@
 										<html:div id="zotero-workspaces" label="Workspaces"/>
 									</vbox>
 									<splitter
-										id="zotero-jurisdiction-filter-splitter"
-										orient="vertical"
-										collapse="after"
-										zotero-persist="state"
-										onmousemove="if (this.getAttribute('state') == 'dragging') { ZoteroPane.handleJurisdictionFilterResize(); }"
-									>
-										<grippy oncommand="ZoteroPane.toggleJurisdictionFilter()"/>
-									</splitter>
-									<vbox id="zotero-jurisdiction-filter-container" zotero-persist="height,collapsed" clickthrough="never">
-										<html:div id="zotero-jurisdiction-filter" label="Jurisdictions"/>
-									</vbox>
-									<splitter
 										id="zotero-tags-splitter"
 										orient="vertical"
 										collapse="after"
@@ -1332,18 +1316,57 @@
 														type="menu"
 														wantdropmarker="true"
 														onmousedown="if (this.disabled) { event.preventDefault(); return; }">
-													<menupopup onpopupshowing="ZoteroPane_Local.updateNewItemTypes()"></menupopup>
+													<menupopup onpopupshowing="ZoteroPane_Local.updateNewItemTypes()">
+														<menu id="zotero-tb-add-item-menu" label="&zotero.toolbar.newItem.label;">
+															<menupopup id="zotero-tb-add-item-popup"></menupopup>
+														</menu>
+														<menu id="zotero-tb-add-attachment-menu" data-l10n-id="menu-add-attachment">
+															<menupopup onpopupshowing="ZoteroPane.updateAddAttachmentMenu(event, this)">
+																<menuitem
+																	data-l10n-id="menu-add-standalone-file-attachment"
+																	command="cmd_zotero_newStandaloneFileAttachment"
+																/>
+																<menuitem
+																	data-l10n-id="menu-add-standalone-linked-file-attachment"
+																	command="cmd_zotero_newStandaloneLinkedFileAttachment"
+																/>
+																<menuseparator/>
+																<menuitem
+																	data-l10n-id="menu-add-child-file-attachment"
+																	command="cmd_zotero_newChildFileAttachment"
+																/>
+																<menuitem
+																	data-l10n-id="menu-add-child-linked-file-attachment"
+																	command="cmd_zotero_newChildLinkedFileAttachment"
+																	id="zotero-tb-attachment-add-file-link"
+																/>
+																<menuitem
+																	data-l10n-id="menu-add-child-linked-url-attachment"
+																	command="cmd_zotero_newChildURLAttachment"
+																/>
+															</menupopup>
+														</menu>
+														<menu id="zotero-tb-add-note-menu" data-l10n-id="menu-new-note">
+															<menupopup onpopupshowing="ZoteroPane.updateNewNoteMenu(event, this)">
+																<menuitem
+																	data-l10n-id="menu-new-standalone-note"
+																	command="cmd_zotero_newStandaloneNote"
+																/>
+																<menuitem
+																	data-l10n-id="menu-new-item-note"
+																	command="cmd_zotero_newChildNote"
+																/>
+															</menupopup>
+														</menu>
+														<menuseparator/>
+														<menuitem
+															id="zotero-tb-add-by-identifier"
+															label="&zotero.toolbar.lookup.label;"
+															command="cmd_zotero_addByIdentifier"
+														/>
+													</menupopup>
 												</toolbarbutton>
-												
-												<toolbarbutton
-													id="zotero-tb-lookup"
-													tabindex="-1"
-													class="zotero-tb-button"
-													tooltiptext="&zotero.toolbar.lookup.label;"
-													type="panel"
-													onmousedown="Zotero_Lookup.handleToolbarButtonMouseDown(event)"
-												/>
-												
+
 												<panel id="zotero-lookup-panel" type="arrow" animate="false"
 														onpopupshown="Zotero_Lookup.onShown(event)"
 														onpopuphidden="Zotero_Lookup.onHidden(event)"
@@ -1370,57 +1393,20 @@
 													</vbox>
 												</panel>
 												
-												<toolbarbutton
-														id="zotero-tb-attachment-add"
-														class="zotero-tb-button"
-														tabindex="-1"
-														data-l10n-id="toolbar-add-attachment"
-														type="menu"
-														wantdropmarker="true">
-													<menupopup onpopupshowing="ZoteroPane.updateAddAttachmentMenu(event, this)">
-														<menuitem
-															data-l10n-id="menu-add-standalone-file-attachment"
-															command="cmd_zotero_newStandaloneFileAttachment"
-														/>
-														<menuitem
-															data-l10n-id="menu-add-standalone-linked-file-attachment"
-															command="cmd_zotero_newStandaloneLinkedFileAttachment"
-														/>
-														<menuseparator/>
-														<menuitem
-															data-l10n-id="menu-add-child-file-attachment"
-															command="cmd_zotero_newChildFileAttachment"
-														/>
-														<menuitem
-															data-l10n-id="menu-add-child-linked-file-attachment"
-															command="cmd_zotero_newChildLinkedFileAttachment"
-															id="zotero-tb-attachment-add-file-link"
-														/>
-														<menuitem
-															data-l10n-id="menu-add-child-linked-url-attachment"
-															command="cmd_zotero_newChildURLAttachment"
-														/>
-													</menupopup>
-												</toolbarbutton>
-												<toolbarbutton
-														id="zotero-tb-note-add" class="zotero-tb-button" tooltiptext="&zotero.toolbar.newNote;"
-														type="menu"
-														tabindex="-1"
-														wantdropmarker="true">
-													<menupopup onpopupshowing="ZoteroPane.updateNewNoteMenu(event, this)">
-														<menuitem
-															data-l10n-id="menu-new-standalone-note"
-															command="cmd_zotero_newStandaloneNote"
-														/>
-														<menuitem
-															data-l10n-id="menu-new-item-note"
-															command="cmd_zotero_newChildNote"
-														/>
-													</menupopup>
-												</toolbarbutton>
-												
 												<spacer flex="1"/>
+
 												<image id="zotero-tb-search-spinner" class="zotero-spinner-16"/>
+												<toolbarbutton
+													id="zotero-tb-item-filter"
+													class="zotero-tb-button"
+													tabindex="-1"
+													tooltiptext="Filter and Sort"
+													oncommand="ZoteroPane.openItemFilterPanel(this)"
+												/>
+												<panel id="zotero-item-filter-panel" type="arrow" animate="false">
+													<html:div id="zotero-item-filter"/>
+												</panel>
+
 												<quick-search-textbox id="zotero-tb-search" timeout="250"
 														onkeydown="ZoteroPane_Local.handleSearchKeypress(this, event)"
 														oninput="ZoteroPane_Local.handleSearchInput(this, event)"

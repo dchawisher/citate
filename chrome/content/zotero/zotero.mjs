@@ -156,6 +156,7 @@ const xpcomFilesLocal = [
 	'syncedSettings',
 	'uri',
 	'users',
+	'workspaces',
 	'translation/translate_item',
 	'translation/translators',
 ];

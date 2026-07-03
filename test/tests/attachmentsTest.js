@@ -634,15 +634,78 @@ describe("Zotero.Attachments", function () {
 			assert.equal(annotations[0].annotationType, "highlight");
 			assert.equal(annotations[0].annotationText, "highlighted text");
 			assert.equal(annotations[0].annotationColor, "#ffd400");
-			assert.equal(annotations[0].annotationSortIndex, "0000001");
+			// Translator sortIndex (a counter) is replaced with the document
+			// position: no text precedes the anchor, so the offset is 0
+			assert.equal(annotations[0].annotationSortIndex, "0000000");
 			assert.isFalse(annotations[0].annotationIsExternal);
 			assert.deepEqual(JSON.parse(annotations[0].annotationPosition), {
 				type: "CssSelector",
 				value: "#wl-annotation-1"
 			});
 		});
+
+		it("should assign document-position sortIndexes to imported snapshot annotations", async function () {
+			let item = await createDataObject('item');
+			let makeMetadata = (index, text) => encodeURIComponent(JSON.stringify({
+				type: "highlight",
+				text,
+				color: "#ffd400",
+				isExternal: true,
+				sortIndex: String(index).padStart(7, "0"),
+				position: {
+					type: "CssSelector",
+					value: `#wl-annotation-${index}`
+				}
+			}));
+			// Counter order (1, 2) is the reverse of document order
+			let snapshotContent = '<!DOCTYPE html><html><head><title>T</title></head><body>'
+				+ '<p>Intro text.</p>'
+				+ `<p><span id="wl-annotation-2" data-citate-annotation="${makeMetadata(2, 'first in document')}">first in document</span></p>`
+				+ '<p>middle</p>'
+				+ `<p><span id="wl-annotation-1" data-citate-annotation="${makeMetadata(1, 'second in document')}">second in document</span></p>`
+				+ '</body></html>';
+
+			let attachment = await Zotero.Attachments.importFromSnapshotContent({
+				parentItemID: item.id,
+				url: "https://example.com/test.html",
+				title: "Testing Title",
+				snapshotContent
+			});
+			let annotations = attachment.getAnnotations();
+			assert.lengthOf(annotations, 2);
+
+			let first = annotations.find(a => a.annotationText == 'first in document');
+			let second = annotations.find(a => a.annotationText == 'second in document');
+			// "Intro text." = 11 trimmed chars before the first anchor;
+			// + "first in document" (17) + "middle" (6) before the second
+			assert.equal(first.annotationSortIndex, "0000011");
+			assert.equal(second.annotationSortIndex, "0000034");
+		});
+
+		it("should embed the canonical semantic snapshot stylesheet in semantic snapshots only", async function () {
+			let item = await createDataObject('item');
+			let semanticAttachment = await Zotero.Attachments.importFromSnapshotContent({
+				parentItemID: item.id,
+				url: "https://example.com/semantic.html",
+				title: "Semantic Snapshot",
+				snapshotContent: '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Semantic</title></head><body class="citate-semantic-snapshot"><main class="document"><p>Semantic text</p></main></body></html>'
+			});
+			let semanticContents = await Zotero.File.getContentsAsync(await semanticAttachment.getFilePathAsync());
+			assert.include(semanticContents, 'id="citate-semantic-snapshot-css"');
+			assert.include(semanticContents, '#faf6ee');
+
+			let genericContent = '<!DOCTYPE html><html><head><title>Generic</title></head><body><p>Generic text</p></body></html>';
+			let genericAttachment = await Zotero.Attachments.importFromSnapshotContent({
+				parentItemID: item.id,
+				url: "https://example.com/generic.html",
+				title: "Generic Snapshot",
+				snapshotContent: genericContent
+			});
+			let genericContents = await Zotero.File.getContentsAsync(await genericAttachment.getFilePathAsync());
+			assert.equal(genericContents, genericContent);
+		});
 	});
-	
+
 	describe("#downloadFile()", function () {
 		var httpd;
 		var testServerPort;

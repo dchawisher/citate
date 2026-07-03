@@ -494,6 +494,26 @@ describe("Zotero.Cite", function () {
 			return output;
 		}
 
+		async function previewLitigationSourceCluster(cslItem, citationItems, options = {}) {
+			var item = new Zotero.Item;
+			Zotero.Utilities.Item.itemFromCSLJSON(item, cslItem);
+			await item.saveTx();
+
+			var style = Zotero.Styles.get("http://juris-m.github.io/styles/litigation-indigo");
+			assert.isOk(style);
+
+			var cslEngine = style.getCiteProc("en-US", "text", options);
+			var citation = {
+				citationItems: citationItems.map(citationItem => Object.assign({ id: item.id }, citationItem)),
+				properties: {
+					noteIndex: 1
+				}
+			};
+			var output = cslEngine.previewCitationCluster(citation, [], [], "text");
+			cslEngine.free();
+			return output;
+		}
+
 		it("should be an inline style", function () {
 			var style = Zotero.Styles.get("http://juris-m.github.io/styles/litigation-indigo");
 			assert.equal(style.class, "in-text");
@@ -633,6 +653,46 @@ describe("Zotero.Cite", function () {
 			);
 		});
 
+		it("should render folded section-suffix pinpoints in id. citations", async function () {
+			assert.equal(
+				await previewLitigationSourceCluster({
+					id: "citate-legal-commentary-folded-id-test",
+					type: "legal_commentary",
+					title: "Section title should not render",
+					"container-title": "Restatement (Second) of Torts",
+					section: "402A"
+				}, [{}, { locator: "(a)", label: "section" }]),
+				"Restatement (Second) of Torts \u00a7\u00a0402A; Id. \u00a7\u00a0402A(a)"
+			);
+		});
+
+		it("should route id. positions to subsequent when disableIdPositions is set", async function () {
+			var cslItem = {
+				id: "citate-legal-commentary-disable-id-test",
+				type: "legal_commentary",
+				title: "Section title should not render",
+				"container-title": "Restatement (Second) of Torts",
+				section: "402A"
+			};
+
+			assert.equal(
+				await previewLitigationSourceCluster(cslItem, [{}, {}]),
+				"Restatement (Second) of Torts \u00a7\u00a0402A; Id."
+			);
+			assert.equal(
+				await previewLitigationSourceCluster(cslItem, [{}, {}], { disableIdPositions: true }),
+				"Restatement (Second) of Torts \u00a7\u00a0402A; Restatement (Second) of Torts \u00a7\u00a0402A"
+			);
+			assert.equal(
+				await previewLitigationSourceCluster(
+					cslItem,
+					[{}, { locator: "(a)", label: "section" }],
+					{ disableIdPositions: true }
+				),
+				"Restatement (Second) of Torts \u00a7\u00a0402A; Restatement (Second) of Torts \u00a7\u00a0402A(a)"
+			);
+		});
+
 		it("should normalize numeric dictionary edition labels before rendering", async function () {
 			assert.equal(
 				await previewLitigationSource({
@@ -720,7 +780,8 @@ describe("Zotero.Cite", function () {
 		var {
 			DEFAULT_CITATION_MACROS,
 			buildMacroCitation,
-			matchMacroInput
+			matchMacroInput,
+			migrateLegacyMacroDefinition
 		} = ChromeUtils.importESModule("chrome://zotero/content/integration/citationMacrosCore.mjs");
 
 		it("should split compound suffix pinpoints from macro source identity", function () {
@@ -759,26 +820,98 @@ describe("Zotero.Cite", function () {
 			var match = buildMacroCitation({
 				id: "article-test",
 				itemType: "statute",
-				type: "legislation",
 				trigger: "art",
-				fields: {
-					section: {
-						capture: "after",
-						defaultLocatorType: "section"
-					}
-				},
-				uri: {
-					template: "citate:macro:article-test:{section}",
-					fields: {
-						section: {
-							capture: "after",
-							defaultLocatorType: "section"
-						}
-					}
+				after: {
+					field: "section",
+					defaultLocatorType: "section"
 				}
 			}, { before: "", after: "art. 2(a)" });
 			assert.equal(match.itemData.section, "art. 2");
 			assert.equal(match.locator.locator, "(a)");
+		});
+
+		it("should map before and after captures and derive the CSL type", function () {
+			var match = matchMacroInput(DEFAULT_CITATION_MACROS, "\\42usc1983 ", {
+				requireComplete: true,
+				cslTypeMap: { statute: "legislation" }
+			});
+			assert.equal(match.itemData.type, "legislation");
+			assert.equal(match.itemData.jurisdiction, "us");
+			assert.equal(match.itemData.volume, "42");
+			assert.equal(match.itemData.section, "sec. 1983");
+			assert.equal(match.uri, "citate:macro:usc:us:42:sec.%201983");
+		});
+
+		it("should not match a trigger preceded by a letter", function () {
+			assert.isNull(matchMacroInput(DEFAULT_CITATION_MACROS, "\\myncgs90-21.11 ", { requireComplete: true }));
+		});
+
+		it("should prefer the longest matching trigger", function () {
+			var definitions = [
+				{ id: "usc", trigger: "usc", itemType: "statute", after: { field: "section" } },
+				{ id: "uscs", trigger: "uscs", itemType: "statute", after: { field: "section" } }
+			];
+			var match = matchMacroInput(definitions, "\\42uscs101 ", { requireComplete: true });
+			assert.equal(match.definition.id, "uscs");
+		});
+
+		it("should migrate legacy definitions and preserve macro URIs", function () {
+			var legacy = {
+				id: "usc",
+				label: "U.S.C.",
+				enabled: true,
+				priority: 90,
+				itemType: "statute",
+				type: "legislation",
+				jurisdiction: "us",
+				trigger: "usc",
+				fields: {
+					jurisdiction: { value: "us" },
+					volume: { capture: "before" },
+					"container-title": { value: "U.S.C." },
+					section: { capture: "after", defaultLocatorType: "section" }
+				},
+				uri: {
+					template: "citate:macro:usc:{jurisdiction}:{title}:{section}",
+					fields: {
+						jurisdiction: { value: "us", normalizers: ["lowercase", "uri-component"] },
+						title: { capture: "before", normalizers: ["uri-component"] },
+						section: { capture: "after", defaultLocatorType: "section", normalizers: ["uri-component"] }
+					}
+				}
+			};
+			var migrated = migrateLegacyMacroDefinition(legacy);
+			assert.equal(migrated.before.field, "volume");
+			assert.equal(migrated.after.field, "section");
+			assert.equal(migrated.after.defaultLocatorType, "section");
+			assert.equal(migrated.fixedFields["container-title"], "U.S.C.");
+			// The rewritten template matches the auto-generated one, so no override is kept
+			assert.equal(migrated.uriTemplate, "");
+			assert.notProperty(migrated, "priority");
+
+			var match = matchMacroInput([migrated], "\\42usc1983 ", { requireComplete: true });
+			assert.equal(match.uri, "citate:macro:usc:us:42:sec.%201983");
+		});
+
+		it("should preserve custom legacy URI templates", function () {
+			var legacy = {
+				id: "custom",
+				itemType: "statute",
+				trigger: "cust",
+				fields: {
+					section: { capture: "after" }
+				},
+				uri: {
+					template: "citate:custom:{section}",
+					fields: {
+						section: { capture: "after", normalizers: ["uri-component"] }
+					}
+				}
+			};
+			var migrated = migrateLegacyMacroDefinition(legacy);
+			assert.equal(migrated.uriTemplate, "citate:custom:{after}");
+			var match = matchMacroInput([migrated], "\\cust1983 ", { requireComplete: true });
+			assert.equal(match.uri, "citate:custom:1983");
 		});
 	});
 
@@ -1100,6 +1233,9 @@ describe("Zotero.Cite", function () {
 		});
 
 		it("should render compact colon page-line locators as line sublocators", async function () {
+			// Deliberately kept in the v1 wire shape (endValue/endParentValue)
+			// to pin the on-read upgrade path for locators stored in
+			// existing documents.
 			var samePageLineRange = {
 				version: 1,
 				raw: "112:8to18",
@@ -1315,6 +1451,95 @@ describe("Zotero.Cite", function () {
 				await renderLocator("section", "6(b), (c)", structuredLocators),
 				"\u00a7\u00a06(b), (c)"
 			);
+		});
+
+		it("should render v2 structured range endpoints identically to the v1 shape", async function () {
+			var crossPageLineRange = {
+				version: 2,
+				raw: "112:8to113:19",
+				groups: [{
+					label: "page",
+					labelSource: "inferred",
+					plural: false,
+					entries: [{
+						value: "112",
+						sublocators: [{
+							label: "line",
+							labelSource: "punctuation",
+							plural: false,
+							entries: [{ value: "8" }]
+						}],
+						end: {
+							value: "113",
+							sublocators: [{
+								label: "line",
+								labelSource: "punctuation",
+								entries: [{ value: "19" }]
+							}]
+						}
+					}]
+				}]
+			};
+
+			assert.equal(
+				await renderLocator("page", "112 l. 8 to p. 113 l. 19", crossPageLineRange),
+				"p.\u00a0112:8\u2013113:19"
+			);
+		});
+
+		it("should render structured locators with unmapped labels instead of dropping them", async function () {
+			var actLocators = {
+				version: 2,
+				raw: "act 5",
+				groups: [{
+					label: "act",
+					labelSource: "explicit",
+					plural: false,
+					entries: [{ value: "5" }]
+				}]
+			};
+			var clauseLocators = {
+				version: 2,
+				raw: "cl. 7",
+				groups: [{
+					label: "clause",
+					labelSource: "explicit",
+					plural: false,
+					entries: [{ value: "7" }]
+				}]
+			};
+			var embeddedActLocators = {
+				version: 2,
+				raw: "10 act 5",
+				groups: [{
+					label: "page",
+					labelSource: "explicit",
+					plural: false,
+					entries: [{
+						value: "10",
+						sublocators: [{
+							label: "act",
+							labelSource: "explicit",
+							plural: false,
+							entries: [{ value: "5" }]
+						}]
+					}]
+				}]
+			};
+
+			assert.equal(await renderLocator("act", "5", actLocators), "act\u00a05");
+			assert.equal(await renderLocator("clause", "7", clauseLocators), "cl.\u00a07");
+			assert.equal(await renderLocator("page", "10 act 5", embeddedActLocators), "p.\u00a010 act 5");
+		});
+
+		it("should fall back to the legacy locator for structured data from a newer schema version", async function () {
+			var futureLocators = {
+				version: 99,
+				raw: "",
+				groups: [{ label: "zork", entries: [{ value: "XYZZY" }] }]
+			};
+
+			assert.equal(await renderLocator("page", "10", futureLocators), "p.\u00a010");
 		});
 
 		it("should expand only safe stored legal section ranges for authority drafts", function () {

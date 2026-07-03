@@ -520,16 +520,33 @@
 		}
 
 		async _updateCitateReadingPane(item) {
-			let readingItem = await this._getCitateReadingItem(item);
+			// In a reader tab the tab itself displays the document, so the pane
+			// lists the open attachment's annotations instead of a redundant preview
+			let readerAttachment = this._getCitateReaderTabAttachment();
+			let readingItem = readerAttachment ? null : await this._getCitateReadingItem(item);
 			this._readingPane.item = item;
+			this._readingPane.tabID = this.tabID;
+			this._readingPane.annotationsAttachment = readerAttachment;
 			this._readingPane.readingItem = readingItem;
 			this._setCitateReadingPanePlacement();
 			this._applyCitatePaneOrder(item);
 			await waitDOMUpdate();
-			if (readingItem && !this._collapsed) {
+			if ((readingItem || readerAttachment) && !this._collapsed) {
 				await waitNoLongerThan(this._readingPane.asyncRender(), 500);
 			}
 			this.sidenav?.updatePaneStatus('citate-reading-pane');
+		}
+
+		_getCitateReaderTabAttachment() {
+			if (this.tabType != 'reader' || !this.tabID || typeof Zotero_Tabs === 'undefined') {
+				return null;
+			}
+			let { tab } = Zotero_Tabs._getTab(this.tabID) || {};
+			if (!tab?.data?.itemID) {
+				return null;
+			}
+			let attachment = Zotero.Items.get(tab.data.itemID);
+			return (attachment && attachment.isFileAttachment()) ? attachment : null;
 		}
 
 		async _getCitateReadingItem(item) {
@@ -656,6 +673,10 @@
 				return;
 			}
 			await this._setPersistedCitateReadingDocument(parentItem, readingItem);
+			// A reader tab's context pane shows annotations, not the preview
+			if (this._getCitateReaderTabAttachment()) {
+				return;
+			}
 			this._readingPane.item = parentItem;
 			this._readingPane.readingItem = readingItem;
 			this._setCitateReadingPanePlacement();
@@ -740,8 +761,9 @@
 				return;
 			}
 			event.preventDefault();
-			let itemPane = this.closest('item-pane');
-			let current = parseFloat(itemPane?.style.getPropertyValue('--citate-standard-reader-ratio')) || 0.45;
+			let host = this._getCitateStandardSplitHost();
+			let current = parseFloat(host.style.getPropertyValue('--citate-standard-reader-ratio'))
+				|| (this._itemPane ? 0.45 : 0.75);
 			let next = current;
 			if (event.key === 'Home') {
 				next = 0.25;
@@ -767,9 +789,15 @@
 			this._setCitateStandardSplitRatio(ratio);
 		}
 
+		// In the library the ratio lives on <item-pane>; in a reader tab's context
+		// pane it lives on this element, so it's per-tab and never persisted
+		_getCitateStandardSplitHost() {
+			return this._itemPane || this;
+		}
+
 		_setCitateStandardSplitRatio(ratio) {
 			ratio = Math.min(0.75, Math.max(0.2, ratio));
-			this._itemPane?.style.setProperty('--citate-standard-reader-ratio', ratio.toFixed(3));
+			this._getCitateStandardSplitHost().style.setProperty('--citate-standard-reader-ratio', ratio.toFixed(3));
 		}
 
 		_handleCitateStackedSplitterMouseDown = (event) => {

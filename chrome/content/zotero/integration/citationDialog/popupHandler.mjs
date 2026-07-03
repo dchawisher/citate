@@ -424,7 +424,7 @@ export class CitationDialogPopupsHandler {
 		if (!displayLocators || !pendingLabel) {
 			return displayLocators;
 		}
-		displayLocators = this._cloneLocatorStructure(displayLocators);
+		displayLocators = CitationLocatorParser.clone(displayLocators);
 		let group = displayLocators.groups.at(-1);
 		let entry = group?.entries.at(-1);
 		if (!entry) {
@@ -553,29 +553,6 @@ export class CitationDialogPopupsHandler {
 		}
 		this.notifyCitationDialogOfChange();
 		this._getNode("#locator").focus();
-	}
-
-	_cloneLocatorStructure(structuredLocators) {
-		return {
-			version: structuredLocators.version,
-			raw: structuredLocators.raw,
-			groups: structuredLocators.groups.map(group => this._cloneLocatorGroup(group))
-		};
-	}
-
-	_cloneLocatorGroup(group) {
-		return {
-			label: group.label,
-			labelSource: group.labelSource,
-			explicitPlural: group.explicitPlural,
-			plural: group.plural,
-			entries: group.entries.map(entry => ({
-				value: entry.value,
-				endValue: entry.endValue,
-				endParentValue: entry.endParentValue,
-				sublocators: (entry.sublocators || []).map(sublocator => this._cloneLocatorGroup(sublocator))
-			}))
-		};
 	}
 
 	_getFallbackLocatorDisplay(fallbackText) {

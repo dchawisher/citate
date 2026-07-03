@@ -186,7 +186,12 @@
 				this.render();
 			});
 			
-			this._prefsObserverID = Zotero.Prefs.registerObserver(`panes.${this.dataset.pane}.open`, this._restoreOpenState.bind(this));
+			this._prefsObserverID = Zotero.Prefs.registerObserver(`panes.${this.dataset.pane}.open`, () => {
+				// Sections that don't persist their open state also ignore pref changes
+				if (!this._disableSavingOpenState) {
+					this._restoreOpenState();
+				}
+			});
 			
 			if (this.hasAttribute('data-l10n-id') && !this.hasAttribute('data-l10n-args')) {
 				this.setAttribute('data-l10n-args', JSON.stringify({ count: 0 }));
@@ -351,10 +356,12 @@
 			if (this._disableSavingOpenState) return;
 			Zotero.Prefs.set(`panes.${this.dataset.pane}.open`, this.open);
 		}
-		
+
 		_restoreOpenState() {
 			if (this._disableSavingOpenState) {
-				this.open = true;
+				// Sections in a reader tab's context pane always start collapsed;
+				// other non-persisting containers always start open
+				this.open = !this._isCitateReaderContextSection;
 				return;
 			}
 			this._restoringOpenState = true;
@@ -379,7 +386,14 @@
 		}
 
 		get _disableSavingOpenState() {
-			return !!this.closest('merge-pane, scaffold-item-preview, annotation-items-pane');
+			return !!this.closest('merge-pane, scaffold-item-preview, annotation-items-pane')
+				|| this._isCitateReaderContextSection;
+		}
+
+		// Item sections in a reader tab's context pane (not the notes deck's
+		// own sections) start collapsed and never persist their open state
+		get _isCitateReaderContextSection() {
+			return !!(this.closest('context-pane') && this.closest('item-details'));
 		}
 
 		get _disableContextMenu() {

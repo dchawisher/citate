@@ -69,6 +69,8 @@ const DEFAULT_TABLE_OF_AUTHORITIES_CATEGORIES_PREF = "integration.tableOfAuthori
 const URL_WRAPPING_PREF = "urlWrapping";
 const DEFAULT_URL_WRAPPING_PREF = "integration.urlWrapping";
 const URL_WRAPPING_MODES = new Set(["minimal", "aggressive"]);
+const DISABLE_ID_PREF = "disableIdCitations";
+const DEFAULT_DISABLE_ID_PREF = "integration.disableIdCitations";
 const HEREINAFTER_URI_PREFIX = "uri:";
 const HEREINAFTER_ITEM_PREFIX = "item:";
 const TABLE_OF_AUTHORITIES_TYPE_ALIASES = {
@@ -531,6 +533,21 @@ Zotero.Integration = new function () {
 	 * @param {String} [io] Data to pass to the window
 	 * @return {Promise} Promise resolved when the window is closed
 	 */
+	/**
+	 * Remove Word TA (Table of Authorities) field codes and field delimiter
+	 * characters from citation text so the raw field markup never reaches UI code.
+	 *
+	 * @param {String} text
+	 * @return {String}
+	 */
+	this.stripTOAFieldCodes = function (text) {
+		return (text || "")
+			.replace(/[\u0013\uFFFC\uFFFD]\s*TA\b[\s\S]*?(?:[\u0015\uFFFD]|$)/g, "")
+			.replace(/\s+TA\s+(?:\\[lsc]\s+(?:"(?:[^"\\]|\\.)*"|\d+)\s*)+(?=$|[\u0015\uFFFD])/g, "")
+			.replace(/[\u0013\u0014\u0015\uFFFC\uFFFD]/g, "")
+			.trim();
+	};
+
 	this.displayDialog = async function displayDialog(url, options, io, windowType) {
 		Zotero.debug(`Integration: Displaying dialog ${url}`);
 		// On macOS (and potentially in the future with Word JS)
@@ -1001,7 +1018,18 @@ Zotero.Integration.Interface.prototype.citationExplorer = async function () {
 	let io = await this._session.openDocumentManager({ initialTab: "citations" });
 	let oldData = await this._session.applyDocumentManagerPreferences(io);
 	await this._updateAfterDocPrefs(oldData);
-	await this._session.applyDocumentManagerCitations(io);
+	let updatedCitations = await this._session.applyDocumentManagerCitations(io);
+	// The window-level insert actions are available regardless of which tab
+	// the window was opened on
+	if (io.insertTableOfAuthorities) {
+		if (updatedCitations) {
+			await this._session.updateDocument(citationsMode, true, false);
+		}
+		return this._session.insertTableOfAuthorities();
+	}
+	if (io.insertBibliography) {
+		return this._addEditBibliography();
+	}
 	return this._session.updateDocument(citationsMode, true, false);
 }
 
@@ -2416,6 +2444,12 @@ Zotero.Integration.Session.prototype._normalizeCitatePrefs = function () {
 		let defaultMode = Zotero.Prefs.get(DEFAULT_URL_WRAPPING_PREF);
 		this.data.prefs[URL_WRAPPING_PREF] = URL_WRAPPING_MODES.has(defaultMode) ? defaultMode : "minimal";
 	}
+	if (this.data.prefs[DISABLE_ID_PREF] === undefined) {
+		this.data.prefs[DISABLE_ID_PREF] = !!Zotero.Prefs.get(DEFAULT_DISABLE_ID_PREF);
+	}
+	else if (typeof this.data.prefs[DISABLE_ID_PREF] === 'string') {
+		this.data.prefs[DISABLE_ID_PREF] = this.data.prefs[DISABLE_ID_PREF] === 'true';
+	}
 }
 
 /**
@@ -2440,6 +2474,7 @@ Zotero.Integration.Session.prototype.setData = async function (data, resetStyle)
 			}
 			this.style = getStyle.getCiteProc(data.style.locale, this.outputFormat, {
 				automaticJournalAbbreviations: data.prefs.automaticJournalAbbreviations,
+				disableIdPositions: !!data.prefs[DISABLE_ID_PREF],
 			});
 			this._syncDocumentHereinaftersToCiteproc();
 			// Disable wrap_url_and_doi to prevent double-encoding of special characters in DOIs
@@ -2484,6 +2519,7 @@ Zotero.Integration.Session.prototype._populateDocumentPreferencesIO = function (
 		io.smallCapsStyleName = this.data.prefs[SMALL_CAPS_STYLE_PREF] ?? Zotero.Prefs.get(DEFAULT_SMALL_CAPS_STYLE_PREF);
 		io.urlWrapping = this.data.prefs[URL_WRAPPING_PREF];
 		io.tableOfAuthoritiesEnabled = !!this.data.prefs[TABLE_OF_AUTHORITIES_PREF];
+		io.disableIdCitations = this.data.prefs[DISABLE_ID_PREF];
 		io.requireStoreReferences = !Zotero.Utilities.isEmpty(this.embeddedItems);
 		io.showImportExport = showImportExport && this.data.prefs.fieldType && this._app.supportsImportExport;
 	}
@@ -2492,6 +2528,9 @@ Zotero.Integration.Session.prototype._populateDocumentPreferencesIO = function (
 	}
 	if (io.tableOfAuthoritiesEnabled === undefined) {
 		io.tableOfAuthoritiesEnabled = false;
+	}
+	if (io.disableIdCitations === undefined) {
+		io.disableIdCitations = !!Zotero.Prefs.get(DEFAULT_DISABLE_ID_PREF);
 	}
 	if (!URL_WRAPPING_MODES.has(io.urlWrapping)) {
 		let defaultMode = Zotero.Prefs.get(DEFAULT_URL_WRAPPING_PREF);
@@ -2503,8 +2542,10 @@ Zotero.Integration.Session.prototype.applyDocumentManagerPreferences = async fun
 	if (io.exportDocument) {
 		return this.exportDocument();
 	}
-	
-	if (!io.style || !io.fieldType) {
+
+	// `accepted` is set by the dialog on dialogaccept; anything else (Cancel,
+	// window close, Manage Styles…) means no changes should be applied
+	if (!io.accepted || !io.style || !io.fieldType) {
 		this._dontActivateDocument = io.dontActivateDocument;
 		throw new Zotero.Exception.UserCancelled("document preferences window");
 	}
@@ -2533,11 +2574,15 @@ Zotero.Integration.Session.prototype.applyDocumentManagerPreferences = async fun
 	data.prefs[SMALL_CAPS_STYLE_INITIALIZED_PREF] = true;
 	data.prefs[URL_WRAPPING_PREF] = URL_WRAPPING_MODES.has(io.urlWrapping) ? io.urlWrapping : "minimal";
 	data.prefs[TABLE_OF_AUTHORITIES_PREF] = !!io.tableOfAuthoritiesEnabled;
-	data.prefs.delayCitationUpdates = io.delayCitationUpdates
-	
+	data.prefs[DISABLE_ID_PREF] = !!io.disableIdCitations;
+	data.prefs.delayCitationUpdates = io.delayCitationUpdates;
+
 	var forceStyleReset = oldData
 		&& (
 			oldData.prefs.automaticJournalAbbreviations != data.prefs.automaticJournalAbbreviations
+			// disableIdCitations lives on the citeproc engine, so toggling it
+			// requires a new engine instance
+			|| !!oldData.prefs[DISABLE_ID_PREF] != data.prefs[DISABLE_ID_PREF]
 			|| oldData.style.locale != io.locale
 		);
 	await this.setData(data, forceStyleReset);
@@ -2551,6 +2596,7 @@ Zotero.Integration.Session.prototype.applyDocumentManagerPreferences = async fun
 			oldData.prefs[SMALL_CAPS_STYLE_PREF] != data.prefs[SMALL_CAPS_STYLE_PREF]
 			|| oldData.prefs[TABLE_OF_AUTHORITIES_PREF] != data.prefs[TABLE_OF_AUTHORITIES_PREF]
 			|| oldData.prefs[URL_WRAPPING_PREF] != data.prefs[URL_WRAPPING_PREF]
+			|| !!oldData.prefs[DISABLE_ID_PREF] != data.prefs[DISABLE_ID_PREF]
 			|| JSON.stringify(this._normalizeDocumentAuthorities(oldData.authorities))
 				!= JSON.stringify(data.authorities)
 		);
@@ -2577,7 +2623,11 @@ Zotero.Integration.Session.prototype.setDocPrefs = async function (showImportExp
 		showImportExport,
 		includeCitationData: !!Object.keys(this.citationsByIndex || {}).length
 	});
-	return this.applyDocumentManagerPreferences(io);
+	let oldData = await this.applyDocumentManagerPreferences(io);
+	// The window also exposes the Citations and Authorities tabs, so commit any
+	// edits made there as well
+	await this.applyDocumentManagerCitations(io);
+	return oldData;
 }
 
 Zotero.Integration.Session.prototype.exportDocument = async function () {
@@ -3468,6 +3518,98 @@ Zotero.Integration.Session.prototype.promptForRetraction = function (citedItem, 
 	return checkbox.value;
 }
 
+/**
+ * The API surface exposed to the document manager window (documentManager.xhtml).
+ *
+ * Everything the dialog needs from the session goes through this class, so the
+ * contract between the two is explicit and a missing method fails loudly instead
+ * of silently degrading. Methods that depend on the dialog's working copy of the
+ * authorities data take it as a parameter rather than reaching into dialog state.
+ */
+Zotero.Integration.DocumentManagerController = class {
+	constructor(session) {
+		this._session = session;
+	}
+
+	getAuthoritySourceKey(item) {
+		return this._session._getPrimaryDocumentAuthorityKeyForItem(item);
+	}
+
+	getAuthorityItemType(item) {
+		return this._session._getTOAItemTypeForItem(item);
+	}
+
+	getAuthorityItemTypeLabel(type) {
+		return this._session._getTOAItemTypeLabel(type);
+	}
+
+	getAuthorityCategoryDefaults() {
+		return this._session._getGlobalTOACategoryDefaults();
+	}
+
+	normalizeAuthorities(authorities) {
+		return this._session._normalizeDocumentAuthorities(authorities);
+	}
+
+	normalizeAuthorityOverride(override) {
+		return this._session._normalizeDocumentAuthorityOverride(override);
+	}
+
+	normalizeAuthorityEntry(entry) {
+		return this._session._normalizeDocumentAuthorityEntry(entry);
+	}
+
+	getAuthorityRangeDrafts(item, authorities) {
+		return this._session.getDocumentAuthorityRangeDraftsForItem(item, authorities);
+	}
+
+	getAuthorityCollisions(items, authorities) {
+		return this._session.getDocumentAuthorityCollisionGroups(items, authorities);
+	}
+
+	getAuthorityCategoryForItem(item, authorities) {
+		let session = this._session;
+		let citationItem = session._getCitationItemForAuthorityItem(item);
+		let override = session._getDocumentAuthorityOverrideForKeysFromAuthorities(
+			session._getDocumentAuthorityKeysForCitationItem(citationItem),
+			authorities
+		);
+		return session._getTOACategoryForType(session._getTOAItemType(citationItem), authorities, override);
+	}
+
+	getHereinafter(item) {
+		return this._session.getDocumentHereinafterForItem(item);
+	}
+
+	async getCitationText(citation) {
+		return Zotero.Integration.stripTOAFieldCodes(await citation.field.getText());
+	}
+
+	getURIsForItemID(itemID) {
+		return this._session.uriMap.getURIsForItemID(itemID);
+	}
+
+	async activateDocument() {
+		return this._session._doc.activate();
+	}
+
+	async selectCitation(citation) {
+		return citation.field.select();
+	}
+
+	async cursorInCitation(citation) {
+		const field = await this._session._doc.cursorInField(this._session.data.prefs.fieldType);
+		if (!field) return false;
+		const citationField = await Zotero.Integration.Field.loadExisting(field);
+		const data = await citationField.unserialize();
+		return data.citationID === citation.citationID;
+	}
+
+	updateIndex(index) {
+		this._session.updateIndices[index] = true;
+	}
+};
+
 Zotero.Integration.Session.prototype._populateDocumentCitationsIO = async function (io, includeCitationData=true) {
 	io.citations = includeCitationData ? this.citationsByIndex : {};
 	io.uncitedItems = includeCitationData && this.bibliography
@@ -3475,43 +3617,7 @@ Zotero.Integration.Session.prototype._populateDocumentCitationsIO = async functi
 		: [];
 	io.items = includeCitationData ? await this.getItems() : [];
 	io.authorities = this._normalizeDocumentAuthorities(Zotero.Utilities.deepCopy(this.data.authorities || {}));
-	io.getAuthoritySourceKey = item => this._getPrimaryDocumentAuthorityKeyForItem(item);
-	io.getAuthorityItemType = item => this._getTOAItemTypeForItem(item);
-	io.getAuthorityItemTypeLabel = type => this._getTOAItemTypeLabel(type);
-	io.getAuthorityCategoryDefaults = () => this._getGlobalTOACategoryDefaults();
-	io.normalizeAuthorities = authorities => this._normalizeDocumentAuthorities(authorities);
-	io.normalizeAuthorityOverride = override => this._normalizeDocumentAuthorityOverride(override);
-	io.normalizeAuthorityEntry = entry => this._normalizeDocumentAuthorityEntry(entry);
-	io.getAuthorityRangeDrafts = item => this.getDocumentAuthorityRangeDraftsForItem(item, io.authorities);
-	io.hasAuthorityRangeDrafts = item => !!this.getDocumentAuthorityRangeDraftsForItem(item, io.authorities).length;
-	io.getAuthorityCollisions = () => this.getDocumentAuthorityCollisionGroups(io.items, io.authorities);
-	io.getAuthorityCategoryForItem = item => {
-		let citationItem = this._getCitationItemForAuthorityItem(item);
-		let override = this._getDocumentAuthorityOverrideForKeysFromAuthorities(
-			this._getDocumentAuthorityKeysForCitationItem(citationItem),
-			io.authorities
-		);
-		return this._getTOACategoryForType(this._getTOAItemType(citationItem), io.authorities, override);
-	};
-	io.getHereinafter = item => this.getDocumentHereinafterForItem(item);
-	io.setHereinafter = (item, hereinafter) => {
-		if (!this.setDocumentHereinafterForItem(item, hereinafter)) {
-			return false;
-		}
-		io.hereinaftersChanged = true;
-		this._syncDocumentHereinaftersToCiteproc();
-		return true;
-	};
-	io.activateDocument = async () => this._doc.activate();
-	io.selectCitation = async citation => citation.field.select();
-	io.cursorInCitation = async (citation) => {
-		const field = await this._doc.cursorInField(this.data.prefs['fieldType']);
-		if (!field) return false;
-		const citationField = await Zotero.Integration.Field.loadExisting(field);
-		const data = await citationField.unserialize();
-		return data.citationID === citation.citationID;
-	};
-	io.updateIndex = index => this.updateIndices[index] = true;
+	io.controller = new Zotero.Integration.DocumentManagerController(this);
 };
 
 Zotero.Integration.Session.prototype.openDocumentManager = async function ({
@@ -3543,10 +3649,29 @@ Zotero.Integration.Session.prototype.applyDocumentManagerCitations = async funct
 		}
 		updatedCitations = true;
 	}
-	if (io.hereinaftersChanged) {
-		this.rebuildCiteprocState = true;
-		await this._doc.setDocumentData(this.data.serialize());
-		updatedCitations = true;
+	// Hereinafter edits are accumulated as drafts in the dialog and committed
+	// here, so Cancel genuinely discards them
+	if (io.hereinafterDrafts?.length) {
+		let hereinaftersChanged = false;
+		for (let { item, hereinafter } of io.hereinafterDrafts) {
+			if (!this.setDocumentHereinafterForItem(item, hereinafter)) {
+				continue;
+			}
+			hereinaftersChanged = true;
+			let itemID = item.cslItemID || item.id;
+			for (let citation of this.citationsByItemID[itemID] || []) {
+				let index = this.documentCitationIDs[citation.citationID];
+				if (index !== undefined) {
+					this.updateIndices[index] = true;
+				}
+			}
+		}
+		if (hereinaftersChanged) {
+			this._syncDocumentHereinaftersToCiteproc();
+			this.rebuildCiteprocState = true;
+			await this._doc.setDocumentData(this.data.serialize());
+			updatedCitations = true;
+		}
 	}
 	if (io.authoritiesChanged) {
 		for (let index in this.citationsByIndex) {
@@ -3575,7 +3700,7 @@ Zotero.Integration.Session.prototype.applyDocumentManagerCitations = async funct
 Zotero.Integration.Session.prototype.insertTableOfAuthorities = async function () {
 	if (typeof this._doc.insertTableOfAuthorities != 'function') {
 		await this.displayAlert(
-			"Your word processor does not support inserting a table of authorities from Zotero.",
+			Zotero.getString('integration-error-toa-unsupported'),
 			DIALOG_ICON_CAUTION,
 			DIALOG_BUTTONS_OK
 		);
@@ -3584,16 +3709,6 @@ Zotero.Integration.Session.prototype.insertTableOfAuthorities = async function (
 	await this._doc.activate();
 	await this._doc.insertTableOfAuthorities();
 };
-
-/**
- * Opens the citation explorer
- */
-Zotero.Integration.Session.prototype.openCitationExplorer = async function () {
-	let io = await this.openDocumentManager({ initialTab: "citations" });
-	await this.applyDocumentManagerPreferences(io);
-	return this.applyDocumentManagerCitations(io);
-};
-
 
 /**
  * Edits integration bibliography
@@ -3756,7 +3871,9 @@ Zotero.Integration.DocumentData.prototype.serialize = function () {
 	for (var pref in this.prefs) {
 		if (!this.prefs[pref]
 				&& pref != TABLE_OF_AUTHORITIES_PREF
-				&& pref != SMALL_CAPS_STYLE_PREF) {
+				&& pref != SMALL_CAPS_STYLE_PREF
+				// Defaults to true, so an explicit false must round-trip
+				&& pref != DISABLE_ID_PREF) {
 			continue;
 		}
 		prefs += `<pref name="${Zotero.Utilities.htmlSpecialChars(pref)}" `+

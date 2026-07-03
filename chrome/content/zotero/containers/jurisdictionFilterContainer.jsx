@@ -31,7 +31,6 @@
 const React = require('react');
 const ReactDOM = require('react-dom');
 const PropTypes = require('prop-types');
-const { CSSIcon } = require('components/icons');
 
 const defaults = {
 	jurisdictions: [],
@@ -369,7 +368,7 @@ Zotero.JurisdictionFilter = class JurisdictionFilterContainer extends React.Pure
 						)}
 						onClick={this.toggleIncludeMissingFields}
 					>
-						<CSSIcon name="filter" className="icon-16" />
+						{Zotero.getString('pane.jurisdictionFilter.strict')}
 					</button>
 					<button
 						type="button"

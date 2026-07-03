@@ -62,181 +62,33 @@
 		<groupbox aria-labelledby="citation-macros-title">
 			<label><html:h2 id="citation-macros-title" data-l10n-id="preferences-citation-macros"></html:h2></label>
 			<description data-l10n-id="preferences-citation-macros-description"/>
-			<html:style>
-				#citationMacroList table {
-					border-collapse: collapse;
-					width: 100%;
-				}
-				#citationMacroList th,
-				#citationMacroList td {
-					border-bottom: 1px solid var(--material-separator);
-					padding: 4px 6px;
-					text-align: start;
-				}
-				#citationMacroList tr.selected {
-					background: var(--color-accent);
-					color: var(--color-accent-text);
-				}
-				#citationMacroEditorForm {
-					display: grid;
-					gap: 10px;
-				}
-				#citationMacroEditorForm fieldset {
-					border: 1px solid var(--material-separator);
-					margin: 0;
-					padding: 8px;
-				}
-				#citationMacroEditorForm legend {
-					font-weight: 600;
-				}
-				.citation-macro-grid {
-					display: grid;
-					gap: 8px 12px;
-					grid-template-columns: 6.5em minmax(16em, 1fr) 5.5em minmax(10em, 14em);
-				}
-				.citation-macro-grid label {
-					align-self: center;
-				}
-				.citation-macro-grid input:not([type="checkbox"]),
-				.citation-macro-grid textarea,
-				.citation-macro-grid select,
-				.citation-macro-table-editor input,
-				.citation-macro-table-editor select,
-				.citation-macro-multiselect-button {
-					background-color: var(--material-background);
-					border: 1px solid var(--material-separator);
-					border-radius: 4px;
-					box-sizing: border-box;
-					color: var(--fill-primary);
-					font: inherit;
-					font-weight: normal;
-					min-height: 28px;
-					padding: 3px 6px;
-					width: 100%;
-				}
-				#citationMacroList input[type="checkbox"],
-				#citationMacroEditorForm input[type="checkbox"] {
-					accent-color: var(--color-accent);
-					height: 16px;
-					min-height: 0;
-					padding: 0;
-					width: 16px;
-				}
-				#citationMacroEnabled {
-					align-self: center;
-					justify-self: start;
-				}
-				.citation-macro-grid textarea {
-					min-height: 4.5em;
-				}
-				.citation-macro-table-editor {
-					border-collapse: collapse;
-					table-layout: fixed;
-					width: 100%;
-				}
-				.citation-macro-table-editor th,
-				.citation-macro-table-editor td {
-					box-sizing: border-box;
-					overflow: visible;
-					padding: 5px 4px;
-					text-align: start;
-					vertical-align: middle;
-				}
-				.citation-macro-table-editor th {
-					font-weight: 600;
-				}
-				.citation-macro-row-actions {
-					white-space: nowrap;
-				}
-				.citation-macro-typeahead {
-					position: relative;
-				}
-				.citation-macro-typeahead-results {
-					left: 0;
-					margin-top: 2px;
-					max-height: 11em;
-					position: absolute;
-					right: 0;
-					top: 100%;
-					z-index: 20;
-				}
-				.citation-macro-multiselect {
-					position: relative;
-				}
-				.citation-macro-multiselect-button {
-					text-align: start;
-				}
-				.citation-macro-multiselect-menu {
-					background: var(--material-background);
-					border: 1px solid var(--material-separator);
-					border-radius: 4px;
-					box-shadow: 0 2px 8px rgba(0, 0, 0, .18);
-					box-sizing: border-box;
-					left: 0;
-					min-width: 14em;
-					padding: 4px 0;
-					position: absolute;
-					right: 0;
-					top: 100%;
-					z-index: 20;
-				}
-				.citation-macro-multiselect-menu label {
-					align-items: center;
-					display: flex;
-					gap: 6px;
-					padding: 4px 8px;
-				}
-				.citation-macro-multiselect-menu input {
-					min-height: auto;
-					width: auto;
-				}
-				.citation-macro-template-name {
-					min-width: 0;
-				}
-				.citation-macro-template-value[hidden] {
-					display: none;
-				}
-				#citationMacroAdvancedEditor {
-					box-sizing: border-box;
-					font-family: monospace;
-					min-height: 18em;
-					width: 100%;
-				}
-				#citationMacroValidation {
-					white-space: pre-wrap;
-				}
-				#citationMacroValidation[data-status="error"] {
-					color: var(--accent-red);
-				}
-			</html:style>
 			<separator class="thin"/>
-			<html:div id="citationMacroList"/>
+			<hbox class="virtualized-table-container" flex="1">
+				<html:div id="citationMacroList"/>
+			</hbox>
 			<separator class="thin"/>
 			<hbox id="citationMacroButtons" align="center">
 				<button id="citationMacroAdd" data-l10n-id="preferences-citation-macros-add"
 					oncommand="Zotero_Preferences.Cite.addCitationMacro()"/>
-				<button id="citationMacroDuplicate" data-l10n-id="preferences-citation-macros-duplicate"
+				<button id="citationMacroEdit" disabled="true" data-l10n-id="preferences-citation-macros-edit"
+					oncommand="Zotero_Preferences.Cite.editCitationMacro()"/>
+				<button id="citationMacroDuplicate" disabled="true" data-l10n-id="preferences-citation-macros-duplicate"
 					oncommand="Zotero_Preferences.Cite.duplicateCitationMacro()"/>
-				<button id="citationMacroSave" data-l10n-id="preferences-citation-macros-save"
-					oncommand="Zotero_Preferences.Cite.saveCitationMacro()"/>
-				<button id="citationMacroDelete" data-l10n-id="preferences-citation-macros-delete"
+				<button id="citationMacroDelete" disabled="true" data-l10n-id="preferences-citation-macros-delete"
 					oncommand="Zotero_Preferences.Cite.deleteCitationMacro()"/>
-				<button id="citationMacroImport" data-l10n-id="preferences-citation-macros-import"
-					oncommand="Zotero_Preferences.Cite.importCitationMacros()"/>
-				<button id="citationMacroExport" data-l10n-id="preferences-citation-macros-export"
-					oncommand="Zotero_Preferences.Cite.exportCitationMacros()"/>
-				<button id="citationMacroReset" data-l10n-id="preferences-citation-macros-reset"
-					oncommand="Zotero_Preferences.Cite.resetCitationMacros()"/>
+				<spacer flex="1"/>
+				<button id="citationMacroMore" type="menu" data-l10n-id="preferences-citation-macros-more">
+					<menupopup>
+						<menuitem data-l10n-id="preferences-citation-macros-import"
+							oncommand="Zotero_Preferences.Cite.importCitationMacros()"/>
+						<menuitem data-l10n-id="preferences-citation-macros-export"
+							oncommand="Zotero_Preferences.Cite.exportCitationMacros()"/>
+						<menuseparator/>
+						<menuitem data-l10n-id="preferences-citation-macros-reset"
+							oncommand="Zotero_Preferences.Cite.resetCitationMacros()"/>
+					</menupopup>
+				</button>
 			</hbox>
-			<html:div id="citationMacroEditorForm"/>
-			<html:details id="citationMacroAdvanced">
-				<html:summary data-l10n-id="preferences-citation-macros-advanced"></html:summary>
-				<label data-l10n-id="preferences-citation-macros-editor" control="citationMacroAdvancedEditor"/>
-				<html:textarea id="citationMacroAdvancedEditor" spellcheck="false"/>
-				<button id="citationMacroApplyJSON" data-l10n-id="preferences-citation-macros-apply-json"
-					oncommand="Zotero_Preferences.Cite.applyCitationMacroJSON()"/>
-			</html:details>
-			<html:pre id="citationMacroValidation"/>
 		</groupbox>
 
 		<groupbox aria-label="&zotero.preferences.citationOptions.caption;">
@@ -262,6 +114,8 @@
 				</menulist>
 			</hbox>
 			<label id="url-wrapping-description" width="45em" data-l10n-id="preferences-cite-url-wrapping-description"/>
+			<checkbox id="disable-id-citations" data-l10n-id="preferences-cite-disable-id-citations" preference="extensions.zotero.integration.disableIdCitations" native="true" aria-describedby="disable-id-citations-description"/>
+			<label id="disable-id-citations-description" width="45em" data-l10n-id="preferences-cite-disable-id-citations-description"/>
 		</groupbox>
 		
 		<groupbox aria-label="&zotero.general.tools;">

@@ -694,6 +694,7 @@ note-info-character-count = Character Count
 item-title-empty-note = Untitled Note
 
 attachment-preview-placeholder = No attachment to preview
+citate-context-annotations-empty = No annotations yet
 attachment-rename-from-parent =
     .tooltiptext = Rename File to Match Parent Item
 

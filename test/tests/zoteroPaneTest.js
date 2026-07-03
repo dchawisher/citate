@@ -1538,16 +1538,8 @@ describe("ZoteroPane", function () {
 			addItem.focus();
 			
 			doc.activeElement.dispatchEvent(rightArrow);
-			assert.equal(doc.activeElement.id, "zotero-tb-lookup");
-			doc.activeElement.dispatchEvent(rightArrow);
-			assert.equal(doc.activeElement.id, "zotero-tb-attachment-add");
-			doc.activeElement.dispatchEvent(rightArrow);
-			assert.equal(doc.activeElement.id, "zotero-tb-note-add");
+			assert.equal(doc.activeElement.id, "zotero-tb-item-filter");
 
-			doc.activeElement.dispatchEvent(leftArrow);
-			assert.equal(doc.activeElement.id, "zotero-tb-attachment-add");
-			doc.activeElement.dispatchEvent(leftArrow);
-			assert.equal(doc.activeElement.id, "zotero-tb-lookup");
 			doc.activeElement.dispatchEvent(leftArrow);
 			assert.equal(doc.activeElement.id, "zotero-tb-add");
 		});

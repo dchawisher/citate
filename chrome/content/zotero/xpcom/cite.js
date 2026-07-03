@@ -452,6 +452,10 @@ Zotero.Cite.getAbbreviation = new function () {
 		abbreviationCategories;
 	
 	var LOCAL_ABBREVIATIONS_FILE = "citate-abbreviations.json";
+	// Data directories created before the Citate rename keep their local
+	// abbreviations under the old filename; keep reading it until a save
+	// writes the current one.
+	var LEGACY_LOCAL_ABBREVIATIONS_FILES = ["juris-lit-abbreviations.json"];
 	var BUNDLED_JURIS_M_ABBREVIATIONS = [
 		{
 			label: "United States legal authorities",
@@ -591,6 +595,17 @@ Zotero.Cite.getAbbreviation = new function () {
 	function loadLocalJurisMData() {
 		let path = getLocalFile();
 		let file = Zotero.File.pathToFile(path);
+		if (!file.exists()) {
+			for (let legacyName of LEGACY_LOCAL_ABBREVIATIONS_FILES) {
+				let legacyFile = Zotero.File.pathToFile(Zotero.DataDirectory.dir);
+				legacyFile.append(legacyName);
+				if (legacyFile.exists()) {
+					path = legacyFile.path;
+					file = legacyFile;
+					break;
+				}
+			}
+		}
 		if (!file.exists()) {
 			return makeEmptyJurisMData();
 		}
@@ -782,6 +797,16 @@ Zotero.Cite.getAbbreviation = new function () {
 		abbreviation = lookupAbbreviation(jurisdictions, category, key, normalizedKey, lcNormalizedKey);
 
 		if(!abbreviation) {
+			// The key citeproc hands us is the normalized form (lowercased,
+			// punctuation stripped). Caching it as its own abbreviation would
+			// make citeproc render the normalized key instead of falling back
+			// to the original field value, so on a miss we return nothing.
+			// Word-by-word auto-abbreviation is only meaningful for the
+			// journal-abbreviations feature.
+			if (!this.automaticJournalAbbreviations) {
+				return;
+			}
+
 			// Abbreviate words individually
 			var words = normalizedKey.split(/([ \-])/);
 
@@ -842,13 +867,13 @@ Zotero.Cite.getAbbreviation = new function () {
 					words[j] = newWord.substr(0, 1).toUpperCase() + newWord.substr(1);
 				}
 				abbreviation = words.join("").replace(/\s+/g, " ").trim();
-			} else {
-				abbreviation = key;
 			}
 		}
 
-		if(!abbreviation) abbreviation = key; //this should never happen, but just in case
-		
+		// No real abbreviation found; leave the entry unset so citeproc
+		// falls back to the item's original field value.
+		if(!abbreviation || abbreviation === key) return;
+
 		Zotero.debug("Abbreviated "+key+" as "+abbreviation);
 		
 		// Add to jurisdiction object
@@ -1386,14 +1411,17 @@ Zotero.CachedJurisdictionData = new function() {
  * @param {Object} options
  * @param {Boolean} [options.automaticJournalAbbreviations]
  * @param {Boolean} [options.uppercaseSubtitles]
+ * @param {Boolean} [options.disableIdPositions] - Route ibid/ibid-with-locator
+ *     positions to subsequent, so "Id." never renders
  */
-Zotero.Cite.System = function ({ automaticJournalAbbreviations, uppercaseSubtitles }) {
+Zotero.Cite.System = function ({ automaticJournalAbbreviations, uppercaseSubtitles, disableIdPositions }) {
 	this.automaticJournalAbbreviations = !!automaticJournalAbbreviations;
 	this.getAbbreviation = Zotero.Cite.getAbbreviation;
 	this.documentHereinaftersByItemID = {};
 	if (uppercaseSubtitles) {
 		this.uppercase_subtitles = true;
 	}
+	this.disable_id_positions = !!disableIdPositions;
 	this.main_title_from_short_title = true;
 	this.prioritize_disambiguate_condition = true;
 };

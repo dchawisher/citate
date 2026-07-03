@@ -175,7 +175,9 @@
 			for (let id of ids) {
 				this._removeItemContext(id);
 			}
-			if (Zotero_Tabs.deck.children.length == 1) {
+			// Count tabs rather than deck children, since a preloaded reader
+			// browser container may be parked in the deck
+			if (Zotero_Tabs._tabs.length == 1) {
 				Array.from(this._notesPaneDeck.children).forEach(x => x.notesList.expanded = false);
 			}
 			// Close tab specific notes if tab id no longer exists, but

@@ -157,7 +157,7 @@ var Zotero_Lookup = new function () {
 		var panel = document.getElementById('zotero-lookup-panel');
 		this._button = button;
 		if (!button) {
-			button = document.getElementById("zotero-tb-lookup");
+			button = document.getElementById("zotero-tb-add");
 		}
 		panel.openPopup(button, "after_start", 0, 0, false, false);
 	};
@@ -210,16 +210,6 @@ var Zotero_Lookup = new function () {
 	
 	this.getActivePanel = function() {
 		return document.getElementById("zotero-lookup-multiline");
-	};
-	
-	
-	this.handleToolbarButtonMouseDown = function (event) {
-		var button = event.target;
-		if (button.disabled) {
-			event.preventDefault();
-			return;
-		}
-		this.showPanel(button);
 	};
 	
 	

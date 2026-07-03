@@ -1428,9 +1428,11 @@ describe("Citation Dialog", function () {
 			parsed = dialog.CitationLocatorParser.parse("10\u00b65\u201311\u00b68");
 			assert.equal(parsed.groups[0].label, "page");
 			assert.equal(parsed.groups[0].entries[0].value, "10");
-			assert.equal(parsed.groups[0].entries[0].endValue, "11");
+			assert.equal(parsed.groups[0].entries[0].end.value, "11");
 			assert.equal(parsed.groups[0].entries[0].sublocators[0].label, "paragraph");
-			assert.equal(parsed.groups[0].entries[0].sublocators[0].entries[0].endParentValue, "11");
+			assert.equal(parsed.groups[0].entries[0].sublocators[0].entries[0].value, "5");
+			assert.equal(parsed.groups[0].entries[0].end.sublocators[0].label, "paragraph");
+			assert.equal(parsed.groups[0].entries[0].end.sublocators[0].entries[0].value, "8");
 		});
 
 		it("should parse section suffixes without pluralizing the head section", function () {
@@ -1475,9 +1477,11 @@ describe("Citation Dialog", function () {
 		it("should parse page-line ranges and colon line notation", function () {
 			let parsed = dialog.CitationLocatorParser.parse("pages 124 line 3 to 125 line 9");
 			assert.equal(parsed.groups[0].entries[0].value, "124");
-			assert.equal(parsed.groups[0].entries[0].endValue, "125");
+			assert.equal(parsed.groups[0].entries[0].end.value, "125");
 			assert.equal(parsed.groups[0].entries[0].sublocators[0].label, "line");
-			assert.equal(parsed.groups[0].entries[0].sublocators[0].entries[0].endValue, "9");
+			assert.equal(parsed.groups[0].entries[0].sublocators[0].entries[0].value, "3");
+			assert.equal(parsed.groups[0].entries[0].end.sublocators[0].label, "line");
+			assert.equal(parsed.groups[0].entries[0].end.sublocators[0].entries[0].value, "9");
 
 			parsed = dialog.CitationLocatorParser.parse("124:3\u2013125:9");
 			assert.equal(parsed.groups[0].label, "page");
@@ -1486,20 +1490,20 @@ describe("Citation Dialog", function () {
 
 			parsed = dialog.CitationLocatorParser.parse("112:8to18,");
 			assert.equal(parsed.groups[0].entries[0].value, "112");
-			assert.equal(parsed.groups[0].entries[0].endValue, "");
+			assert.isUndefined(parsed.groups[0].entries[0].end);
 			assert.equal(parsed.groups[0].entries[0].sublocators[0].entries[0].value, "8");
-			assert.equal(parsed.groups[0].entries[0].sublocators[0].entries[0].endValue, "18");
-			assert.equal(parsed.groups[0].entries[0].sublocators[0].entries[0].endParentValue, "");
+			assert.equal(parsed.groups[0].entries[0].sublocators[0].entries[0].end.value, "18");
+			assert.lengthOf(parsed.groups[0].entries[0].sublocators[0].entries[0].end.sublocators, 0);
 			assert.isFalse(parsed.groups[0].plural);
 			assert.isTrue(parsed.groups[0].entries[0].sublocators[0].plural);
 			assert.equal(dialog.CitationLocatorParser.formatForPreview(parsed), "[p.] 112 [ll.] 8\u201318");
 
 			parsed = dialog.CitationLocatorParser.parse("112:8to113:19");
 			assert.equal(parsed.groups[0].entries[0].value, "112");
-			assert.equal(parsed.groups[0].entries[0].endValue, "113");
+			assert.equal(parsed.groups[0].entries[0].end.value, "113");
 			assert.equal(parsed.groups[0].entries[0].sublocators[0].entries[0].value, "8");
-			assert.equal(parsed.groups[0].entries[0].sublocators[0].entries[0].endValue, "19");
-			assert.equal(parsed.groups[0].entries[0].sublocators[0].entries[0].endParentValue, "113");
+			assert.equal(parsed.groups[0].entries[0].end.sublocators[0].label, "line");
+			assert.equal(parsed.groups[0].entries[0].end.sublocators[0].entries[0].value, "19");
 			assert.isFalse(parsed.groups[0].plural);
 			assert.isFalse(parsed.groups[0].entries[0].sublocators[0].plural);
 			assert.equal(dialog.CitationLocatorParser.formatForPreview(parsed), "[p.] 112 [l.] 8 to [p.] 113 [l.] 19");
@@ -1533,7 +1537,7 @@ describe("Citation Dialog", function () {
 			let parsed = dialog.CitationLocatorParser.parse("p. 10-11");
 			assert.equal(parsed.groups[0].label, "page");
 			assert.equal(parsed.groups[0].entries[0].value, "10-11");
-			assert.equal(parsed.groups[0].entries[0].endValue, "");
+			assert.isUndefined(parsed.groups[0].entries[0].end);
 			assert.isFalse(parsed.groups[0].plural);
 
 			parsed = dialog.CitationLocatorParser.parse("p. 10\u201311");
@@ -1542,7 +1546,7 @@ describe("Citation Dialog", function () {
 
 			parsed = dialog.CitationLocatorParser.parse("p. 10 to 11");
 			assert.equal(parsed.groups[0].entries[0].value, "10");
-			assert.equal(parsed.groups[0].entries[0].endValue, "11");
+			assert.equal(parsed.groups[0].entries[0].end.value, "11");
 			assert.isTrue(parsed.groups[0].plural);
 
 			parsed = dialog.CitationLocatorParser.parse("124:3-125:9");
@@ -1563,6 +1567,66 @@ describe("Citation Dialog", function () {
 			assert.equal(parsed.groups[1].label, "page");
 			assert.equal(parsed.groups[1].entries[0].value, "12");
 			assert.equal(dialog.CitationLocatorParser.formatForPreview(parsed), "[p.] 11 [n.] 5, [p.] 12");
+		});
+
+		it("should parse clause labels", function () {
+			let parsed = dialog.CitationLocatorParser.parse("cl. 7");
+			assert.equal(parsed.groups[0].label, "clause");
+			assert.equal(parsed.groups[0].entries[0].value, "7");
+			assert.equal(dialog.CitationLocatorParser.formatForBubble(parsed), "cl. 7");
+
+			parsed = dialog.CitationLocatorParser.parse("clauses 2, 3");
+			assert.equal(parsed.groups[0].label, "clause");
+			assert.isTrue(parsed.groups[0].plural);
+		});
+
+		it("should round-trip canonical label tokens from serialized pills", function () {
+			// Locator pills serialize back into parse text as their canonical
+			// label name, which must parse as a label rather than fold into
+			// the value under the default label.
+			let parsed = dialog.CitationLocatorParser.parse("article-locator 5");
+			assert.equal(parsed.groups[0].label, "article-locator");
+			assert.equal(parsed.groups[0].entries[0].value, "5");
+		});
+
+		it("should parse labels registered from Zotero.Cite.labels", function () {
+			// Registered on dialog load via registerExternalLabels()
+			let parsed = dialog.CitationLocatorParser.parse("verse 5");
+			assert.equal(parsed.groups[0].label, "verse");
+			assert.equal(parsed.groups[0].entries[0].value, "5");
+
+			parsed = dialog.CitationLocatorParser.parse("act 3");
+			assert.equal(parsed.groups[0].label, "act");
+			assert.equal(parsed.groups[0].entries[0].value, "3");
+		});
+
+		it("should upgrade v1 structured locators and reject newer versions", function () {
+			let upgraded = dialog.CitationLocatorParser.normalize({
+				version: 1,
+				raw: "112:8to113:19",
+				groups: [{
+					label: "page",
+					labelSource: "inferred",
+					entries: [{
+						value: "112",
+						endValue: "113",
+						sublocators: [{
+							label: "line",
+							labelSource: "punctuation",
+							entries: [{ value: "8", endValue: "19", endParentValue: "113" }]
+						}]
+					}]
+				}]
+			});
+			assert.equal(upgraded.version, 2);
+			assert.equal(upgraded.groups[0].entries[0].end.value, "113");
+			assert.equal(upgraded.groups[0].entries[0].end.sublocators[0].entries[0].value, "19");
+			assert.equal(upgraded.groups[0].entries[0].sublocators[0].entries[0].value, "8");
+
+			assert.isNull(dialog.CitationLocatorParser.normalize({
+				version: 99,
+				groups: [{ label: "page", entries: [{ value: "5" }] }]
+			}));
 		});
 	});
 

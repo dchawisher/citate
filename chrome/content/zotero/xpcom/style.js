@@ -725,6 +725,7 @@ Zotero.Style = function (style, path) {
  *
  * @typedef {{
  *     automaticJournalAbbreviations?: boolean;
+ *     disableIdPositions?: boolean;
  *     cache?: boolean;
  * }} GetCiteProcOptions
  */
@@ -732,19 +733,20 @@ Zotero.Style.prototype.getCiteProc = function (locale, format, options = {}) {
 	if (typeof options === 'boolean') {
 		options = { automaticJournalAbbreviations: options };
 	}
-	let { automaticJournalAbbreviations, cache } = options;
-	
+	let { automaticJournalAbbreviations, disableIdPositions, cache } = options;
+
 	locale = locale || Zotero.locale || 'en-US';
 	format = format || 'text';
 	automaticJournalAbbreviations = !!automaticJournalAbbreviations;
+	disableIdPositions = !!disableIdPositions;
 
 	let useCiteprocRs = Zotero.Prefs.get('cite.useCiteprocRs');
-	
+
 	// We can cache the Engine instance if we aren't using citeproc-rs
 	// and this is an installed style. The output format is excluded from
 	// the cache key because setOutputFormat() can switch it cheaply.
 	let cacheKey = cache && !useCiteprocRs && this.path
-		? JSON.stringify({ locale, automaticJournalAbbreviations })
+		? JSON.stringify({ locale, automaticJournalAbbreviations, disableIdPositions })
 		: null;
 	if (cacheKey && this._cachedEngines.has(cacheKey)) {
 		let engine = this._cachedEngines.get(cacheKey);
@@ -823,7 +825,8 @@ Zotero.Style.prototype.getCiteProc = function (locale, format, options = {}) {
 			citeproc = new Zotero.CiteprocRs.Engine(
 				new Zotero.Cite.System({
 					automaticJournalAbbreviations,
-					uppercaseSubtitles: uppercaseSubtitles
+					uppercaseSubtitles: uppercaseSubtitles,
+					disableIdPositions
 				}),
 				this,
 				xml,
@@ -837,7 +840,8 @@ Zotero.Style.prototype.getCiteProc = function (locale, format, options = {}) {
 			citeproc = new Zotero.CiteProc.CSL.Engine(
 				new Zotero.Cite.System({
 					automaticJournalAbbreviations,
-					uppercaseSubtitles
+					uppercaseSubtitles,
+					disableIdPositions
 				}),
 				xml,
 				locale,

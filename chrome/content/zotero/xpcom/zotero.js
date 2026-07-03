@@ -812,7 +812,12 @@ const { CommandLineOptions } = ChromeUtils.importESModule("chrome://zotero/conte
 			});
 			
 			Zotero.Items.startEmptyTrashTimer();
-			
+
+			// Requires collections to be fully loaded so missing-collection
+			// pruning is safe
+			await Zotero.Workspaces.init();
+			Zotero.addShutdownListener(() => Zotero.Workspaces.uninit());
+
 			Zotero.QuickCopy.init();
 			Zotero.addShutdownListener(() => Zotero.QuickCopy.uninit());
 			

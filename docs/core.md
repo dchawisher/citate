@@ -68,11 +68,70 @@ Tabular Items / Compact Items radio pair and stored in
   Citate compact-row twisty experiment so it can be reverted easily.
 - Compact row styling lives in `scss/components/_item-tree.scss` under
   `.row.compact-row`; run `npm run sass` after changing it.
-- Sorting and column configuration remain tabular-mode operations for now; the
-  header is hidden in compact mode and the last sort order continues to apply.
+- Column configuration remains a tabular-mode operation; the header is hidden
+  in compact mode. Sorting works in both modes through the header (tabular) or
+  the filter/sort dropdown in the items toolbar (see Item Filtering And Sort
+  Dropdown).
 - Bare `us` jurisdiction display is normalized to `United States` when US
   prefixes are omitted; state/federal child jurisdictions still use the
   abbreviated jurisdiction display when available.
+
+## Item Filtering And Sort Dropdown
+
+Date: 2026-07-02
+
+Item filtering moved out of the collections sidebar into a filter dropdown in
+the items toolbar, freeing sidebar space for Workspaces and the collections
+tree. The old Jurisdictions sidebar pane, its splitter, and its View-menu
+toggle are gone.
+
+- The items toolbar now has, left to right: a single New Item button
+  (`zotero-tb-add`, a menu with New Item / Add Attachment / New Note submenus
+  that reuse the existing `cmd_zotero_*` commands, plus an Add by Identifier
+  item wired to `cmd_zotero_addByIdentifier`), a spacer, the search spinner,
+  filter pills, the filter button (`zotero-tb-item-filter`), and the search
+  box. `ZoteroPane.updateNewItemTypes()` now fills `zotero-tb-add-item-popup`
+  rather than the button's direct popup. The magic-wand lookup toolbarbutton
+  is gone; `Zotero_Lookup.showPanel()` anchors its panel to `zotero-tb-add`
+  when no button is passed, and the search spinner sits before the pills so
+  its reserved space doesn't separate the filter button from the search box.
+- The filter button opens `zotero-item-filter-panel`, a XUL arrow panel hosting
+  the `Zotero.ItemFilter` React container
+  (`containers/itemFilterContainer.jsx`). It is initialized lazily on first
+  open by `ZoteroPane.openItemFilterPanel()` and refreshed on items-tree
+  refresh only while open (`ZoteroPane.refreshItemFilterScope()`).
+- The panel is a wide (740px) three-column surface, each column scrolling
+  independently: the pre-existing `Zotero.JurisdictionFilter` tree rendered as
+  an embedded component, an Item Type multiselect grouped by
+  `Zotero.CitateItemTypeFamilies` families (family rows toggle the whole
+  family; expanded type rows toggle individual types), and a Sort By column.
+  Sort shows prioritized fields (title, date, creator, date added, date
+  modified, jurisdiction) plus a More Fields expander listing every sortable
+  column from `ItemTree.getSortColumns()`; clicking the active field reverses
+  direction via `ItemTree.setSortField()`, which sorts by hidden columns
+  without showing them.
+- When filters are active, the filter button itself grows into a single pill
+  that names the fields being filtered on (e.g. "Jurisdiction, Court, Type" —
+  `ZoteroPane.updateItemFilterButton()` sets the button's `label` and a
+  `filters-active` class). The exact selections live in the button tooltip
+  (`ItemFilter.getFilterSummary()`), and clicking the pill opens the panel
+  where each column has its own Clear button. Filters are cleared when
+  switching collections or workspace rows, matching the quick-search reset
+  behavior. Strict mode (exclude items missing jurisdiction/court fields) is
+  toggled by the "Strict" text button in the jurisdiction column header and
+  is noted in the button tooltip when on.
+- Type filtering is plumbed like the jurisdiction filter:
+  `CollectionTreeRow.setItemTypeFilter({ itemTypeIDs })` filters search
+  results by the top-level parent's item type through the same subject join
+  used by the jurisdiction filter, so child notes/attachments/annotations
+  follow their parents. `hasItemFilters()` covers both filter types, and the
+  filtered temp-table cache key (`getItemFilterKey()`) includes both. Workspace
+  rows are real `Zotero.CollectionTreeRow`s (type `workspace`), so they inherit
+  all of this.
+- Filter UI styling lives in `scss/components/_itemFilter.scss` (panel and
+  pills) with the embedded jurisdiction tree still styled by
+  `scss/components/_jurisdictionFilter.scss`; run `npm run sass` after
+  changing either.
 
 ## Citation Processor Direction
 
@@ -218,9 +277,25 @@ Implementation:
   in the same editing row as their values. The text is parsed into
   `citate-locators` on the citation item, with `label` and `locator` still
   maintained as a compatibility projection for older/simple rendering paths. The
-  structured v1 model keeps labels separate from values and can represent
-  nested cite-time locators such as page-note, page-line, section subsection
-  suffixes, and paragraph-symbol pinpoints.
+  structured model (schema `version: 2`) keeps labels separate from values and
+  can represent nested cite-time locators such as page-note, page-line, section
+  subsection suffixes, and paragraph-symbol pinpoints. Range endpoints are
+  first-class `end` objects (`{ value, sublocators }`), so a cross-page line
+  range such as `112:8to113:19` stores full start and end points instead of a
+  flattened `endParentValue` on the sublocator entry. v1 data from existing
+  documents is upgraded on read; data with a newer schema version is ignored
+  in favor of the legacy projection. On dialog load, the stored structured
+  field is checked against the legacy `label`/`locator` projection — if an
+  outside editor changed the legacy locator without updating
+  `citate-locators`, the legacy value wins and is re-parsed.
+- Parser label defs cover page, note, line, timestamp, paragraph, section,
+  article, subsection, clause (`cl.`/`cls.`), rule, chapter, and comment. Each
+  canonical label name is itself a recognized parse token so serialized
+  locator pills round-trip through the parser, and the remaining
+  `Zotero.Cite.labels` locator terms (verse, act, title-locator, and so on)
+  are registered at dialog load via
+  `CitationLocatorParser.registerExternalLabels()`, making them typeable,
+  pill-serializable, and selectable from the pill label menu.
 - When the cited source already has a stored `section` value, the details popup
   defaults the cite-time locator pill to grey `(#)` rather than `p.`. Unlabeled
   input in that mode is normalized as a suffix locator against the stored source
@@ -249,7 +324,13 @@ Implementation:
   `label-form="symbol"` so embedded structured sublocators inside page pinpoints
   use compact symbol joins such as `10¶1` and `118:9` instead of short prose
   labels such as `para.` or `l.`. The colon is a compact page-line join only;
-  standalone line locators continue to use the ordinary line label.
+  standalone line locators continue to use the ordinary line label. Labels
+  with no abbreviation slug in `STATUTE_SUBDIV_STRINGS_REVERSE` (e.g. `act`)
+  render through the raw CSL locale term instead of dropping the pinpoint,
+  and if a structured locator yields nothing renderable — or carries a newer
+  schema version — `processNumber()` falls back to the legacy
+  `label`/`locator` value. Locator content is never silently dropped from
+  rendered output.
 
 Input rules:
 
@@ -332,41 +413,68 @@ Regression coverage:
 
 ## Citation Macros
 
-Date: 2026-06-25
+Date: 2026-06-25 (schema v2 and editor dialog: 2026-07-02)
 
 Citate citation macros are citation-dialog shortcuts that create embedded,
 document-specific CSL sources without requiring a matching item in the user's
 library. Macro definitions are stored in SQLite `settings` rows with
-`setting='citateCitationMacro'`; built-in NCGS and USC definitions are seeded
-there so they are visible and editable from Cite preferences.
+`setting='citateCitationMacro'`, keyed by macro ID; built-in NCGS and USC
+definitions are seeded there so they are visible and editable from Cite
+preferences.
 
-Definitions are literal-trigger objects editable from a structured Cite
-preferences form, with JSON import/export and an advanced JSON drawer retained
-for bulk edits. The form uses the same family/type grouping and jurisdiction
-labels as the item pane. Its CSL field mapping table uses item-pane field labels,
-dropdown value sources, and a default locator type picker for captured text
-instead of free-form JSON fragments. Definitions include an ID, label, enabled
-state, examples, trigger text, item-pane family/type, jurisdiction, CSL field
-templates, deterministic URI template, URI placeholder transforms, and priority.
-The macro engine itself is item-type agnostic: item type is used only to
-validate which CSL fields can be written for that source, while `type` stores
-the CSL type sent to citeproc.
+The definition schema is versioned through the `_seeded` settings key, which
+holds the schema version (currently `2`). `CitateCitationMacros._ensureUpToDate`
+seeds defaults on first run and migrates stored version-1 rows in place, using
+the pure `migrateLegacyMacroDefinition` in `citationMacrosCore.mjs`.
+`normalizeMacroDefinition` also auto-migrates legacy-shaped JSON, so importing
+version-1 exports still works. Migration rewrites legacy `uri.fields`
+placeholder templates into the v2 placeholder vocabulary and drops the template
+entirely when it matches the auto-generated one, so embedded-source URIs are
+stable across the migration.
+
+A version-2 definition is intentionally small:
+
+- `id` — stable identifier, embedded in generated URIs; immutable in the editor
+  after creation (renames would orphan embedded-source identities).
+- `label`, `enabled`, `examples`.
+- `trigger` — literal text matched inside the typed `\...` segment. Matching
+  prefers the longest trigger (ties broken by ID) and requires that the trigger
+  not be preceded by a letter, so `\42usc1983` matches `usc` but `\myncgs...`
+  does not match `ncgs`. There is no priority field and no trigger regex.
+- `itemType` — Zotero item type name, used to validate fields; the CSL type
+  sent to citeproc is derived at build time through
+  `Zotero.Schema.CSL_TYPE_MAPPINGS` (passed into the core as `cslTypeMap`, so
+  the core module stays Zotero-free and unit-testable in plain Node).
+- `jurisdiction` — promoted into the CSL `jurisdiction` field and the URI.
+- `fixedFields` — constant CSL field values (e.g. `container-title`).
+- `before` / `after` — at most one mapping each for the text captured before
+  and after the trigger: `{ field, defaultLocatorType? }`. The default locator
+  label (`section`, `rule`, `paragraph`, `page`) is prefixed only when the
+  typed text does not already carry one.
+- `uriTemplate` — optional override; empty means the auto-generated template
+  `citate:macro:<id>:{jurisdiction}[:{before}][:{after}]`. Interpolated values
+  are URI-component-escaped (jurisdiction also lowercased) automatically, so
+  definitions no longer carry per-placeholder normalizer lists.
 
 At runtime the citation dialog treats text beginning with `\` as a possible
 macro. When the user completes the segment with a trailing space or Enter, the
-engine searches the segment for the literal trigger text. Text before the
-trigger is exposed as the `before` capture, and text after the trigger is
-exposed as the `after` capture. Macro definitions can map either capture to a
-CSL field or leave it disabled; no trigger regex is maintained.
+engine searches the segment for the literal trigger text; text before/after the
+trigger becomes the `before`/`after` captures. `CitateCitationMacros` caches
+normalized definitions in memory and invalidates on any save/delete/import/reset.
 
-A top-level `jurisdiction` value is promoted into the CSL `jurisdiction` field,
-so macro definitions can set `us`, `us:nc`, or a court-specific key through the
-same typeahead used elsewhere in the item pane. Captured CSL fields can specify a
-`defaultLocatorType` such as `section`, `rule`, `paragraph`, or `page`; the
-default label is added only when the typed text does not already specify one.
-URI fields keep the template and URI-component escaping controls, because their
-job is deterministic embedded-source identity rather than user-facing field
-content.
+The Cite preferences pane shows macros in a `VirtualizedTable` (enabled
+checkbox, label, trigger, item type, jurisdiction) with Add/Edit/Duplicate/
+Delete buttons and a More Options menu for Import/Export/Restore Defaults.
+Space toggles the enabled state of the selected macro; double-click or Enter
+opens the editor. Editing happens in a modal dialog
+(`preferences/citationMacroEditor.xhtml`) with the same family/type grouping
+and jurisdiction typeahead as the item pane, dedicated rows for the before/after
+captures, a fixed-fields table, and a live "Try It" box that runs
+`matchMacroInput` against the definition being edited and shows the resulting
+item fields, split locator, and URI. Macro ID, URI template override, examples,
+and a JSON view (with Apply) live under an Advanced disclosure. Saving an
+edited macro passes `originalID` so an ID change (only possible via JSON/import)
+replaces the old row instead of duplicating it.
 
 The v1 trigger surface is the citation dialog. Typing examples such as
 `\ncgs90-21.11`, `\ncgs 90-21.11`, `\ncgs90-21.11to12`, or
@@ -384,8 +492,8 @@ Built-in source templates:
 
 | Macro | CSL item data |
 | --- | --- |
-| `ncgs` | `itemType: "statute"`, `type: "legislation"`, `trigger: "ncgs"`, `jurisdiction: "us:nc"`, `container-title: "N.C.G.S."`, `after -> section` |
-| `usc` | `itemType: "statute"`, `type: "legislation"`, `trigger: "usc"`, `jurisdiction: "us"`, `before -> volume`, `container-title: "U.S.C."`, `after -> section` |
+| `ncgs` | `itemType: "statute"`, `trigger: "ncgs"`, `jurisdiction: "us:nc"`, `container-title: "N.C.G.S."`, `after -> section` |
+| `usc` | `itemType: "statute"`, `trigger: "usc"`, `jurisdiction: "us"`, `before -> volume`, `container-title: "U.S.C."`, `after -> section` |
 
 Embedded macro sources are registered through the integration session's
 embedded-item maps before preview, sort, refresh, and final field serialization.
@@ -620,24 +728,57 @@ Likely future policy knobs:
 
 ## Workspaces
 
-Date: 2026-06-30
+Date: 2026-07-02
 
-The Workspaces pane is a virtual UI layer above Zotero's real collection tree.
-Dragging a collection into a workspace stores only a reference to the real
-collection; it does not move that collection or any real descendants.
+Workspaces are matter-centric working sets layered over the real collection
+tree. The model lives in `xpcom/workspaces.js` (`Zotero.Workspaces`), which is
+initialized at startup after collections load; the Workspaces pane
+(`containers/workspacesContainer.jsx`, `Zotero.WorkspacesPane`) and the
+collection tree are views that subscribe via `Zotero.Workspaces.addObserver()`.
 
-Persistence is local to `zotero.sqlite`. Workspaces are stored in
-`citateWorkspaceNodes`, which owns node identity, hierarchy, type, name, and
-sibling order. Collection reference nodes are linked to real collections through
-`citateWorkspaceCollectionRefs`. The old JSON tree in the `settings` row
-`citateWorkspaces`/`tree`, and the older `citate.workspaces` profile pref,
-are legacy import sources only. On the first successful Workspaces save, the UI
-rewrites the current tree into the dedicated tables and clears the old settings
-row and pref.
+Node types in a workspace:
 
-Synthetic workspace rows use the item tree's normal `default` visibility group,
-so column display remains controlled by the existing item-tree column
-preferences rather than by Workspaces.
+- **Workspace** (root): owns a real, top-level "container" collection named
+  after it — the workspace's inbox. Containers appear in the collection tree
+  only under a synthetic, collapsed-by-default **Workspace Items** section
+  (row type `workspaceItems`, id `WI<libraryID>`), sorted after the regular
+  collections. Container names mirror the workspace name and can't be renamed,
+  moved, deleted, or dragged from the tree.
+- **Folder**: pure grouping, no real collection behind it (folder icon).
+- **Workspace collection** (owned, `owned=1` on its ref row): a real collection
+  that is always an *immediate child* of its workspace's container, regardless
+  of nesting in the pane — the node tree owns hierarchy, the real tree only
+  membership. Creating a subcollection under a container from the tree is
+  adopted as a workspace collection; moving one out externally promotes it.
+- **Reference** (link-badged icon): a pointer to a topical library collection;
+  never modifies it. Duplicate refs within one workspace are rejected.
+
+Selection: clicking a workspace/folder in the pane shows an aggregated view via
+a real `CollectionTreeRow` of type `workspace` whose `getSearchObject()` builds
+one joinMode-any search over all member collections (container + owned + refs +
+their real descendants) — so quicksearch, tags, and the jurisdiction/item-type
+filters work unchanged, and the single-slot `CollectionTreeCache` is effective.
+Clicking a collection row in the pane shows that collection **in place**
+(a plain `collection` row handed to `ZoteroPane.selectWorkspaceRow`); it does
+not touch the main tree's selection or expansion. "Show in Library" in the
+context menu (refs only) is the explicit jump. `itemTree.notify()` treats
+workspace rows like saved searches and re-runs the search on relevant
+`item`/`collection-item` events, so aggregate views stay live.
+
+While a workspace view is active, `ZoteroPane.getActiveCollectionTreeRow()`
+returns it, and New Item files into the shown collection or the workspace
+container.
+
+Persistence is local to `zotero.sqlite`: `citateWorkspaceNodes` (identity,
+hierarchy, type, name, order) plus `citateWorkspaceCollectionRefs`
+(`collectionID`, `owned`). Writes are full rewrites of both tables inside the
+same transaction as any collection changes (`commitChange()`), so notifier
+observers always see a consistent model. Removing a workspace prompts to keep
+its collections (they reappear as a normal collection subtree) or trash them;
+referenced topical collections are never touched. The old JSON tree in the
+`settings` row `citateWorkspaces`/`tree` and the `citate.workspaces` pref are
+legacy import sources only. Workspaces are user-library only and do not sync;
+in stock Zotero the containers just look like ordinary collections.
 
 ## Item Reading Pane
 
@@ -659,11 +800,28 @@ Core pieces:
   discard/cold-open paths outside this pane.
 - Note items enter the same snapshot-reader shell as virtual `srcDoc` documents.
   They render the note HTML read-only, with no annotation loading and no
-  semantic Westlaw/snapshot condensation.
-- Generic saved-webpage snapshots keep their fixed-layout preview, but the
-  fitting uses the full document layout width and refreshes when the preview
-  host is resized so narrow item-reader panes do not show an off-center slice of
-  a desktop-width page.
+  semantic Westlaw/snapshot condensation. The note body carries
+  `citate-note-preview citate-semantic-snapshot`, so notes get the same
+  canonical semantic snapshot styling and `--citate-note-font-size` body size
+  as semantic snapshots (the note editor is unaffected).
+- Zotero core owns semantic snapshot CSS in
+  `chrome/content/zotero/citateSemanticSnapshot.mjs`. It is embedded into the
+  saved snapshot file by `Zotero.Attachments.importFromSnapshotContent()` and
+  replaced with the current version at render time by
+  `ReaderInstance._applySemanticSnapshotCSS()`, so old files (including
+  branch-era `juris-lit-semantic-snapshot` saves with no embedded CSS) render
+  with current styling. See `docs/semantic-snapshots.md` for the schema.
+- Generic saved-webpage snapshots lay out at the preview width (with a 360px
+  reflow floor) so pages that can reflow do; the preview scales down only by
+  whatever still overflows, and re-measures when the preview host is resized.
+- The reading pane fills the section allotted to it: reading-pane hosts and
+  their `attachment-preview` have no padding, and the preview browser has no
+  border or corner radius (no "porthole").
+- Expanding a condensed snapshot's `* * *` omission marker keeps the content
+  the user is presumably reading stationary: normally the block above the
+  marker, but when nothing is displayed above it (marker at the top, or only
+  another marker above, e.g. across subdocuments), the first visible block
+  below the marker instead.
 - Reading-document selection is stored per parent item in the local `settings`
   table. A valid persisted child wins; otherwise the default is the best
   semantic snapshot, then a generic snapshot, then the sole child note.
@@ -691,6 +849,26 @@ Core pieces:
 - When a newly imported Westlaw source is merged into an existing item, the new
   snapshot becomes that parent item's persisted reading document so it replaces
   any older note or snapshot selection.
+- In a reader tab's context pane, the reading pane does not embed a preview of
+  the document the tab is already displaying. Instead it lists the open
+  attachment's annotations (`annotation-row` elements in a scrollable
+  container), sorted by position in the document (`annotationSortIndex`);
+  clicking or pressing Enter/Space on a row calls
+  `reader.navigate({ annotationID })` to scroll the reader to that annotation.
+  The list live-updates via the item notifier and shows a "No annotations yet"
+  placeholder when the attachment has none. Reading-document selection from the
+  attachments list is still persisted in that context, but does not swap in a
+  preview.
+- The reader-tab context pane devotes 75% of its height to the annotation list
+  (`--citate-standard-reader-ratio` defaults to `.75` under `context-pane`,
+  vs `.45` in the library item pane). Its divider is draggable, but the ratio
+  is stored inline on that tab's `item-details`, so it is per-tab and never
+  persisted.
+- Metadata sections (Info, Abstract, Attachments, Notes, Tags, Related, …)
+  inside a tab context pane always start collapsed. Their open state is
+  neither restored from nor saved to the `panes.*.open` prefs, and pref
+  changes made from the library pane are ignored there (the notes deck's own
+  sections are unaffected).
 - The item-details stacked-pane ordering is idempotent, so reordering panes does
   not disconnect and destroy the live reading preview during ordinary item
   selection.
@@ -709,6 +887,51 @@ Expected behavior:
   preview it in the item reading pane in V1.
 
 The corresponding reader-submodule behavior is documented in `docs/reader.md`.
+
+## Full Reader Tab Startup
+
+Date: 2026-07-02
+
+Opening a reader tab used to pay a full cold start every time: a fresh XUL
+browser loading `reader.html` plus the ~4.7 MB reader webpack bundle, on every
+new tab, every restored-session tab selection, and every reselect of a tab that
+`Zotero_Tabs.unloadUnusedTabs()` silently unloaded. Citate removes that cost
+with a preloaded reader browser plus a parallelized `_open()`:
+
+- `Zotero.Reader.preloadBrowser(win)` parks a hidden `tab-content` container
+  holding a browser with `reader.html` already loaded in the window's
+  `#tabs-deck`. It is kicked off from `ZoteroPane.init()` and re-warmed (via
+  `requestIdleCallback`) after each use. The container has no tab entry and no
+  id, so tab selection (which resolves deck children by id) never lands on it.
+- `ReaderTab` adopts the parked browser through
+  `Zotero.Reader._takePreloadedBrowser()` + `_adoptPreloadedContainer()`. The
+  browser element is NEVER reparented — moving a XUL browser destroys its
+  docShell and reloads the content — so adoption instead moves the *tab id*
+  onto the preloaded container, removes the placeholder container, and
+  re-resolves `deck.selectedIndex` by id.
+- A browser still mid-load is adopted anyway (`iframeWindow` null); the tab's
+  normal `DOMContentLoaded` handler finishes the hookup. This makes the
+  startup race with session restore safe: worst case equals today's cold path.
+- `ReaderInstance._open()` starts `_getData()`, annotation loading,
+  `_getState()` (chained after `SyncedSettings.loadAll()`, which it reads),
+  and read-aloud voice loading concurrently instead of serially, and the
+  per-locale reader Fluent strings are cached module-wide (`getReaderFTL()`)
+  instead of re-read from disk on every open.
+- `contextPane.js` counts `Zotero_Tabs._tabs` instead of deck children when
+  deciding "only the library tab remains", since the parked container is a
+  deck child without a tab.
+
+The startup perf log line (written when `extensions.zotero.citate.perfLogPath`
+is set) now covers all reader types and reports `browser=preloaded` or
+`browser=cold`, e.g.
+`Zotero snapshot reader tab startup: browser=preloaded, data=…`. Opens after
+the first should virtually always be `preloaded`; a `cold` open right at app
+startup means the warm browser was not ready yet, which is expected.
+
+Reader windows (`ReaderWindow`, "open in new window") still cold-load; the
+preload pool only serves tabs. The inner view iframe (pdf.js viewer, EPUB,
+snapshot document) still loads per document — warming pdf.js inside the parked
+reader.html is possible future work in the reader submodule.
 
 ## Case Item Pane Layout
 

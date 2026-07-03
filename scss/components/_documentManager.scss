@@ -1,0 +1,372 @@
+// Document manager window (documentManager.xhtml):
+// Citations / Authorities / Preferences tabs opened from the word processor.
+
+#integration-document-manager {
+	min-width: 840px;
+	min-height: 560px;
+
+	dialog {
+		max-height: 100vh;
+	}
+
+	// Let the inner scroll areas shrink instead of blowing out the window
+	#document-manager-tabs,
+	#document-manager-tabpanels,
+	#document-manager-tabpanels > tabpanel,
+	#document-manager-citations-layout,
+	#document-manager-authorities-layout,
+	#authority-layout,
+	.dm-pane {
+		min-height: 0;
+	}
+
+	#document-manager-tabpanels > tabpanel {
+		padding: 16px 0 0;
+	}
+
+	// Panes
+	// ----------------------------------------------------------------------
+
+	.dm-pane {
+		gap: 8px;
+		min-width: 0;
+	}
+
+	.dm-pane-header {
+		font-size: 0.85em;
+		font-weight: 600;
+		text-transform: uppercase;
+		letter-spacing: 0.03em;
+		color: var(--fill-secondary);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.dm-splitter {
+		appearance: none;
+		width: 16px;
+		background: transparent;
+		border: none;
+	}
+
+	.dm-search {
+		margin: 0;
+	}
+
+	// Lists
+	// ----------------------------------------------------------------------
+
+	.dm-list-container,
+	.dm-scroll-container {
+		background: var(--material-background);
+		border: var(--material-border-quarternary);
+		border-radius: 5px;
+		overflow: hidden;
+		min-height: 0;
+	}
+
+	.dm-list-container {
+		min-height: 160px;
+	}
+
+	#citation-list,
+	#item-list {
+		width: 100%;
+		height: 100%;
+		min-width: 0;
+		min-height: 0;
+	}
+
+	.dm-scroll-container > div {
+		box-sizing: border-box;
+		height: 100%;
+		min-height: 0;
+		overflow: auto;
+	}
+
+	.dm-list {
+		height: 100%;
+
+		&:focus-visible {
+			outline: 2px solid var(--color-accent);
+			outline-offset: -2px;
+		}
+	}
+
+	.dm-row {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 4px 8px;
+		border-bottom: var(--material-border-quinary);
+		cursor: default;
+
+		&:last-child {
+			border-bottom: none;
+		}
+	}
+
+	.dm-row-title {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.dm-row-status {
+		flex: 0 0 auto;
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		color: var(--fill-secondary);
+		font-size: 0.92em;
+		white-space: nowrap;
+	}
+
+	.dm-row.selected {
+		background: var(--fill-quarternary);
+	}
+
+	.dm-list:focus-within .dm-row.selected {
+		background: var(--color-accent);
+		color: #fff;
+
+		.dm-row-status {
+			color: #ffffffcc;
+		}
+
+		.dm-collision-marker {
+			color: #fff;
+		}
+	}
+
+	.dm-collision-marker {
+		color: var(--accent-red);
+		border: 1px solid currentColor;
+		border-radius: 4px;
+		padding: 0 4px;
+		font-size: 0.85em;
+		line-height: 1.4;
+	}
+
+	.dm-empty-row {
+		padding: 8px;
+		text-align: center;
+		color: var(--fill-secondary);
+	}
+
+	// Buttons
+	// ----------------------------------------------------------------------
+
+	.dm-button-row {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+
+		button {
+			margin: 0;
+		}
+	}
+
+	// Segmented control (Cited/Uncited items)
+	// ----------------------------------------------------------------------
+
+	.dm-segmented-control {
+		align-self: flex-start;
+		display: flex;
+		gap: 2px;
+		padding: 2px;
+		background: var(--fill-quinary);
+		border-radius: 6px;
+
+		.dm-segment {
+			appearance: none;
+			margin: 0;
+			padding: 1px 10px;
+			min-height: 0;
+			min-width: 0;
+			border: none;
+			border-radius: 5px;
+			background: transparent;
+			color: var(--fill-primary);
+			box-shadow: none;
+
+			&:hover:not([selected]) {
+				background: var(--fill-quinary);
+			}
+
+			&[selected] {
+				background: var(--material-button);
+				box-shadow: 0 0 0 1px var(--fill-quarternary);
+			}
+		}
+	}
+
+	// Citations tab
+	// ----------------------------------------------------------------------
+
+	#document-manager-citations-layout {
+		gap: 0;
+	}
+
+	#item-hereinafter-row {
+		align-items: center;
+		gap: 8px;
+		min-height: 32px;
+	}
+
+	#item-hereinafter-label {
+		margin: 0;
+		color: var(--fill-secondary);
+		white-space: nowrap;
+	}
+
+	#item-hereinafter-editor {
+		flex: 1 1 auto;
+		height: 32px;
+		min-height: 32px;
+		max-height: 32px;
+		min-width: 0;
+		background: var(--material-background);
+		border: var(--material-border-quarternary);
+		border-radius: 5px;
+
+		&.disabled {
+			opacity: 0.6;
+		}
+	}
+
+	// Authorities tab
+	// ----------------------------------------------------------------------
+
+	#document-manager-authorities-layout {
+		gap: 12px;
+	}
+
+	#authority-toolbar {
+		gap: 8px;
+	}
+
+	#authority-layout {
+		gap: 0;
+	}
+
+	#authority-source-controls {
+		gap: 8px;
+
+		checkbox,
+		menulist,
+		button {
+			margin: 0;
+		}
+	}
+
+	.authority-entry-category {
+		margin: 0;
+	}
+
+	.authority-category-row {
+		.dm-row-title {
+			flex: 0 0 auto;
+			min-width: 160px;
+		}
+
+		menulist {
+			margin: 0;
+		}
+	}
+
+	#authority-selected-entry {
+		gap: 4px;
+		margin-top: 8px;
+
+		textarea {
+			box-sizing: border-box;
+			width: 100%;
+			resize: vertical;
+		}
+	}
+
+	// Collapsible sections (Category Mappings, Collisions)
+	// ----------------------------------------------------------------------
+
+	.dm-section {
+		gap: 8px;
+		border-top: var(--material-border-quarternary);
+		padding-top: 8px;
+
+		.dm-section-header {
+			gap: 6px;
+			cursor: default;
+			-moz-user-select: none;
+			user-select: none;
+		}
+
+		.dm-twisty {
+			width: 8px;
+			transition: transform 0.125s ease;
+			transform: rotate(0deg);
+
+			@include svgicon("chevron-8", "universal", "8");
+		}
+
+		&.collapsed .dm-twisty {
+			transform: rotate(-90deg);
+		}
+
+		.dm-section-title {
+			font-weight: 600;
+		}
+
+		.dm-section-badge {
+			background: var(--accent-red);
+			color: #fff;
+			border-radius: 8px;
+			padding: 0 6px;
+			font-size: 0.8em;
+			line-height: 16px;
+		}
+
+		// Section lists are height-to-content up to a cap, then scroll
+		.dm-scroll-container > div {
+			height: auto;
+			max-height: 176px;
+		}
+
+		&.collapsed .dm-section-body {
+			display: none;
+		}
+	}
+
+	// Preferences tab
+	// ----------------------------------------------------------------------
+
+	#zotero-bibliography-container {
+		height: 100%;
+	}
+
+	#document-manager-preferences-layout {
+		gap: 24px;
+	}
+
+	#document-manager-style-pane {
+		min-width: 340px;
+	}
+
+	#document-manager-options-pane {
+		min-width: 300px;
+		max-width: 420px;
+	}
+
+	.advanced-options {
+		margin-top: 8px;
+	}
+
+	// Keep highlight styling from fighting the multi-select tables
+	.virtualized-table.multi-select:focus .row.focused.highlighted:not(.selected) {
+		outline: none;
+		z-index: initial;
+	}
+}

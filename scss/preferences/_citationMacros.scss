@@ -1,0 +1,174 @@
+// Citation macros list in the Cite pane
+#citationMacroList {
+	height: 150px;
+	max-height: 150px;
+}
+
+// Citation macro editor dialog
+#macro-editor {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	overflow-y: auto;
+	flex: 1;
+	min-height: 0;
+
+	fieldset {
+		border: 1px solid var(--material-separator);
+		border-radius: 4px;
+		margin: 0;
+		padding: 8px;
+	}
+
+	legend {
+		font-weight: 600;
+		padding-inline: 4px;
+	}
+
+	input:not([type="checkbox"]),
+	textarea,
+	select,
+	button {
+		background-color: var(--material-background);
+		border: 1px solid var(--material-separator);
+		border-radius: 4px;
+		box-sizing: border-box;
+		color: var(--fill-primary);
+		font: inherit;
+		font-weight: normal;
+		min-height: 28px;
+		padding: 3px 6px;
+	}
+
+	input:not([type="checkbox"]),
+	textarea,
+	select {
+		width: 100%;
+	}
+
+	input[type="checkbox"] {
+		accent-color: var(--color-accent);
+		height: 16px;
+		min-height: 0;
+		padding: 0;
+		width: 16px;
+		justify-self: start;
+		align-self: center;
+	}
+
+	table {
+		border-collapse: collapse;
+		table-layout: fixed;
+		width: 100%;
+
+		th,
+		td {
+			box-sizing: border-box;
+			padding: 4px;
+			text-align: start;
+			vertical-align: middle;
+			font-weight: normal;
+		}
+
+		thead th {
+			font-weight: 600;
+		}
+	}
+
+	button {
+		align-self: start;
+		width: auto;
+	}
+}
+
+.macro-editor-grid {
+	display: grid;
+	gap: 8px 12px;
+	grid-template-columns: 9em 1fr;
+
+	label {
+		align-self: center;
+	}
+}
+
+.macro-editor-trigger-box {
+	align-items: center;
+	display: flex;
+	gap: 4px;
+
+	> span {
+		font-family: monospace;
+	}
+}
+
+.macro-editor-typeahead {
+	position: relative;
+
+	select {
+		left: 0;
+		margin-top: 2px;
+		max-height: 11em;
+		position: absolute;
+		right: 0;
+		top: 100%;
+		z-index: 20;
+	}
+}
+
+.macro-editor-captures {
+	th:first-child {
+		width: 11em;
+	}
+}
+
+.macro-editor-fixed-table {
+	td:last-child {
+		width: 6.5em;
+	}
+}
+
+.macro-editor-row-actions {
+	white-space: nowrap;
+}
+
+.macro-editor-hint {
+	color: var(--fill-secondary);
+	margin: 6px 0 0;
+}
+
+#macro-editor-test-output {
+	font-family: monospace;
+	margin-top: 6px;
+	overflow-wrap: anywhere;
+
+	.macro-editor-test-name {
+		color: var(--fill-secondary);
+	}
+
+	.macro-editor-test-no-match {
+		color: var(--fill-secondary);
+		font-family: inherit;
+	}
+}
+
+#macro-editor-advanced {
+	> summary {
+		cursor: default;
+		font-weight: 600;
+	}
+
+	> .macro-editor-grid,
+	> button {
+		margin-top: 8px;
+	}
+
+	#macro-editor-json {
+		font-family: monospace;
+	}
+}
+
+#macro-editor-validation {
+	color: var(--accent-red);
+	margin: 0;
+	white-space: pre-wrap;
+}

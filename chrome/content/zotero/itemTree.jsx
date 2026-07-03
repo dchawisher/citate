@@ -68,6 +68,8 @@ const STUB_COLLECTION_TREE_ROW = {
 	isFeeds: () => false,
 	isFeedsOrFeed: () => false,
 	isRecentlyRead: () => false,
+	isWorkspace: () => false,
+	isWorkspaceItems: () => false,
 	isSortable: () => true,
 	isShare: () => false,
 	isTrash: () => false
@@ -627,8 +629,28 @@ var ItemTree = class ItemTree extends LibraryTree {
 		var quickSearch = this._ownerDocument.getElementById('zotero-tb-search');
 		var hasQuickSearch = quickSearch && quickSearch.searchTextbox.value != '';
 
+		// Aggregated workspace views can't process collection membership
+		// changes per row, so re-run the search when a member collection is
+		// affected
+		var workspaceRefresh = false;
+		if (type == 'collection-item'
+				&& (collectionTreeRow.isWorkspace() || collectionTreeRow.isWorkspaceItems())) {
+			let memberIDs = new Set(
+				collectionTreeRow.isWorkspace()
+					? collectionTreeRow.ref.collectionIDs || []
+					: Zotero.Workspaces.getAllMemberCollectionIDs()
+			);
+			let splitIDs = ids
+				.filter(id => memberIDs.has(parseInt(id.split('-')[0])))
+				.map(id => id.split('-')[1]);
+			if (!splitIDs.length) {
+				return;
+			}
+			ids = splitIDs;
+			workspaceRefresh = true;
+		}
 		// 'collection-item' ids are in the form collectionID-itemID
-		if (type == 'collection-item') {
+		else if (type == 'collection-item') {
 			if (!collectionTreeRow.isCollection()) {
 				return;
 			}
@@ -650,7 +672,13 @@ var ItemTree = class ItemTree extends LibraryTree {
 
 		this.selection.selectEventsSuppressed = true;
 
-		if ((action == 'remove' && !collectionTreeRow.isLibrary(true))
+		if (workspaceRefresh) {
+			await this.refresh();
+			refreshed = true;
+			madeChanges = true;
+			sort = true;
+		}
+		else if ((action == 'remove' && !collectionTreeRow.isLibrary(true))
 			|| action == 'delete' || action == 'trash'
 			|| (action == 'removeDuplicatesMaster' && collectionTreeRow.isDuplicates())) {
 			// Since a remove involves shifting of rows, we have to do it in order,
@@ -659,7 +687,9 @@ var ItemTree = class ItemTree extends LibraryTree {
 			let push = action == 'delete' || action == 'trash' || action == 'removeDuplicatesMaster';
 			for (var i=0, len=ids.length; i<len; i++) {
 				if (!push) {
-					push = !collectionTreeRow.ref.hasItem(ids[i]);
+					// Workspace refs are plain objects without hasItem()
+					push = typeof collectionTreeRow.ref.hasItem != 'function'
+						|| !collectionTreeRow.ref.hasItem(ids[i]);
 				}
 				// Row might already be gone (e.g. if this is a child and
 				// 'modify' was sent to parent)
@@ -692,11 +722,13 @@ var ItemTree = class ItemTree extends LibraryTree {
 				delete this._rowCache[id];
 			}
 
-			// If saved search, publications, recently read, or trash, just re-run search
+			// If saved search, publications, recently read, workspace, or trash, just re-run search
 			if (collectionTreeRow.isSearch()
 				|| collectionTreeRow.isPublications()
 				|| collectionTreeRow.isRecentlyRead()
 				|| collectionTreeRow.isTrash()
+				|| collectionTreeRow.isWorkspace()
+				|| collectionTreeRow.isWorkspaceItems()
 				|| hasQuickSearch) {
 				await this.refresh();
 				refreshed = true;
@@ -835,6 +867,8 @@ var ItemTree = class ItemTree extends LibraryTree {
 					|| collectionTreeRow.isTrash()
 					|| collectionTreeRow.isUnfiled()
 					|| collectionTreeRow.isRecentlyRead()
+					|| collectionTreeRow.isWorkspace()
+					|| collectionTreeRow.isWorkspaceItems()
 					|| hasQuickSearch) {
 				if (hasQuickSearch) {
 					// For item adds, clear the quick search, unless all the new items have
@@ -1727,6 +1761,9 @@ var ItemTree = class ItemTree extends LibraryTree {
 				break;
 			case 'jurisdiction':
 				this.collectionTreeRow.setJurisdictionFilter(data);
+				break;
+			case 'itemType':
+				this.collectionTreeRow.setItemTypeFilter(data);
 				break;
 			default:
 				throw ('Invalid filter type in setFilter');
@@ -3127,6 +3164,39 @@ var ItemTree = class ItemTree extends LibraryTree {
 			}
 		}
 		this.tree._columns.toggleSort(sortIndex);
+	}
+
+	/**
+	 * All columns the view can be sorted by, for external sort UIs (e.g. the
+	 * filter/sort dropdown in the items toolbar). Includes hidden columns,
+	 * since sorting doesn't require the column to be shown.
+	 *
+	 * @return {Object[]} - [{ dataKey, label, sorted, sortDirection }]
+	 */
+	getSortColumns() {
+		let sortField = this.getSortField();
+		return this._getColumns().map(column => ({
+			dataKey: column.dataKey,
+			label: formatColumnName(column),
+			sorted: column.dataKey == sortField,
+			sortDirection: column.dataKey == sortField ? this.getSortDirection() : null
+		}));
+	}
+
+	/**
+	 * Sort by the given column, regardless of its visibility. If the view is
+	 * already sorted by the column, the sort direction is reversed.
+	 *
+	 * @param {String} dataKey
+	 * @return {Boolean} - False if no such column
+	 */
+	setSortField(dataKey) {
+		let index = this._getColumns().findIndex(col => col.dataKey == dataKey);
+		if (index == -1) {
+			return false;
+		}
+		this.tree._columns.toggleSort(index);
+		return true;
 	}
 
 

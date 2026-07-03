@@ -27,6 +27,14 @@ var { FilePicker } = ChromeUtils.importESModule('chrome://zotero/content/modules
 
 const { BlockingObserver } = ChromeUtils.importESModule("chrome://zotero/content/BlockingObserver.mjs");
 
+const { CitateSemanticSnapshot } = ChromeUtils.importESModule("chrome://zotero/content/citateSemanticSnapshot.mjs");
+
+// `body:is(...)` selector matching current and legacy semantic snapshot body markers
+const SEMANTIC_BODY = CitateSemanticSnapshot.BODY_SELECTOR;
+// Blocks carrying one of these attributes stay visible in condensed previews
+const CONDENSED_HEAD_SELECTOR = '[data-citate-condensed-head], [data-juris-lit-condensed-head]';
+const NEVER_COLLAPSE_SELECTOR = '[data-citate-never-collapse], [data-juris-lit-never-collapse]';
+
 const ZipReader = Components.Constructor(
 	"@mozilla.org/libjar/zip-reader;1",
 	"nsIZipReader",
@@ -43,15 +51,35 @@ const ARRAYBUFFER_MAX_LENGTH = Services.appinfo.is64Bit
 const READ_ALOUD_ENABLED_VOICES_PATH = PathUtils.join(Zotero.Profile.dir, 'readAloudEnabledVoices.json');
 const READ_ALOUD_VOICE_DEFAULTS_PATH = PathUtils.join(Zotero.Profile.dir, 'readAloudVoiceDefaults.json');
 
-class ReaderInstance {
-	static SEMANTIC_SNAPSHOT_CSS = `
-	body:is(.citate-semantic-snapshot, .westlaw-snapshot) {
-		font-size: var(--citate-note-font-size, 14px) !important;
+// The Fluent strings passed to every reader instance are identical for a given
+// locale list, so read them from disk only once per locale configuration
+var _ftlCache = null;
+function getReaderFTL() {
+	// Reverse app locales so primary overrides fallbacks
+	let locales = Services.locale.appLocalesAsBCP47.reverse();
+	let cacheKey = locales.join(',');
+	if (_ftlCache && _ftlCache.key === cacheKey) {
+		return _ftlCache.ftl;
 	}
-	body:is(.citate-semantic-snapshot, .westlaw-snapshot) .footnote {
-		font-size: .9em !important;
-	}`;
+	let ftlURLs = locales.flatMap(locale => [
+		`resource://app/localization/${locale}/branding/brand.ftl`,
+		`resource://app/localization/${locale}/zotero.ftl`,
+		`resource://app/localization/${locale}/reader.ftl`,
+	]);
+	let ftl = [];
+	for (let ftlURL of ftlURLs) {
+		try {
+			ftl.push(Zotero.File.getContentsFromURL(ftlURL));
+		}
+		catch {
+			// Ignore
+		}
+	}
+	_ftlCache = { key: cacheKey, ftl };
+	return ftl;
+}
 
+class ReaderInstance {
 	constructor(options) {
 		this.stateFileName = '.zotero-reader-state';
 		this.annotationItemIDs = [];
@@ -162,31 +190,42 @@ class ReaderInstance {
 	async _open({ state, location, secondViewState, preview }) {
 		// Set `ReaderTab` title as fast as possible
 		this.updateTitle();
-		let snapshotOpenTiming = this._type === 'snapshot' ? { start: Date.now() } : null;
+		let openTiming = { start: Date.now() };
 
-		await Zotero.SyncedSettings.loadAll(Zotero.Libraries.userLibraryID);
+		// Run the independent data loads concurrently while the reader iframe loads
+		let syncedSettingsPromise = Zotero.SyncedSettings.loadAll(Zotero.Libraries.userLibraryID);
+		let dataPromise = this._getData();
+		let annotationsPromise = (async () => {
+			let annotationItems = this._item.isNote?.() ? [] : this._item.getAnnotations();
+			let annotations = (await Promise.all(annotationItems.map(x => this._getAnnotation(x)))).filter(x => x);
+			// TODO: Remove after some time
+			// Migrate Mendeley colors to Zotero PDF reader colors
+			let migrated = await this.migrateMendeleyColors(this._item.libraryID, annotations);
+			if (migrated) {
+				annotationItems = this._item.isNote?.() ? [] : this._item.getAnnotations();
+				annotations = (await Promise.all(annotationItems.map(x => this._getAnnotation(x)))).filter(x => x);
+			}
+			return { annotationItems, annotations };
+		})();
+		// _getState() reads synced settings, so it has to wait for loadAll()
+		let statePromise = state
+			? Promise.resolve(state)
+			: syncedSettingsPromise.then(() => this._getState());
+		let readAloudEnabledVoicesPromise = this._getReadAloudEnabledVoices();
 
-		let data = await this._getData();
-		if (snapshotOpenTiming) {
-			snapshotOpenTiming.data = Date.now();
+		let data = await dataPromise;
+		if (openTiming) {
+			openTiming.data = Date.now();
 		}
-		let annotationItems = this._item.isNote?.() ? [] : this._item.getAnnotations();
-		let annotations = (await Promise.all(annotationItems.map(x => this._getAnnotation(x)))).filter(x => x);
-
-		// TODO: Remove after some time
-		// Migrate Mendeley colors to Zotero PDF reader colors
-		let migrated = await this.migrateMendeleyColors(this._item.libraryID, annotations);
-		if (migrated) {
-			annotationItems = this._item.isNote?.() ? [] : this._item.getAnnotations();
-			annotations = (await Promise.all(annotationItems.map(x => this._getAnnotation(x)))).filter(x => x);
-		}
-		if (snapshotOpenTiming) {
-			snapshotOpenTiming.annotations = Date.now();
+		let { annotationItems, annotations } = await annotationsPromise;
+		if (openTiming) {
+			openTiming.annotations = Date.now();
 		}
 
 		this.annotationItemIDs = annotationItems.map(x => x.id);
-		state = state || (await this._getState());
-
+		state = await statePromise;
+		let readAloudEnabledVoices = await readAloudEnabledVoicesPromise;
+		await syncedSettingsPromise;
 
 		await this._waitForReader();
 
@@ -215,24 +254,9 @@ class ReaderInstance {
 		}
 
 		// Prepare Fluent data
-		// Reverse app locales so primary overrides fallbacks
-		let locales = Services.locale.appLocalesAsBCP47.reverse();
-		let ftlURLs = locales.flatMap(locale => [
-			`resource://app/localization/${locale}/branding/brand.ftl`,
-			`resource://app/localization/${locale}/zotero.ftl`,
-			`resource://app/localization/${locale}/reader.ftl`,
-		]);
-		let ftl = [];
-		for (let ftlURL of ftlURLs) {
-			try {
-				ftl.push(Zotero.File.getContentsFromURL(ftlURL));
-			}
-			catch {
-				// Ignore
-			}
-		}
-		if (snapshotOpenTiming) {
-			snapshotOpenTiming.setup = Date.now();
+		let ftl = getReaderFTL();
+		if (openTiming) {
+			openTiming.setup = Date.now();
 		}
 
 		this._internalReader = this._iframeWindow.wrappedJSObject.createReader(Components.utils.cloneInto({
@@ -266,7 +290,7 @@ class ReaderInstance {
 			sidebarView: Zotero.Prefs.get('reader.lastSidebarTab'),
 			enableReadAloud: true,
 			readAloudVoices: this._getReadAloudVoices(),
-			readAloudEnabledVoices: await this._getReadAloudEnabledVoices(),
+			readAloudEnabledVoices: readAloudEnabledVoices,
 			readAloudRemoteInterface: this._getReadAloudRemoteInterface(this._iframeWindow),
 			loggedIn: Zotero.Sync.Runner.enabled,
 			onOpenContextMenu: () => {
@@ -644,20 +668,21 @@ class ReaderInstance {
 				setTimeout(() => this._openReadAloudVoicesDialog({ lang, tier, ftl }));
 			},
 		}, this._iframeWindow, { cloneFunctions: true }));
-		if (snapshotOpenTiming) {
+		if (openTiming) {
 			let now = Date.now();
-			let message = `Zotero snapshot reader ${preview ? 'preview' : 'tab'} startup: `
-				+ `data=${snapshotOpenTiming.data - snapshotOpenTiming.start}ms, `
-				+ `annotations=${snapshotOpenTiming.annotations - snapshotOpenTiming.data}ms, `
-				+ `setup=${snapshotOpenTiming.setup - snapshotOpenTiming.annotations}ms, `
-				+ `create=${now - snapshotOpenTiming.setup}ms, `
-				+ `total=${now - snapshotOpenTiming.start}ms`;
+			let message = `Zotero ${this._type} reader ${preview ? 'preview' : 'tab'} startup: `
+				+ `browser=${this._usedPreloadedBrowser ? 'preloaded' : 'cold'}, `
+				+ `data=${openTiming.data - openTiming.start}ms, `
+				+ `annotations=${openTiming.annotations - openTiming.data}ms, `
+				+ `setup=${openTiming.setup - openTiming.annotations}ms, `
+				+ `create=${now - openTiming.setup}ms, `
+				+ `total=${now - openTiming.start}ms`;
 			Zotero.debug(message, 5);
 			Zotero.CitatePerfLog?.write(message);
 		}
 
 		this._resolveInitPromise();
-		if (this._type === 'snapshot' && !this._item.isNote?.()) {
+		if (this._type === 'snapshot') {
 			this._applySemanticSnapshotCSS();
 		}
 		// Set title once again, because `ReaderWindow` isn't loaded the first time
@@ -696,7 +721,7 @@ class ReaderInstance {
 	<meta charset="utf-8">
 	<title>${title}</title>
 </head>
-<body class="citate-note-preview">
+<body class="citate-note-preview citate-semantic-snapshot">
 	<div class="document">${item.getNote()}</div>
 </body>
 </html>`,
@@ -1580,11 +1605,8 @@ class ReaderInstance {
 			await this._internalReader._primaryView.initializedPromise;
 			let doc = this._internalReader._primaryView._iframeWindow.document;
 			this._setSemanticSnapshotFontSize(doc);
-			this._injectCSS(
-				doc,
-				ReaderInstance.SEMANTIC_SNAPSHOT_CSS,
-				"citate-semantic-snapshot-css"
-			);
+			// Replace any embedded copy so old saved snapshots pick up current styling
+			CitateSemanticSnapshot.applyCSS(doc);
 		}
 		catch (e) {
 			Zotero.debug(`Failed to apply semantic snapshot CSS: ${e}`);
@@ -1917,23 +1939,39 @@ class ReaderTab extends ReaderInstance {
 			this._tabContainer = container;
 		}
 
-		this._iframe = this._window.document.createXULElement('browser');
-		this._iframe.setAttribute('class', 'reader');
-		this._iframe.setAttribute('flex', '1');
-		this._iframe.setAttribute('type', 'content');
-		this._iframe.setAttribute('transparent', 'true');
-		this._iframe.setAttribute('src', 'resource://zotero/reader/reader.html');
-		this._tabContainer.appendChild(this._iframe);
+		// Adopt a preloaded browser with reader.html already loaded, if one is
+		// available, to skip the reader bundle load/parse cost
+		let preloaded = Zotero.Reader._takePreloadedBrowser(this._window);
+		this._usedPreloadedBrowser = !!preloaded;
+		if (preloaded) {
+			this._tabContainer = this._adoptPreloadedContainer(preloaded);
+			this._iframe = preloaded.browser;
+		}
+		else {
+			this._iframe = this._window.document.createXULElement('browser');
+			this._iframe.setAttribute('class', 'reader');
+			this._iframe.setAttribute('flex', '1');
+			this._iframe.setAttribute('type', 'content');
+			this._iframe.setAttribute('transparent', 'true');
+			this._iframe.setAttribute('src', 'resource://zotero/reader/reader.html');
+			this._tabContainer.appendChild(this._iframe);
+		}
 		this._iframe.docShell.windowDraggingAllowed = true;
-		
+
 		this._popupset = this._window.document.createXULElement('popupset');
 		this._tabContainer.appendChild(this._popupset);
-		
+
 		this._window.addEventListener('DOMContentLoaded', this._handleLoad);
 		this._window.addEventListener('pointerdown', this._handlePointerDown);
 		this._window.addEventListener('pointerup', this._handlePointerUp);
 
 		this._iframe.setAttribute('tooltip', 'html-tooltip');
+
+		// If the preloaded browser had already finished loading, run the
+		// DOMContentLoaded handler work immediately
+		if (preloaded && preloaded.iframeWindow) {
+			this._initAdoptedIframeWindow(preloaded.iframeWindow);
+		}
 
 		this._onToggleSidebarCallback = (open) => {
 			if (open) {
@@ -1994,6 +2032,36 @@ class ReaderTab extends ReaderInstance {
 			this._iframe.addEventListener('contextmenu', this._handleReaderTextboxContextMenuOpen);
 		}
 	};
+
+	// Make the preloaded container this tab's container: the browser inside it
+	// must never be reparented, or its docShell would be destroyed and
+	// reader.html reloaded, so the tab id moves to the preloaded container
+	// instead
+	_adoptPreloadedContainer(preloaded) {
+		let placeholder = this._window.document.getElementById(this.tabID);
+		if (placeholder && placeholder !== preloaded.container) {
+			placeholder.remove();
+		}
+		preloaded.container.id = this.tabID;
+		// Removing the placeholder shifts deck child indices, and the selected
+		// tab's container may now be at a different position, so re-resolve it
+		let tabs = this._window.Zotero_Tabs;
+		let selectedIndex = Array.from(tabs.deck.children).findIndex(x => x.id == tabs.selectedID);
+		if (selectedIndex !== -1 && tabs.deck.selectedIndex !== selectedIndex) {
+			tabs.deck.selectedIndex = selectedIndex;
+		}
+		return preloaded.container;
+	}
+
+	// Same work _handleLoad() would do, for an adopted browser whose
+	// DOMContentLoaded fired before this instance existed
+	_initAdoptedIframeWindow(iframeWindow) {
+		this._window.removeEventListener('DOMContentLoaded', this._handleLoad);
+		this._iframeWindow = iframeWindow;
+		this._iframeWindow.addEventListener('error', event => Zotero.logError(event.error));
+		this._wrapConsole();
+		this._iframe.addEventListener('contextmenu', this._handleReaderTextboxContextMenuOpen);
+	}
 
 	// We don't want to send fake pointerup event, if pointerdown and pointerup was in the same iframe
 	_handlePointerDown = (event) => {
@@ -2373,46 +2441,64 @@ class ReaderPreview extends ReaderInstance {
 			min-width: 0 !important;
 		}
 
-		html.citate-semantic-snapshot-preview body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document {
+		html.citate-semantic-snapshot-preview ${SEMANTIC_BODY} > .document {
 			width: var(--citate-snapshot-layout-width, auto) !important;
 			max-width: none !important;
 		}
 
-		body:is(.citate-semantic-snapshot, .westlaw-snapshot),
-		body:is(.citate-semantic-snapshot, .westlaw-snapshot) * {
+		html.citate-generic-snapshot-preview {
+			min-width: var(--citate-snapshot-layout-width, 0) !important;
+			width: var(--citate-snapshot-layout-width, auto);
+		}
+
+		html.citate-generic-snapshot-preview body {
+			min-width: 0 !important;
+		}
+
+		${SEMANTIC_BODY},
+		${SEMANTIC_BODY} * {
 			pointer-events: auto !important;
 			user-select: text !important;
 		}
 
-		body:is(.citate-semantic-snapshot, .westlaw-snapshot) #annotation-overlay,
-		body:is(.citate-semantic-snapshot, .westlaw-snapshot) #annotation-overlay * {
+		${SEMANTIC_BODY} #annotation-overlay,
+		${SEMANTIC_BODY} #annotation-overlay * {
 			pointer-events: none !important;
 		}
 
-		body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document {
+		${SEMANTIC_BODY} > .document {
 			box-sizing: border-box;
 			margin-inline: 0 !important;
 			padding-inline: .5rem !important;
 		}
 
-		body:is(.citate-semantic-snapshot, .westlaw-snapshot).citate-condensed-snapshot .documentHeader,
-		body:is(.citate-semantic-snapshot, .westlaw-snapshot).citate-condensed-snapshot .citate-condensed-hidden {
+		/* The preview's side margin is only .5rem: toned boxes take .35rem of
+		   it, leaving a .15rem gap to the pane bounds, with the text keeping
+		   its normal column position (same rule as the full reader's 1.4rem
+		   of 2rem) */
+		${SEMANTIC_BODY} :is(.opinion.concurrence, .opinion.dissent, .opinion.separate, .subdocument[class*="tone-"]) {
+			padding-inline: .35rem !important;
+			margin-inline: -.35rem !important;
+		}
+
+		${SEMANTIC_BODY}.citate-condensed-snapshot .documentHeader,
+		${SEMANTIC_BODY}.citate-condensed-snapshot .citate-condensed-hidden {
 			display: none !important;
 		}
 
-		body:is(.citate-semantic-snapshot, .westlaw-snapshot).citate-condensed-snapshot > .document {
+		${SEMANTIC_BODY}.citate-condensed-snapshot > .document {
 			padding-block-start: 0 !important;
 		}
 
-		body:is(.citate-semantic-snapshot, .westlaw-snapshot).citate-condensed-snapshot > .document > .opinion:first-of-type {
+		${SEMANTIC_BODY}.citate-condensed-snapshot > .document > :is(.opinion, .subdocument):first-of-type {
 			margin-block-start: 0 !important;
 		}
 
-		body:is(.citate-semantic-snapshot, .westlaw-snapshot).citate-condensed-snapshot > .document > .opinion:first-of-type > [data-citate-condensed-head]:first-of-type {
+		${SEMANTIC_BODY}.citate-condensed-snapshot > .document > :is(.opinion, .subdocument):first-of-type > :is(${CONDENSED_HEAD_SELECTOR}):first-of-type {
 			margin-block-start: 0 !important;
 		}
 
-		body:is(.citate-semantic-snapshot, .westlaw-snapshot) .citate-snapshot-omission {
+		${SEMANTIC_BODY} .citate-snapshot-omission {
 			display: block;
 			box-sizing: border-box;
 			width: 100%;
@@ -2429,7 +2515,7 @@ class ReaderPreview extends ReaderInstance {
 			text-align: center;
 		}
 
-		body:is(.citate-semantic-snapshot, .westlaw-snapshot) .citate-snapshot-reveal {
+		${SEMANTIC_BODY} .citate-snapshot-reveal {
 			animation: citate-snapshot-reveal 180ms ease-out both;
 			transform-origin: top center;
 			will-change: filter, opacity, transform;
@@ -2457,15 +2543,7 @@ class ReaderPreview extends ReaderInstance {
 			box-sizing: border-box;
 			margin: 0;
 			padding: 12px;
-			font-size: var(--citate-note-font-size, 14px);
-			line-height: 1.45;
 			user-select: text !important;
-		}
-
-		body.citate-note-preview > .document {
-			box-sizing: border-box;
-			max-width: none;
-			margin: 0;
 		}`
 	};
 
@@ -2661,9 +2739,7 @@ class ReaderPreview extends ReaderInstance {
 			}
 
 			let semanticStarted = Date.now();
-			if (!this._item.isNote()) {
-				await this._applySemanticSnapshotCSS();
-			}
+			await this._applySemanticSnapshotCSS();
 			let win = this._getSnapshotPreviewWindow();
 			if (!win?.document) {
 				throw new Error(`Swapped snapshot preview ${itemID} did not create a view document`);
@@ -2904,7 +2980,7 @@ class ReaderPreview extends ReaderInstance {
 		if (target.classList?.contains('citate-snapshot-omission')) {
 			target = this._getSnapshotOmittedBlockForMarker(target) || target;
 		}
-		let annotationTarget = target.closest?.('[data-citate-annotation], [id^="wl-annotation-"]');
+		let annotationTarget = target.closest?.('[data-citate-annotation], [data-juris-lit-annotation], [id^="wl-annotation-"]');
 		target = this._snapshotCondensedBlock(annotationTarget || target);
 		let selector = this._getSnapshotSelectorForElement(target);
 		return selector ? {
@@ -2934,10 +3010,13 @@ class ReaderPreview extends ReaderInstance {
 	};
 
 	_handleNoteFontSizeChange = async () => {
-		if (this._type !== "snapshot" || this._item.isNote?.()) {
+		if (this._type !== "snapshot") {
 			return;
 		}
 		await this._applySemanticSnapshotCSS();
+		if (this._item.isNote?.()) {
+			return;
+		}
 		this._snapshotPreviewContentBounds = null;
 		this._snapshotPreviewDefaultWidth = null;
 		this._refreshSnapshotPreviewMode();
@@ -2963,6 +3042,7 @@ class ReaderPreview extends ReaderInstance {
 			let availableWidth = Math.max(1, previewWidth - padding);
 			let layoutWidth = Math.min(defaultWidth, Math.max(minReflowWidth, availableWidth));
 			let scale = Math.min(1, availableWidth / layoutWidth);
+			root.classList.remove('citate-generic-snapshot-preview');
 			root.classList.add('citate-semantic-snapshot-preview');
 			root.style.setProperty('--citate-snapshot-layout-width', `${layoutWidth}px`);
 			// Use the snapshot reader's scale path so annotation rects and text share coordinates.
@@ -2971,11 +3051,18 @@ class ReaderPreview extends ReaderInstance {
 		}
 
 		root.classList.remove('citate-semantic-snapshot-preview');
-		root.style.removeProperty('--citate-snapshot-layout-width');
+		// Generic saved-webpage snapshots: lay the page out at the pane width so
+		// pages that can reflow do, and scale down only by whatever still
+		// overflows (fixed-width layouts). Recomputed on every resize.
+		let minReflowWidth = 360;
+		let availableWidth = Math.max(1, previewWidth - padding);
+		let layoutWidth = Math.max(minReflowWidth, availableWidth);
+		root.classList.add('citate-generic-snapshot-preview');
+		root.style.setProperty('--citate-snapshot-layout-width', `${layoutWidth}px`);
 		this._snapshotPreviewContentBounds = this._getSnapshotPreviewContentBounds(win);
-		let fitWidth = this._getSnapshotPreviewFitWidth(win, this._snapshotPreviewContentBounds, padding);
+		let fitWidth = this._getSnapshotPreviewOverflowWidth(win, this._snapshotPreviewContentBounds);
 		if (fitWidth > 0) {
-			let scale = Math.min(1, previewWidth / fitWidth);
+			let scale = Math.min(1, availableWidth / fitWidth);
 			// Use the snapshot reader's scale path so annotation rects and text share coordinates.
 			root.style.setProperty('--scale', String(scale));
 			this._resetSnapshotPreviewHorizontalScroll(win);
@@ -3044,15 +3131,21 @@ class ReaderPreview extends ReaderInstance {
 		let blocks = this._getSnapshotCondensedBlocks(doc);
 		let keptBlocks = new Set(annotatedBlocks);
 		this._addSnapshotIndentAncestorBlocks(annotatedBlocks, keptBlocks, blocks);
+		for (let block of blocks) {
+			if (block.closest?.(NEVER_COLLAPSE_SELECTOR)) {
+				keptBlocks.add(block);
+			}
+		}
 		let includedOpinions = new Set(
 			Array.from(annotatedBlocks)
-				.map(block => block.closest?.('.opinion'))
+				.map(block => block.closest?.('.opinion, .subdocument'))
 				.filter(Boolean)
 		);
-		for (let head of doc.querySelectorAll('[data-citate-condensed-head]')) {
-			let kind = head.getAttribute('data-citate-condensed-head');
-			let opinion = head.closest('.opinion');
-			if (kind === 'opinion-author' && opinion && !includedOpinions.has(opinion)) {
+		for (let head of doc.querySelectorAll(CONDENSED_HEAD_SELECTOR)) {
+			let kind = head.getAttribute('data-citate-condensed-head')
+				|| head.getAttribute('data-juris-lit-condensed-head');
+			let opinion = head.closest('.opinion, .subdocument');
+			if (['opinion-author', 'subdocument-byline'].includes(kind) && opinion && !includedOpinions.has(opinion)) {
 				continue;
 			}
 			keptBlocks.add(this._snapshotCondensedBlock(head));
@@ -3146,7 +3239,7 @@ class ReaderPreview extends ReaderInstance {
 
 	_snapshotCondensedBlock(node) {
 		return node.closest?.('p, blockquote, li, h1, h2, h3, h4, h5, h6, .footnote')
-			|| node.closest?.('.document > *, .opinion > *')
+			|| node.closest?.('.document > *, .opinion > *, .subdocument > *')
 			|| node;
 	}
 
@@ -3157,16 +3250,9 @@ class ReaderPreview extends ReaderInstance {
 		}
 
 		this._snapshotPreviewCondensedBlocks = Array.from(doc.querySelectorAll(
-			'body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document h1, '
-			+ 'body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document h2, '
-			+ 'body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document h3, '
-			+ 'body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document h4, '
-			+ 'body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document h5, '
-			+ 'body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document h6, '
-			+ 'body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document p, '
-			+ 'body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document blockquote, '
-			+ 'body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document li, '
-			+ 'body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document .footnote'
+			['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'blockquote', 'li', '.footnote']
+				.map(selector => `${SEMANTIC_BODY} > .document ${selector}`)
+				.join(', ')
 		)).filter(block => !block.closest('.documentHeader, .citate-snapshot-omission'));
 		this._snapshotPreviewCondensedBlocksDocument = doc;
 		return this._snapshotPreviewCondensedBlocks;
@@ -3203,12 +3289,13 @@ class ReaderPreview extends ReaderInstance {
 	}
 
 	_snapshotIndentScope(block) {
-		return block.closest?.('.opinion') || block.closest?.('.document') || block.parentElement;
+		return block.closest?.('.opinion, .subdocument') || block.closest?.('.document') || block.parentElement;
 	}
 
 	_snapshotBlockIndent(block) {
 		let win = block.ownerDocument?.defaultView;
 		let style = win?.getComputedStyle(block);
+		let semanticPadding = this._snapshotSemanticNestingIndent(block);
 		let listDepth = 0;
 		for (let parent = block.parentElement; parent; parent = parent.parentElement) {
 			if (parent.tagName === 'UL' || parent.tagName === 'OL') {
@@ -3217,8 +3304,26 @@ class ReaderPreview extends ReaderInstance {
 		}
 		return listDepth * 24
 			+ this._snapshotCSSLength(style?.marginLeft)
-			+ this._snapshotCSSLength(style?.paddingLeft)
+			+ (semanticPadding || this._snapshotCSSLength(style?.paddingLeft))
 			+ Math.max(0, this._snapshotCSSLength(style?.textIndent));
+	}
+
+	_snapshotSemanticNestingIndent(block) {
+		let level = parseInt(
+			block.getAttribute?.('data-citate-nesting-level')
+				|| block.getAttribute?.('data-juris-lit-nesting-level')
+				|| ''
+		);
+		if (!Number.isFinite(level) || level <= 0) {
+			for (let className of block.classList || []) {
+				let match = /^nestingLevel-(\d+)$/.exec(className);
+				if (match) {
+					level = parseInt(match[1]);
+					break;
+				}
+			}
+		}
+		return Number.isFinite(level) && level > 0 ? level * 20 : 0;
 	}
 
 	_snapshotCSSLength(value) {
@@ -3269,16 +3374,24 @@ class ReaderPreview extends ReaderInstance {
 			return;
 		}
 		let align = () => {
-			let target = scrollAnchor.previousBlock?.isConnected
-				? scrollAnchor.previousBlock
-				: scrollAnchor.sentinel;
+			let target;
+			let targetViewportY;
+			if (scrollAnchor.previousBlock?.isConnected) {
+				target = scrollAnchor.previousBlock;
+				targetViewportY = target.getBoundingClientRect().bottom;
+			}
+			else if (scrollAnchor.nextBlock?.isConnected) {
+				// No content above the dinkus: keep the content below it stationary
+				target = scrollAnchor.nextBlock;
+				targetViewportY = target.getBoundingClientRect().top;
+			}
+			else {
+				target = scrollAnchor.sentinel;
+				targetViewportY = target.getBoundingClientRect().top;
+			}
 			if (!target.isConnected) {
 				return;
 			}
-			let rect = target.getBoundingClientRect();
-			let targetViewportY = scrollAnchor.previousBlock?.isConnected
-				? rect.bottom
-				: rect.top;
 			let delta = targetViewportY - scrollAnchor.viewportY;
 			if (Math.abs(delta) >= 1) {
 				this._scrollSnapshotPreviewByDelta(win, delta);
@@ -3365,6 +3478,10 @@ class ReaderPreview extends ReaderInstance {
 		let markerRect = marker.getBoundingClientRect();
 		let previousBlock = this._getSnapshotExpansionPreviousBlock(marker);
 		let previousRect = previousBlock?.getBoundingClientRect();
+		// With no content above the dinkus, the user is presumably reading the
+		// content below it, so that's what stays stationary
+		let nextBlock = previousBlock ? null : this._getSnapshotExpansionNextBlock(marker);
+		let nextRect = nextBlock?.getBoundingClientRect();
 		let sentinel = marker.ownerDocument.createElement('span');
 		sentinel.className = 'citate-snapshot-expansion-anchor';
 		sentinel.setAttribute('aria-hidden', 'true');
@@ -3373,8 +3490,9 @@ class ReaderPreview extends ReaderInstance {
 		return {
 			sentinel,
 			previousBlock,
+			nextBlock,
 			revealedBlocks: this._getSnapshotOmittedBlocksForMarker(marker, 8),
-			viewportY: previousRect ? previousRect.bottom : markerRect.top
+			viewportY: previousRect ? previousRect.bottom : (nextRect ? nextRect.top : markerRect.top)
 		};
 	}
 
@@ -3392,8 +3510,12 @@ class ReaderPreview extends ReaderInstance {
 	_getSnapshotExpansionPreviousBlock(marker) {
 		let node = marker.previousElementSibling;
 		while (node) {
+			// Another dinkus directly above means there's no displayed content
+			// above this one for the user to be reading
+			if (node.classList.contains('citate-snapshot-omission')) {
+				return null;
+			}
 			if (!node.classList.contains('citate-condensed-hidden')
-					&& !node.classList.contains('citate-snapshot-omission')
 					&& !node.classList.contains('citate-snapshot-expansion-anchor')
 					&& node.getBoundingClientRect().height > 0) {
 				return node;
@@ -3401,10 +3523,48 @@ class ReaderPreview extends ReaderInstance {
 			node = node.previousElementSibling;
 		}
 
-		let blocks = this._getSnapshotCondensedBlocks(marker.ownerDocument);
-		for (let i = blocks.length - 1; i >= 0; i--) {
-			let block = blocks[i];
-			if (!(block.compareDocumentPosition(marker) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+		// The marker starts its container (e.g. the top of a subdocument), so
+		// scan the whole document for the nearest visible block or dinkus
+		// above. A dinkus there (e.g. ending the previous subdocument) again
+		// means no displayed content sits between it and this marker.
+		let doc = marker.ownerDocument;
+		let previous = null;
+		let candidates = [
+			...this._getSnapshotCondensedBlocks(doc).filter(block => (
+				!block.classList.contains('citate-condensed-hidden')
+				&& block.getBoundingClientRect().height > 0
+			)),
+			...doc.querySelectorAll('.citate-snapshot-omission')
+		];
+		for (let elem of candidates) {
+			if (elem === marker
+					|| !(elem.compareDocumentPosition(marker) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+				continue;
+			}
+			if (!previous || (previous.compareDocumentPosition(elem) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+				previous = elem;
+			}
+		}
+		if (!previous || previous.classList.contains('citate-snapshot-omission')) {
+			return null;
+		}
+		return previous;
+	}
+
+	_getSnapshotExpansionNextBlock(marker) {
+		let node = marker.nextElementSibling;
+		while (node) {
+			if (!node.classList.contains('citate-condensed-hidden')
+					&& !node.classList.contains('citate-snapshot-omission')
+					&& !node.classList.contains('citate-snapshot-expansion-anchor')
+					&& node.getBoundingClientRect().height > 0) {
+				return node;
+			}
+			node = node.nextElementSibling;
+		}
+
+		for (let block of this._getSnapshotCondensedBlocks(marker.ownerDocument)) {
+			if (!(marker.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING)) {
 				continue;
 			}
 			if (block.classList.contains('citate-condensed-hidden')
@@ -3447,10 +3607,7 @@ class ReaderPreview extends ReaderInstance {
 	}
 
 	_isSemanticSnapshotDocument(doc) {
-		let body = doc?.body;
-		return !!body
-			&& (body.classList.contains('citate-semantic-snapshot')
-				|| body.classList.contains('westlaw-snapshot'));
+		return CitateSemanticSnapshot.isSemanticSnapshotBody(doc?.body);
 	}
 
 	_getSnapshotPreviewDefaultWidth(win) {
@@ -3462,6 +3619,7 @@ class ReaderPreview extends ReaderInstance {
 		let hadSemanticPreview = root.classList.contains('citate-semantic-snapshot-preview');
 		let previousLayoutWidth = root.style.getPropertyValue('--citate-snapshot-layout-width');
 		root.classList.remove('citate-semantic-snapshot-preview');
+		root.classList.remove('citate-generic-snapshot-preview');
 		root.style.removeProperty('--citate-snapshot-layout-width');
 		try {
 			this._snapshotPreviewDefaultWidth = this._getSnapshotPreviewContentBounds(win).width;
@@ -3484,7 +3642,7 @@ class ReaderPreview extends ReaderInstance {
 		root.style.setProperty('--scale', '1');
 		try {
 			let candidates = Array.from(doc.querySelectorAll(
-				'body:is(.citate-semantic-snapshot, .westlaw-snapshot) > .document'
+				`${SEMANTIC_BODY} > .document`
 			));
 			if (!candidates.length) {
 				candidates = Array.from(doc.body?.children || []).filter((elem) => {
@@ -3525,25 +3683,21 @@ class ReaderPreview extends ReaderInstance {
 		}
 	}
 
-	_getSnapshotPreviewFitWidth(win, bounds, padding) {
+	_getSnapshotPreviewOverflowWidth(win, bounds) {
 		let doc = win.document;
 		let root = doc.documentElement;
 		let body = doc.body;
 		let previousScale = root.style.getPropertyValue('--scale');
 		root.style.setProperty('--scale', '1');
 		try {
-			let layoutWidth = Math.max(
+			// Measure the content itself, not the viewport, so a page that
+			// reflowed to the pane width keeps scale = 1
+			return Math.max(
+				1,
 				bounds.width || 0,
-				bounds.right || 0,
-				root.scrollWidth || 0,
-				root.offsetWidth || 0,
-				root.clientWidth || 0,
 				body?.scrollWidth || 0,
-				body?.offsetWidth || 0,
-				body?.clientWidth || 0,
-				win.innerWidth || 0
+				body?.offsetWidth || 0
 			);
-			return Math.max(1, layoutWidth + padding * 2);
 		}
 		finally {
 			if (previousScale) {
@@ -3627,6 +3781,7 @@ class Reader {
 		this._sidebarOpen = false;
 		this._bottomPlaceholderHeight = 0;
 		this._readers = [];
+		this._preloadedBrowsers = new Map();
 		this._notifierID = Zotero.Notifier.registerObserver(this, ['item', 'setting', 'tab', 'api-key'], 'reader');
 		this._registeredListeners = [];
 		this.onChangeSidebarWidth = null;
@@ -3867,6 +4022,140 @@ class Reader {
 		let item = await Zotero.URI.getURIItem(itemURI);
 		if (!item) return;
 		await this.open(item.id, location, options);
+	}
+
+	/**
+	 * Park a hidden browser with reader.html already loaded in the given
+	 * window's tab deck, so the next reader tab skips the reader bundle
+	 * load/parse cost. The container sits in the deck exactly like a
+	 * background tab's container, but has no tab entry, so it's never
+	 * selected. ReaderTab adopts it via _takePreloadedBrowser().
+	 *
+	 * The browser element is never moved in the DOM after creation --
+	 * reparenting a browser destroys its docShell and reloads the content,
+	 * which would defeat the preload.
+	 *
+	 * @param {Window} [win] Main window; defaults to the most recent one
+	 */
+	preloadBrowser(win) {
+		try {
+			// Kill switch: set extensions.zotero.citate.readerPreload to false
+			// to always use the cold open path
+			if (Zotero.Prefs.get('citate.readerPreload') === false) {
+				return;
+			}
+			win = win || Zotero.getMainWindow();
+			if (!win || win.closed) {
+				return;
+			}
+			let existing = this._preloadedBrowsers.get(win);
+			if (existing) {
+				if (existing.container.isConnected) {
+					return;
+				}
+				this._discardPreloadedBrowser(win);
+			}
+			let doc = win.document;
+			let deck = doc.getElementById('tabs-deck');
+			if (!deck) {
+				return;
+			}
+			// Remove stale preload containers that lost their map entry
+			// (e.g. after a Zotero reload replaced this Reader singleton)
+			for (let el of deck.querySelectorAll(':scope > .citate-reader-preload')) {
+				el.remove();
+			}
+			let container = doc.createXULElement('tab-content');
+			container.className = 'citate-reader-preload';
+			let browser = doc.createXULElement('browser');
+			browser.setAttribute('class', 'reader');
+			browser.setAttribute('flex', '1');
+			browser.setAttribute('type', 'content');
+			browser.setAttribute('transparent', 'true');
+			browser.setAttribute('src', 'resource://zotero/reader/reader.html');
+			browser.setAttribute('tooltip', 'html-tooltip');
+			container.appendChild(browser);
+			let entry = { container, browser, iframeWindow: null };
+			entry.handleLoad = (event) => {
+				if (browser.contentWindow && browser.contentWindow.document === event.target) {
+					win.removeEventListener('DOMContentLoaded', entry.handleLoad);
+					entry.iframeWindow = browser.contentWindow;
+				}
+			};
+			entry.handleUnload = () => this._discardPreloadedBrowser(win);
+			win.addEventListener('DOMContentLoaded', entry.handleLoad);
+			win.addEventListener('unload', entry.handleUnload);
+			deck.appendChild(container);
+			browser.docShell.windowDraggingAllowed = true;
+			this._preloadedBrowsers.set(win, entry);
+		}
+		catch (e) {
+			Zotero.logError(e);
+		}
+	}
+
+	_discardPreloadedBrowser(win) {
+		let entry = this._preloadedBrowsers.get(win);
+		if (!entry) {
+			return;
+		}
+		this._preloadedBrowsers.delete(win);
+		win.removeEventListener('DOMContentLoaded', entry.handleLoad);
+		win.removeEventListener('unload', entry.handleUnload);
+		try {
+			entry.container.remove();
+		}
+		catch (e) {
+			Zotero.logError(e);
+		}
+	}
+
+	/**
+	 * Take the preloaded browser for the given window, if usable, and warm up
+	 * a replacement. A browser that is still loading reader.html is returned
+	 * with a null iframeWindow -- the adopting ReaderTab's own
+	 * DOMContentLoaded handler picks it up when the load finishes, which is
+	 * still faster than starting a fresh load.
+	 *
+	 * @return {{ container: XULElement, browser: XULElement, iframeWindow: Window? } | null}
+	 */
+	_takePreloadedBrowser(win) {
+		let scheduleNext = () => {
+			let preload = () => this.preloadBrowser(win);
+			if (win.requestIdleCallback) {
+				win.requestIdleCallback(preload, { timeout: 15000 });
+			}
+			else {
+				win.setTimeout(preload, 3000);
+			}
+		};
+		let entry = this._preloadedBrowsers.get(win);
+		if (!entry) {
+			scheduleNext();
+			return null;
+		}
+		this._preloadedBrowsers.delete(win);
+		win.removeEventListener('DOMContentLoaded', entry.handleLoad);
+		win.removeEventListener('unload', entry.handleUnload);
+		scheduleNext();
+		let usable = entry.container.isConnected
+			&& entry.browser.contentWindow
+			&& (!entry.iframeWindow || (
+				!entry.iframeWindow.closed
+				&& typeof entry.iframeWindow.wrappedJSObject?.createReader === 'function'
+				&& !entry.iframeWindow.wrappedJSObject._reader
+			));
+		if (!usable) {
+			try {
+				entry.container.remove();
+			}
+			catch (e) {
+				Zotero.logError(e);
+			}
+			return null;
+		}
+		entry.container.classList.remove('citate-reader-preload');
+		return entry;
 	}
 
 	async open(itemID, location, { title, tabIndex, tabID, openInBackground, openInWindow, allowDuplicate, secondViewState, preventJumpback } = {}) {

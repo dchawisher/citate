@@ -25,7 +25,7 @@
 
 export const CITATE_LOCATORS_KEY = "citate-locators";
 
-const STRUCTURED_LOCATOR_VERSION = 1;
+const STRUCTURED_LOCATOR_VERSION = 2;
 const RANGE_DASH = "\u2013";
 const LITERAL_LOCATOR_LABEL = "literal";
 const SECTION_SUFFIX_DEFAULT_SOURCE = "section-suffix-default";
@@ -79,6 +79,12 @@ const LABEL_DEFS = {
 		short: "subsec.",
 		shortPlural: "subsecs."
 	},
+	clause: {
+		singular: ["clause", "cl", "cl."],
+		plural: ["clauses", "cls", "cls."],
+		short: "cl.",
+		shortPlural: "cls."
+	},
 	rule: {
 		singular: ["rule", "r", "r."],
 		plural: ["rules", "rr", "rr."],
@@ -108,20 +114,39 @@ const LABEL_DEFS = {
 const TOKEN_LABELS = (() => {
 	let labels = new Map();
 	for (let [label, def] of Object.entries(LABEL_DEFS)) {
-		for (let alias of def.singular) {
-			labels.set(normalizeLabelToken(alias), { label, plural: false });
-		}
-		for (let alias of def.plural) {
-			labels.set(normalizeLabelToken(alias), { label, plural: true });
-		}
+		registerTokenAliases(labels, label, def);
 	}
 	return labels;
 })();
+
+function registerTokenAliases(labels, label, def) {
+	for (let alias of def.singular) {
+		let key = normalizeLabelToken(alias);
+		if (key && !labels.has(key)) {
+			labels.set(key, { label, plural: false });
+		}
+	}
+	for (let alias of def.plural) {
+		let key = normalizeLabelToken(alias);
+		if (key && !labels.has(key)) {
+			labels.set(key, { label, plural: true });
+		}
+	}
+	// The canonical label name itself must round-trip: locator pills are
+	// serialized back into parse text as their canonical label.
+	if (label !== LITERAL_LOCATOR_LABEL) {
+		let key = normalizeLabelToken(label);
+		if (key && !labels.has(key)) {
+			labels.set(key, { label, plural: false });
+		}
+	}
+}
 
 const EXTRACT_LABEL_PATTERN = [
 	"paragraphs?", "paras?\\.?", "pars?\\.?", "\u00b6{1,2}",
 	"sections?", "secs?\\.?", "\u00a7{1,2}",
 	"subsections?", "subsecs?\\.?",
+	"clauses?", "cls?\\.?",
 	"chapters?", "chaps?\\.?",
 	"pages?", "pp?\\.?",
 	"notes?", "nn?\\.?",
@@ -371,6 +396,9 @@ export const CitationLocatorParser = {
 		group.labelSource = "explicit";
 		group.explicitPlural = false;
 		group.plural = false;
+		// The original typed text no longer reflects the label; a stale raw
+		// would re-parse to the old label (e.g. via locator undo).
+		structured.raw = "";
 		return finalizeStructuredLocator(structured, { allowEmptyGroups: true });
 	},
 
@@ -393,6 +421,48 @@ export const CitationLocatorParser = {
 			}));
 	},
 
+	// Register locator labels that are not built into LABEL_DEFS (e.g. the
+	// CSL locator terms exposed through Zotero.Cite.labels) so that typed
+	// text and serialized label pills round-trip through parse() instead of
+	// silently collapsing into a value under the default label.
+	registerExternalLabels(options) {
+		for (let option of options || []) {
+			let label = String(option?.label || "").trim();
+			if (!label || label === LITERAL_LOCATOR_LABEL) {
+				continue;
+			}
+			let canonical = normalizeKnownLabel(label);
+			if (LABEL_DEFS[label] || LABEL_DEFS[canonical]) {
+				continue;
+			}
+			let name = String(option.name || "").trim();
+			let short = String(option.short || "").trim();
+			let singular = [label];
+			for (let alias of [name.toLowerCase(), short.toLowerCase()]) {
+				if (alias && !singular.includes(alias)) {
+					singular.push(alias);
+				}
+			}
+			let def = {
+				singular,
+				plural: [],
+				short: short || name || label,
+				shortPlural: option.shortPlural || short || name || label,
+				name: name || undefined
+			};
+			LABEL_DEFS[label] = def;
+			registerTokenAliases(TOKEN_LABELS, label, def);
+		}
+	},
+
+	normalize(structuredLocators) {
+		return finalizeStructuredLocator(structuredLocators);
+	},
+
+	clone(structuredLocators) {
+		return cloneStructuredLocator(structuredLocators);
+	},
+
 	getStoredSectionLocatorLabel,
 	getShortLabel,
 	SECTION_SUFFIX_DEFAULT_SOURCE
@@ -408,20 +478,27 @@ function parseColonLineLocator(text, raw, defaultLabel) {
 	}
 	let endParentValue = match[3] || "";
 	let endLineValue = match[4] || "";
+	let startLine = { value: match[2] };
+	if (endLineValue && !endParentValue) {
+		startLine.end = { value: endLineValue };
+	}
 	let entry = {
 		value: match[1],
 		sublocators: [{
 			label: "line",
 			labelSource: "punctuation",
-			entries: [{
-				value: match[2],
-				endValue: endLineValue,
-				endParentValue
-			}]
+			entries: [startLine]
 		}]
 	};
 	if (endParentValue) {
-		entry.endValue = endParentValue;
+		entry.end = {
+			value: endParentValue,
+			sublocators: [{
+				label: "line",
+				labelSource: "punctuation",
+				entries: [{ value: endLineValue }]
+			}]
+		};
 	}
 	return makeStructured(raw, [{
 		label: defaultLabel,
@@ -435,22 +512,29 @@ function parseCompactParagraphLocator(text, raw, defaultLabel) {
 	if (!match) {
 		return null;
 	}
-	let paragraphEntry = {
-		value: match[3],
-		endValue: match[5] || "",
-		endParentValue: match[4] || ""
-	};
+	let explicitPlural = match[2].replace(/\s+/g, "") === "\u00b6\u00b6";
+	let paragraphEntry = { value: match[3] };
+	if (match[5] && !match[4]) {
+		paragraphEntry.end = { value: match[5] };
+	}
 	let entry = {
 		value: match[1],
 		sublocators: [{
 			label: "paragraph",
 			labelSource: "explicit",
-			explicitPlural: match[2].replace(/\s+/g, "") === "\u00b6\u00b6",
+			explicitPlural,
 			entries: [paragraphEntry]
 		}]
 	};
 	if (match[4]) {
-		entry.endValue = match[4];
+		entry.end = {
+			value: match[4],
+			sublocators: [{
+				label: "paragraph",
+				labelSource: "explicit",
+				entries: [{ value: match[5] }]
+			}]
+		};
 	}
 	return makeStructured(raw, [{
 		label: defaultLabel,
@@ -467,20 +551,27 @@ function parsePageLineLocator(text, raw, defaultLabel) {
 	if (!match) {
 		return null;
 	}
+	let startLine = { value: match[3] };
+	if (!match[4]) {
+		startLine.end = { value: match[5] };
+	}
 	let entry = {
 		value: match[2],
 		sublocators: [{
 			label: "line",
 			labelSource: "explicit",
-			entries: [{
-				value: match[3],
-				endValue: match[5],
-				endParentValue: match[4] || ""
-			}]
+			entries: [startLine]
 		}]
 	};
 	if (match[4]) {
-		entry.endValue = match[4];
+		entry.end = {
+			value: match[4],
+			sublocators: [{
+				label: "line",
+				labelSource: "explicit",
+				entries: [{ value: match[5] }]
+			}]
+		};
 	}
 	return makeStructured(raw, [{
 		label: "page",
@@ -601,7 +692,7 @@ function parseGeneralLocator(text, raw, defaultLabel) {
 		let target = activeSub || group;
 		let currentTargetEntry = activeSub ? currentSubEntry : currentEntry;
 		if (pendingRange && currentTargetEntry) {
-			currentTargetEntry.endValue = cleanValueToken(token);
+			currentTargetEntry.end = { value: cleanValueToken(token) };
 		}
 		else if (!currentTargetEntry || afterComma) {
 			currentTargetEntry = { value: cleanValueToken(token) };
@@ -674,26 +765,37 @@ function finalizeStructuredLocator(structured, { allowEmptyGroups = false } = {}
 }
 
 function finalizeLocatorGroup(group) {
-	group.entries = group.entries.filter(entry => entry.value || entry.endValue || entry.sublocators?.length);
+	group.entries = group.entries.filter(entry => entry.value || entry.end || entry.sublocators?.length);
 	for (let entry of group.entries) {
 		if (group.label !== LITERAL_LOCATOR_LABEL) {
 			entry.value = normalizeRangeValue(group.label, entry.value);
-			if (entry.endValue) {
-				entry.endValue = normalizeRangeValue(group.label, entry.endValue);
+			if (entry.end) {
+				entry.end.value = normalizeRangeValue(group.label, entry.end.value);
 			}
 		}
 		for (let sublocator of entry.sublocators || []) {
 			finalizeLocatorGroup(sublocator);
 		}
+		for (let sublocator of entry.end?.sublocators || []) {
+			finalizeLocatorGroup(sublocator);
+		}
 	}
+	// A compound endpoint (end with its own sublocators, e.g. 112:8–113:19)
+	// pluralizes neither the head label nor the embedded label.
 	group.plural = !!group.explicitPlural
 		|| group.entries.length > 1
-		|| group.entries.some(entry => (entry.endValue && !entry.endParentValue && !hasParentQualifiedEndpoint(entry)) || isRangeValue(group.label, entry.value));
+		|| group.entries.some(entry => (entry.end && !entry.end.sublocators.length) || isRangeValue(group.label, entry.value));
 	return group;
 }
 
 function normalizeStructuredLocator(structured, { allowEmptyGroups = false } = {}) {
 	if (!structured || typeof structured !== "object" || Array.isArray(structured)) {
+		return null;
+	}
+	// Data written by a newer schema cannot be interpreted safely; callers
+	// fall back to the legacy label/locator projection instead.
+	let version = Number(structured.version) || 1;
+	if (version > STRUCTURED_LOCATOR_VERSION) {
 		return null;
 	}
 	let groups = Array.isArray(structured.groups) ? structured.groups : [];
@@ -711,30 +813,89 @@ function normalizeStructuredLocator(structured, { allowEmptyGroups = false } = {
 		return null;
 	}
 	return {
-		version: structured.version || STRUCTURED_LOCATOR_VERSION,
+		version: STRUCTURED_LOCATOR_VERSION,
 		raw: structured.raw == null ? "" : String(structured.raw),
 		groups
 	};
 }
 
-function normalizeEntry(entry, { allowEmptyGroups = false } = {}) {
+// v1 entries expressed ranges as endValue on the entry, and compound range
+// endpoints (112:8–113:19) as an endParentValue stored on the sublocator
+// entry. v2 stores an explicit end point: { value, sublocators }.
+function upgradeLegacyEntry(entry) {
 	entry ||= {};
-	return {
+	if (entry.end && typeof entry.end === "object") {
+		return entry;
+	}
+	if (entry.endValue == null && entry.endParentValue == null && !Array.isArray(entry.sublocators)) {
+		return entry;
+	}
+	let endValue = entry.endValue == null ? "" : String(entry.endValue).trim();
+	let qualified = null;
+	let sublocators = (Array.isArray(entry.sublocators) ? entry.sublocators : []).map((group) => {
+		let entries = Array.isArray(group?.entries) ? group.entries : [];
+		let newEntries = entries.map((subEntry) => {
+			subEntry ||= {};
+			let subEnd = subEntry.endValue == null ? "" : String(subEntry.endValue).trim();
+			let subEndParent = subEntry.endParentValue == null ? "" : String(subEntry.endParentValue).trim();
+			if (!qualified && subEnd && subEndParent) {
+				qualified = { group, endParentValue: subEndParent, endValue: subEnd };
+				return { ...subEntry, endValue: "", endParentValue: "" };
+			}
+			return subEntry;
+		});
+		return { ...group, entries: newEntries };
+	});
+	let upgraded = { ...entry, sublocators };
+	delete upgraded.endValue;
+	delete upgraded.endParentValue;
+	if (qualified) {
+		upgraded.end = {
+			value: qualified.endParentValue,
+			sublocators: [{
+				label: qualified.group.label,
+				labelSource: qualified.group.labelSource || "explicit",
+				entries: [{ value: qualified.endValue }]
+			}]
+		};
+	}
+	else if (endValue) {
+		upgraded.end = { value: endValue };
+	}
+	return upgraded;
+}
+
+function normalizeEntry(entry, { allowEmptyGroups = false } = {}) {
+	entry = upgradeLegacyEntry(entry);
+	let normalized = {
 		value: entry.value == null ? "" : String(entry.value).trim(),
-		endValue: entry.endValue == null ? "" : String(entry.endValue).trim(),
-		endParentValue: entry.endParentValue == null ? "" : String(entry.endParentValue).trim(),
-		sublocators: Array.isArray(entry.sublocators)
-			? entry.sublocators.map(group => ({
-				label: normalizeKnownLabel(group.label) || group.label || "locator",
-				labelSource: group.labelSource || "explicit",
-				explicitPlural: !!group.explicitPlural,
-				plural: !!group.plural,
-				entries: Array.isArray(group.entries)
-					? group.entries.map(subEntry => normalizeEntry(subEntry, { allowEmptyGroups }))
-					: []
-			})).filter(group => allowEmptyGroups || group.entries.length)
-			: []
+		sublocators: normalizeSublocatorGroups(entry.sublocators, { allowEmptyGroups })
 	};
+	if (entry.end && typeof entry.end === "object") {
+		let endValue = entry.end.value == null ? "" : String(entry.end.value).trim();
+		if (endValue) {
+			normalized.end = {
+				value: endValue,
+				sublocators: normalizeSublocatorGroups(entry.end.sublocators, { allowEmptyGroups })
+			};
+		}
+	}
+	return normalized;
+}
+
+function normalizeSublocatorGroups(groups, { allowEmptyGroups = false } = {}) {
+	if (!Array.isArray(groups)) {
+		return [];
+	}
+	return groups.map(group => ({
+		label: normalizeKnownLabel(group.label) || group.label || "locator",
+		labelSource: group.labelSource || "explicit",
+		explicitPlural: !!group.explicitPlural,
+		plural: !!group.plural,
+		entries: Array.isArray(group.entries)
+			? group.entries.map(subEntry => normalizeEntry(subEntry, { allowEmptyGroups }))
+			: []
+	})).filter(group => allowEmptyGroups || group.entries.length);
 }
 
 function normalizeInput(value) {
@@ -749,8 +910,8 @@ function tokenize(text) {
 		.replace(/(\d)to(?=\d)/gi, "$1 to ")
 		.replace(/([0-9A-Za-z)\]])([\u00b6\u00a7])/g, "$1 $2")
 		.replace(/([\u00b6\u00a7]{1,2})(?=\S)/g, "$1 ")
-		.replace(/\b(p|pp|n|nn|l|ll|r|rr|ts|tss|cmt|cmts|sec|secs|subsec|subsecs|par|pars|para|paras|chap|chaps)\.(?=\d|\()/gi, "$1. ")
-		.replace(/\b(p|pp|n|nn|l|ll|r|rr|ts|tss|cmt|cmts)(?=\d)/gi, "$1 ")
+		.replace(/\b(p|pp|n|nn|l|ll|r|rr|ts|tss|cl|cls|cmt|cmts|sec|secs|subsec|subsecs|par|pars|para|paras|chap|chaps)\.(?=\d|\()/gi, "$1. ")
+		.replace(/\b(p|pp|n|nn|l|ll|r|rr|ts|tss|cl|cls|cmt|cmts)(?=\d)/gi, "$1 ")
 		.replace(/,/g, " , ")
 		.replace(/\s+/g, " ")
 		.trim()
@@ -952,13 +1113,22 @@ function cloneLocatorGroup(group) {
 		labelSource: group.labelSource,
 		explicitPlural: group.explicitPlural,
 		plural: group.plural,
-		entries: group.entries.map(entry => ({
-			value: entry.value,
-			endValue: entry.endValue,
-			endParentValue: entry.endParentValue,
-			sublocators: (entry.sublocators || []).map(sublocator => cloneLocatorGroup(sublocator))
-		}))
+		entries: group.entries.map(entry => cloneLocatorEntry(entry))
 	};
+}
+
+function cloneLocatorEntry(entry) {
+	let cloned = {
+		value: entry.value,
+		sublocators: (entry.sublocators || []).map(sublocator => cloneLocatorGroup(sublocator))
+	};
+	if (entry.end) {
+		cloned.end = {
+			value: entry.end.value,
+			sublocators: (entry.end.sublocators || []).map(sublocator => cloneLocatorGroup(sublocator))
+		};
+	}
+	return cloned;
 }
 
 function getGroupAtPath(structured, path) {
@@ -991,7 +1161,7 @@ function formatLegacyLocatorValue(structured) {
 			parts.push(group.entries.map(entry => entry.value).join(""));
 			continue;
 		}
-		let groupText = group.entries.map(entry => formatEntryForLegacy(entry)).filter(Boolean).join(", ");
+		let groupText = group.entries.map(entry => formatEntryForLegacy(entry, group.label)).filter(Boolean).join(", ");
 		if (!groupText) {
 			continue;
 		}
@@ -1005,21 +1175,24 @@ function formatLegacyLocatorValue(structured) {
 	return parts.join(", ");
 }
 
-function formatEntryForLegacy(entry) {
-	let parentQualifiedEndpoint = getParentQualifiedEndpoint(entry);
-	if (parentQualifiedEndpoint) {
-		let sublocator = parentQualifiedEndpoint.sublocator;
-		let subEntry = parentQualifiedEndpoint.entry;
-		return [
-			entry.value,
-			getShortLabel(sublocator.label, false),
-			subEntry.value,
-			"to",
-			getShortLabel("page", false),
-			subEntry.endParentValue,
-			getShortLabel(sublocator.label, false),
-			subEntry.endValue
-		].filter(Boolean).join(" ");
+function formatEntryForLegacy(entry, groupLabel) {
+	let compoundEnd = getCompoundEndpoint(entry);
+	if (compoundEnd) {
+		let parts = [entry.value];
+		for (let sublocator of entry.sublocators || []) {
+			let subText = sublocator.entries.map(subEntry => formatEntryValue(subEntry)).filter(Boolean).join(", ");
+			if (subText) {
+				parts.push(getShortLabel(sublocator.label, false), subText);
+			}
+		}
+		parts.push("to", getShortLabel(groupLabel, false), compoundEnd.value);
+		for (let sublocator of compoundEnd.sublocators) {
+			let subText = sublocator.entries.map(subEntry => formatEntryValue(subEntry)).filter(Boolean).join(", ");
+			if (subText) {
+				parts.push(getShortLabel(sublocator.label, false), subText);
+			}
+		}
+		return parts.filter(Boolean).join(" ");
 	}
 	let value = formatEntryValue(entry, { omitSublocators: true });
 	for (let sublocator of entry.sublocators || []) {
@@ -1059,9 +1232,8 @@ function appendLocatorDisplay(pieces, group, path = []) {
 		if (entryIndex) {
 			pieces.push({ type: "text", text: ", " });
 		}
-		let parentQualifiedEndpoint = getParentQualifiedEndpoint(entry);
-		if (parentQualifiedEndpoint) {
-			appendParentQualifiedEndpointDisplay(pieces, group, entry, parentQualifiedEndpoint, path, entryIndex);
+		if (getCompoundEndpoint(entry)) {
+			appendCompoundEndpointDisplay(pieces, group, entry, path, entryIndex);
 			continue;
 		}
 		pieces.push({ type: "text", text: formatEntryValue(entry, { omitSublocators: true }) });
@@ -1075,8 +1247,8 @@ function appendLocatorDisplay(pieces, group, path = []) {
 
 function formatEntryValue(entry, { omitSublocators = false } = {}) {
 	let value = entry.value || "";
-	if (entry.endValue) {
-		value += `${RANGE_DASH}${entry.endValue}`;
+	if (entry.end && !entry.end.sublocators?.length) {
+		value += `${RANGE_DASH}${entry.end.value}`;
 	}
 	if (!omitSublocators) {
 		for (let sublocator of entry.sublocators || []) {
@@ -1089,44 +1261,24 @@ function formatEntryValue(entry, { omitSublocators = false } = {}) {
 	return value.trim();
 }
 
-function getParentQualifiedEndpoint(entry) {
-	for (let sublocatorIndex = 0; sublocatorIndex < (entry.sublocators || []).length; sublocatorIndex++) {
-		let sublocator = entry.sublocators[sublocatorIndex];
-		for (let subEntryIndex = 0; subEntryIndex < (sublocator.entries || []).length; subEntryIndex++) {
-			let subEntry = sublocator.entries[subEntryIndex];
-			if (subEntry.endParentValue && subEntry.endValue) {
-				return { sublocator, sublocatorIndex, entry: subEntry, subEntryIndex };
-			}
-		}
-	}
-	return null;
+function getCompoundEndpoint(entry) {
+	return entry.end?.sublocators?.length ? entry.end : null;
 }
 
-function hasParentQualifiedEndpoint(entry) {
-	return !!getParentQualifiedEndpoint(entry);
-}
-
-function appendParentQualifiedEndpointDisplay(pieces, group, entry, endpoint, groupPath, entryIndex) {
-	let sublocator = {
-		...endpoint.sublocator,
-		plural: false,
-		entries: [{ value: endpoint.entry.value, endValue: "", endParentValue: "", sublocators: [] }]
-	};
+function appendCompoundEndpointDisplay(pieces, group, entry, groupPath, entryIndex) {
 	pieces.push({ type: "text", text: entry.value });
-	pieces.push({ type: "text", text: " " });
-	appendLocatorDisplay(pieces, sublocator, groupPath.concat(["entries", entryIndex, "sublocators", endpoint.sublocatorIndex]));
+	for (let sublocatorIndex = 0; sublocatorIndex < (entry.sublocators || []).length; sublocatorIndex++) {
+		pieces.push({ type: "text", text: " " });
+		appendLocatorDisplay(pieces, entry.sublocators[sublocatorIndex],
+			groupPath.concat(["entries", entryIndex, "sublocators", sublocatorIndex]));
+	}
 	pieces.push({ type: "text", text: " to " });
 	appendLocatorDisplay(pieces, {
 		...group,
 		plural: false,
 		entries: [{
-			value: endpoint.entry.endParentValue,
-			endValue: "",
-			endParentValue: "",
-			sublocators: [{
-				...sublocator,
-				entries: [{ value: endpoint.entry.endValue, endValue: "", endParentValue: "", sublocators: [] }]
-			}]
+			value: entry.end.value,
+			sublocators: entry.end.sublocators
 		}]
 	}, groupPath);
 }
@@ -1147,6 +1299,9 @@ function getLabelName(label) {
 	label = normalizeKnownLabel(label);
 	if (label === "article-locator") {
 		return "Article";
+	}
+	if (LABEL_DEFS[label]?.name) {
+		return LABEL_DEFS[label].name;
 	}
 	return label
 		.split("-")

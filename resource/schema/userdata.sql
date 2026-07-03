@@ -1,4 +1,4 @@
--- 128
+-- 129
 
 -- Copyright (c) 2009 Center for History and New Media
 --                    George Mason University, Fairfax, Virginia, USA
@@ -342,6 +342,7 @@ CREATE INDEX citateWorkspaceNodes_parentNodeID_orderIndex ON citateWorkspaceNode
 CREATE TABLE citateWorkspaceCollectionRefs (
     nodeID TEXT PRIMARY KEY,
     collectionID INT NOT NULL,
+    owned INT NOT NULL DEFAULT 0,
     FOREIGN KEY (nodeID) REFERENCES citateWorkspaceNodes(nodeID) ON DELETE CASCADE,
     FOREIGN KEY (collectionID) REFERENCES collections(collectionID) ON DELETE CASCADE
 );

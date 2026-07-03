@@ -1,37 +1,8 @@
 export const CITATION_MACRO_SETTING = "citateCitationMacro";
-export const CITATION_MACRO_SEEDED_KEY = "_seeded";
-
-export const NORMALIZERS = Object.freeze({
-	trim: {
-		label: "Trim whitespace",
-		apply: value => value.trim()
-	},
-	"strip-leading-labels": {
-		label: "Strip leading labels",
-		apply: value => value.replace(
-			/^\s*(?:\u00A7{1,2}|secs?\.?|sections?)(?=\s|\d|$)\s*/i,
-			""
-		)
-	},
-	"prefix-sec": {
-		label: "Prefix with sec.",
-		apply: value => /^\s*(?:\u00A7{1,2}|secs?\.?|sections?)(?=\s|\d|$)/i.test(value.trim())
-			? value.trim()
-			: `sec. ${value.trim()}`
-	},
-	"normalize-spaces": {
-		label: "Normalize internal spacing",
-		apply: value => value.replace(/\s+/g, " ")
-	},
-	lowercase: {
-		label: "Lowercase",
-		apply: value => value.toLowerCase()
-	},
-	"uri-component": {
-		label: "URI component",
-		apply: value => encodeURIComponent(value)
-	}
-});
+// Settings key holding the macro schema version. Historically "_seeded" with value "1";
+// version 2 introduced the fixedFields/before/after definition shape.
+export const CITATION_MACRO_SCHEMA_KEY = "_seeded";
+export const CITATION_MACRO_SCHEMA_VERSION = 2;
 
 export const DEFAULT_LOCATOR_TYPES = Object.freeze({
 	none: {
@@ -70,79 +41,56 @@ const COMPOUND_LOCATOR_LABELS = Object.freeze({
 const EXPLICIT_LOCATOR_LABEL_PATTERN = "(?:\\u00A7{1,2}|sections?|secs?\\.?|rules?|r\\.?|paragraphs?|paras?\\.?|articles?|arts?\\.?|clauses?|cls?\\.?|parts?|pts?\\.?|subparagraphs?|subparas?\\.?|subsections?|subsecs?\\.?)";
 const TRAILING_SUFFIX_PATTERN = "(?:(?:\\([^)]*\\)|\\[[^\\]]*\\])\\s*)+";
 
+// A macro definition (schema version 2):
+//   id            stable identifier; embedded in generated URIs, immutable after creation
+//   label         display name
+//   enabled       whether the macro participates in matching
+//   trigger       literal text matched inside the typed "\..." segment
+//   itemType      Zotero item type name; the CSL type is derived at build time
+//   jurisdiction  jurisdiction key promoted into the CSL `jurisdiction` field and the URI
+//   examples      sample inputs shown in the editor
+//   fixedFields   { cslField: constantValue }
+//   before/after  null, or { field: cslField, defaultLocatorType?: key of DEFAULT_LOCATOR_TYPES }
+//                 mapping the text captured before/after the trigger
+//   uriTemplate   custom URI template; empty string means the auto-generated template
 export const DEFAULT_CITATION_MACROS = Object.freeze([
 	{
 		id: "ncgs",
 		label: "N.C.G.S.",
 		enabled: true,
-		priority: 100,
-		itemType: "statute",
-		type: "legislation",
-		jurisdiction: "us:nc",
 		trigger: "ncgs",
+		itemType: "statute",
+		jurisdiction: "us:nc",
 		examples: ["\\ncgs90-21.11", "\\ncgs 90-21.11"],
-		fields: {
-			jurisdiction: { value: "us:nc" },
-			"container-title": { value: "N.C.G.S." },
-			section: {
-				capture: "after",
-				defaultLocatorType: "section"
-			}
+		fixedFields: {
+			"container-title": "N.C.G.S."
 		},
-		uri: {
-			template: "citate:macro:ncgs:{jurisdiction}:{section}",
-			fields: {
-				jurisdiction: {
-					value: "us:nc",
-					normalizers: ["lowercase", "uri-component"]
-				},
-				section: {
-					capture: "after",
-					defaultLocatorType: "section",
-					normalizers: ["uri-component"]
-				}
-			}
-		}
+		before: null,
+		after: {
+			field: "section",
+			defaultLocatorType: "section"
+		},
+		uriTemplate: ""
 	},
 	{
 		id: "usc",
 		label: "U.S.C.",
 		enabled: true,
-		priority: 90,
-		itemType: "statute",
-		type: "legislation",
-		jurisdiction: "us",
 		trigger: "usc",
+		itemType: "statute",
+		jurisdiction: "us",
 		examples: ["\\42usc1983", "\\42 usc 1983"],
-		fields: {
-			jurisdiction: { value: "us" },
-			volume: {
-				capture: "before"
-			},
-			"container-title": { value: "U.S.C." },
-			section: {
-				capture: "after",
-				defaultLocatorType: "section"
-			}
+		fixedFields: {
+			"container-title": "U.S.C."
 		},
-		uri: {
-			template: "citate:macro:usc:{jurisdiction}:{title}:{section}",
-			fields: {
-				jurisdiction: {
-					value: "us",
-					normalizers: ["lowercase", "uri-component"]
-				},
-				title: {
-					capture: "before",
-					normalizers: ["uri-component"]
-				},
-				section: {
-					capture: "after",
-					defaultLocatorType: "section",
-					normalizers: ["uri-component"]
-				}
-			}
-		}
+		before: {
+			field: "volume"
+		},
+		after: {
+			field: "section",
+			defaultLocatorType: "section"
+		},
+		uriTemplate: ""
 	}
 ]);
 
@@ -150,45 +98,49 @@ export function looksLikeMacroInput(input) {
 	return (input || "").trim().startsWith("\\");
 }
 
+// Matching order: longest trigger wins, ties broken by id
 export function sortMacroDefinitions(definitions) {
 	return [...definitions].sort((a, b) => {
-		let priority = (Number(b.priority) || 0) - (Number(a.priority) || 0);
-		if (priority) return priority;
+		let length = String(b.trigger || "").length - String(a.trigger || "").length;
+		if (length) return length;
 		return String(a.id || "").localeCompare(String(b.id || ""));
 	});
+}
+
+export function isLegacyMacroDefinition(definition) {
+	if (!definition || typeof definition != "object" || Array.isArray(definition)) {
+		return false;
+	}
+	if (definition.fixedFields || definition.before || definition.after) {
+		return false;
+	}
+	return !!(definition.fields || definition.fieldTemplate || definition.uri || definition.uris);
 }
 
 export function normalizeMacroDefinition(definition) {
 	if (!definition || typeof definition != "object" || Array.isArray(definition)) {
 		throw new Error("Macro definition must be an object");
 	}
-	let normalized = clone(definition);
-	normalized.id = String(normalized.id || "").trim();
-	normalized.label = String(normalized.label || normalized.id || "").trim();
-	normalized.enabled = normalized.enabled !== false;
-	normalized.priority = Number(normalized.priority) || 0;
-	normalized.itemType = String(normalized.itemType || normalized.type || "").trim();
-	normalized.type = String(normalized.type || normalized.itemType || "").trim();
-	normalized.jurisdiction = String(normalized.jurisdiction || "").trim();
-	normalized.trigger = String(normalized.trigger || normalized.literalTrigger || normalized.id || "").trim();
-	normalized.examples = Array.isArray(normalized.examples) ? normalized.examples.map(String) : [];
-	normalized.fields = normalized.fields || normalized.fieldTemplate || {};
-	applyKnownMacroDefaults(normalized);
-	normalized.fields = normalizeLegacyCaptureFields(normalized.id, normalized.fields);
-	if (normalized.jurisdiction && !normalized.fields.jurisdiction) {
-		normalized.fields = {
-			...normalized.fields,
-			jurisdiction: { value: normalized.jurisdiction }
-		};
+	if (isLegacyMacroDefinition(definition)) {
+		definition = migrateLegacyMacroDefinition(definition);
 	}
-	normalized.uri = normalizeURIConfig(normalized.uri || normalized.uriTemplate || normalized.uris);
-	applyKnownMacroURIDefaults(normalized);
-	normalized.uri.fields = normalizeLegacyCaptureFields(normalized.id, normalized.uri.fields || {});
-	return normalized;
+	let id = String(definition.id || "").trim();
+	return {
+		id,
+		label: String(definition.label || id).trim(),
+		enabled: definition.enabled !== false,
+		trigger: String(definition.trigger || id).trim(),
+		itemType: String(definition.itemType || "").trim(),
+		jurisdiction: String(definition.jurisdiction || "").trim(),
+		examples: Array.isArray(definition.examples) ? definition.examples.map(String) : [],
+		fixedFields: normalizeFixedFields(definition.fixedFields),
+		before: normalizeCaptureMapping(definition.before),
+		after: normalizeCaptureMapping(definition.after),
+		uriTemplate: typeof definition.uriTemplate == "string" ? definition.uriTemplate.trim() : ""
+	};
 }
 
 export function validateMacroDefinition(definition) {
-	let errors = [];
 	let normalized;
 	try {
 		normalized = normalizeMacroDefinition(definition);
@@ -197,48 +149,65 @@ export function validateMacroDefinition(definition) {
 		return [e.message];
 	}
 
+	let errors = [];
 	if (!normalized.id) {
 		errors.push("Macro ID is required.");
 	}
-	if (!/^[A-Za-z0-9._:-]+$/.test(normalized.id)) {
+	else if (!/^[A-Za-z0-9._:-]+$/.test(normalized.id)) {
 		errors.push("Macro ID can contain only letters, numbers, period, underscore, colon, and hyphen.");
-	}
-	if (!normalized.itemType) {
-		errors.push("itemType is required.");
 	}
 	if (!normalized.trigger) {
 		errors.push("Trigger text is required.");
 	}
-	if (!normalized.fields || typeof normalized.fields != "object" || Array.isArray(normalized.fields)) {
-		errors.push("fields must be an object.");
+	if (!normalized.itemType) {
+		errors.push("Item type is required.");
 	}
-	else if (!Object.keys(normalized.fields).length) {
-		errors.push("At least one field template entry is required.");
-	}
-	else {
-		for (let [field, template] of Object.entries(normalized.fields)) {
-			validateTemplateSpec(template, `fields.${field}`, errors);
+	for (let [field, value] of Object.entries(normalized.fixedFields)) {
+		if (!field.trim()) {
+			errors.push("Fixed field names cannot be empty.");
+		}
+		if (!String(value).length) {
+			errors.push(`Fixed field '${field}' has no value.`);
 		}
 	}
-	if (!normalized.uri || !normalized.uri.template) {
-		errors.push("uri.template is required.");
-	}
-	else if (normalized.uri.fields) {
-		for (let [name, template] of Object.entries(normalized.uri.fields)) {
-			validateTemplateSpec(template, `uri.fields.${name}`, errors);
+	for (let capture of ["before", "after"]) {
+		let mapping = normalized[capture];
+		if (!mapping) {
+			continue;
+		}
+		if (mapping.defaultLocatorType && !DEFAULT_LOCATOR_TYPES[mapping.defaultLocatorType]) {
+			errors.push(`Capture '${capture}' references unknown default locator type '${mapping.defaultLocatorType}'.`);
 		}
 	}
-
+	if (normalized.before && normalized.after && normalized.before.field == normalized.after.field) {
+		errors.push("The before and after captures cannot map to the same field.");
+	}
+	if (!Object.keys(normalized.fixedFields).length && !normalized.before && !normalized.after) {
+		errors.push("At least one fixed field or capture mapping is required.");
+	}
 	return errors;
 }
 
-export function matchMacroInput(definitions, input, { requireComplete = false } = {}) {
+export function getAutoURITemplate(definition) {
+	let normalized = normalizeMacroDefinition(definition);
+	let template = `citate:macro:${normalized.id}:{jurisdiction}`;
+	if (normalized.before) {
+		template += ":{before}";
+	}
+	if (normalized.after) {
+		template += ":{after}";
+	}
+	return template;
+}
+
+export function matchMacroInput(definitions, input, { requireComplete = false, cslTypeMap = null } = {}) {
 	let parsedInput = parseMacroInput(input, { requireComplete });
 	if (!parsedInput) {
 		return null;
 	}
 
-	for (let definition of sortMacroDefinitions(definitions)) {
+	let candidates = [];
+	for (let definition of definitions) {
 		let normalized;
 		try {
 			normalized = normalizeMacroDefinition(definition);
@@ -246,45 +215,72 @@ export function matchMacroInput(definitions, input, { requireComplete = false } 
 		catch (e) {
 			continue;
 		}
-		if (!normalized.enabled) {
+		if (normalized.enabled && normalized.trigger) {
+			candidates.push(normalized);
+		}
+	}
+
+	for (let definition of sortMacroDefinitions(candidates)) {
+		// The trigger may be preceded by digits or punctuation ("\42usc1983") but not by
+		// a letter, so a longer word containing the trigger does not match
+		let triggerRegExp = new RegExp(`(^|[^A-Za-z])(${escapeRegExp(definition.trigger)})`, "i");
+		let match = triggerRegExp.exec(parsedInput.segment);
+		if (!match) {
 			continue;
 		}
-		let trigger = normalized.trigger.toLowerCase();
-		let index = parsedInput.segment.toLowerCase().indexOf(trigger);
-		if (index == -1) {
-			continue;
-		}
+		let index = match.index + match[1].length;
 		let before = parsedInput.segment.slice(0, index).trim();
-		let after = parsedInput.segment.slice(index + normalized.trigger.length).trim();
-		return buildMacroCitation(normalized, { before, after }, {
+		let after = parsedInput.segment.slice(index + definition.trigger.length).trim();
+		return buildMacroCitation(definition, { before, after }, {
 			rawInput: parsedInput.rawInput,
-			trigger: normalized.trigger
-		});
+			trigger: definition.trigger
+		}, { cslTypeMap });
 	}
 	return null;
 }
 
-export function buildMacroCitation(definition, captures, matchContext = {}) {
+export function buildMacroCitation(definition, captures, matchContext = {}, { cslTypeMap = null } = {}) {
 	let normalized = normalizeMacroDefinition(definition);
-	let sourceCaptures = { ...captures };
-	normalizeCaptureRangeSeparators(sourceCaptures);
-	let locator = extractCompoundPincite(normalized, sourceCaptures);
-	let itemData = {
-		type: normalized.type || normalized.itemType
+	let sourceCaptures = {
+		before: normalizeLegalRangeSeparators(captures.before ?? ""),
+		after: normalizeLegalRangeSeparators(captures.after ?? "")
 	};
-	for (let [field, template] of Object.entries(normalized.fields)) {
-		let value = resolveTemplateSpec(template, sourceCaptures, field);
-		if (value === undefined || value === null) {
+	let locator = extractCompoundPincite(normalized, sourceCaptures);
+
+	let capturedValues = {};
+	for (let capture of ["before", "after"]) {
+		let mapping = normalized[capture];
+		if (!mapping) {
 			continue;
 		}
-		value = String(value);
-		if (!value.length) {
-			continue;
-		}
-		itemData[field] = value;
+		capturedValues[capture] = applyDefaultLocatorType(sourceCaptures[capture], mapping.defaultLocatorType || "");
 	}
 
-	let uri = buildURI(normalized.uri, sourceCaptures);
+	let itemData = {
+		type: (cslTypeMap && cslTypeMap[normalized.itemType]) || normalized.itemType
+	};
+	if (normalized.jurisdiction) {
+		itemData.jurisdiction = normalized.jurisdiction;
+	}
+	for (let [field, value] of Object.entries(normalized.fixedFields)) {
+		value = String(value);
+		if (value.length) {
+			itemData[field] = value;
+		}
+	}
+	for (let capture of ["before", "after"]) {
+		let mapping = normalized[capture];
+		if (mapping && capturedValues[capture]?.length) {
+			itemData[mapping.field] = capturedValues[capture];
+		}
+	}
+
+	let uri = interpolateTemplate(normalized.uriTemplate || getAutoURITemplate(normalized), {
+		id: normalized.id,
+		jurisdiction: encodeURIComponent(normalized.jurisdiction.toLowerCase()),
+		before: encodeURIComponent(capturedValues.before ?? ""),
+		after: encodeURIComponent(capturedValues.after ?? "")
+	});
 	return {
 		definition: normalized,
 		itemData,
@@ -298,18 +294,6 @@ export function buildMacroCitation(definition, captures, matchContext = {}) {
 	};
 }
 
-export function applyNormalizers(value, normalizerIDs = []) {
-	let result = value == null ? "" : String(value);
-	for (let normalizerID of normalizerIDs || []) {
-		let normalizer = NORMALIZERS[normalizerID];
-		if (!normalizer) {
-			throw new Error(`Unknown normalizer '${normalizerID}'`);
-		}
-		result = normalizer.apply(result);
-	}
-	return result;
-}
-
 export function interpolateTemplate(template, values = {}) {
 	return String(template).replace(/\{([A-Za-z0-9_.:-]+)\}|<([A-Za-z0-9_.:-]+)>/g, (match, braceName, angleName) => {
 		let name = braceName || angleName;
@@ -317,174 +301,58 @@ export function interpolateTemplate(template, values = {}) {
 	});
 }
 
-function normalizeURIConfig(uriConfig) {
-	if (typeof uriConfig == "string") {
-		return { template: uriConfig, fields: {} };
+function normalizeFixedFields(fixedFields) {
+	if (!fixedFields || typeof fixedFields != "object" || Array.isArray(fixedFields)) {
+		return {};
 	}
-	if (Array.isArray(uriConfig)) {
-		return { template: String(uriConfig[0] || ""), fields: {} };
+	let normalized = {};
+	for (let [field, value] of Object.entries(fixedFields)) {
+		field = String(field).trim();
+		if (!field) {
+			continue;
+		}
+		if (value && typeof value == "object" && !Array.isArray(value) && "value" in value) {
+			value = value.value;
+		}
+		if (value === undefined || value === null || typeof value == "object") {
+			continue;
+		}
+		normalized[field] = String(value);
 	}
-	if (!uriConfig || typeof uriConfig != "object") {
-		return { template: "", fields: {} };
-	}
-	return {
-		template: String(uriConfig.template || uriConfig.value || ""),
-		fields: uriConfig.fields || {}
-	};
+	return normalized;
 }
 
-function normalizeCaptureRangeSeparators(captures) {
-	for (let capture of ["before", "after"]) {
-		if (captures[capture] !== undefined && captures[capture] !== null) {
-			captures[capture] = normalizeLegalRangeSeparators(captures[capture]);
-		}
+function normalizeCaptureMapping(mapping) {
+	if (!mapping) {
+		return null;
 	}
+	if (typeof mapping == "string") {
+		mapping = { field: mapping };
+	}
+	if (typeof mapping != "object" || Array.isArray(mapping)) {
+		return null;
+	}
+	let field = String(mapping.field || "").trim();
+	if (!field) {
+		return null;
+	}
+	let normalized = { field };
+	let defaultLocatorType = String(mapping.defaultLocatorType || "").trim();
+	if (defaultLocatorType && defaultLocatorType != "none") {
+		normalized.defaultLocatorType = defaultLocatorType;
+	}
+	return normalized;
+}
+
+function escapeRegExp(text) {
+	return String(text).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function normalizeLegalRangeSeparators(value) {
 	return String(value)
 		.replace(/\u00a0/g, " ")
-		.replace(/(\d[0-9A-Za-z().\-\[\]]*)\s+to\s+(?=[0-9A-Za-z.\(\[])/gi, "$1\u2013")
-		.replace(/([0-9)\]])to(?=[0-9.\(\[])/gi, "$1\u2013");
-}
-
-function applyKnownMacroDefaults(definition) {
-	if (definition.id == "ncgs") {
-		definition.itemType = definition.itemType == "legislation" ? "statute" : definition.itemType;
-		definition.type = "legislation";
-		definition.jurisdiction ||= "us:nc";
-		definition.trigger ||= "ncgs";
-		definition.fields.jurisdiction ||= { value: "us:nc" };
-		if (definition.fields.section?.capture == "after") {
-			definition.fields.section.defaultLocatorType ||= "section";
-		}
-	}
-	else if (definition.id == "usc") {
-		definition.itemType = definition.itemType == "legislation" ? "statute" : definition.itemType;
-		definition.type = "legislation";
-		definition.jurisdiction ||= "us";
-		definition.trigger ||= "usc";
-		definition.fields.jurisdiction ||= { value: "us" };
-		if (definition.fields.section?.capture == "after") {
-			definition.fields.section.defaultLocatorType ||= "section";
-		}
-	}
-}
-
-function applyKnownMacroURIDefaults(definition) {
-	if (definition.id == "ncgs") {
-		if (!definition.uri.template || definition.uri.template == "citate:macro:ncgs:{section}") {
-			definition.uri.template = "citate:macro:ncgs:{jurisdiction}:{section}";
-		}
-		definition.uri.fields.jurisdiction ||= {
-			value: "us:nc",
-			normalizers: ["lowercase", "uri-component"]
-		};
-		if (definition.uri.fields.section?.capture == "after") {
-			definition.uri.fields.section.defaultLocatorType ||= "section";
-		}
-	}
-	else if (definition.id == "usc") {
-		if (!definition.uri.template || definition.uri.template == "citate:macro:usc:{title}:{section}") {
-			definition.uri.template = "citate:macro:usc:{jurisdiction}:{title}:{section}";
-		}
-		definition.uri.fields.jurisdiction ||= {
-			value: "us",
-			normalizers: ["lowercase", "uri-component"]
-		};
-		if (definition.uri.fields.section?.capture == "after") {
-			definition.uri.fields.section.defaultLocatorType ||= "section";
-		}
-	}
-}
-
-function normalizeLegacyCaptureFields(id, fields) {
-	if (!fields || typeof fields != "object" || Array.isArray(fields)) {
-		return fields || {};
-	}
-	let normalized = {};
-	for (let [field, spec] of Object.entries(fields)) {
-		normalized[field] = normalizeLegacyCaptureSpec(id, field, spec);
-	}
-	return normalized;
-}
-
-function normalizeLegacyCaptureSpec(id, field, spec) {
-	if (!spec || typeof spec != "object" || Array.isArray(spec) || !("capture" in spec)) {
-		return spec;
-	}
-	spec = normalizeLegacyTemplateSpec(spec);
-	let capture = spec.capture;
-	if (capture == "before" || capture == "after") {
-		return spec;
-	}
-	let mappedCapture = null;
-	if (capture == "value") {
-		mappedCapture = "after";
-	}
-	else if (id == "usc" && capture == "title") {
-		mappedCapture = "before";
-	}
-	else if ((id == "usc" || id == "ncgs") && capture == "section") {
-		mappedCapture = "after";
-	}
-	if (!mappedCapture) {
-		return spec;
-	}
-	return {
-		...spec,
-		capture: mappedCapture
-	};
-}
-
-function normalizeLegacyTemplateSpec(spec) {
-	let normalizers = spec.normalizers;
-	if (!Array.isArray(normalizers) || !normalizers.includes("prefix-sec")) {
-		return spec;
-	}
-	let next = {
-		...spec,
-		defaultLocatorType: spec.defaultLocatorType || "section"
-	};
-	next.normalizers = normalizers.filter(
-		normalizer => !["trim", "strip-leading-labels", "normalize-spaces", "prefix-sec"].includes(normalizer)
-	);
-	if (!next.normalizers.length) {
-		delete next.normalizers;
-	}
-	return next;
-}
-
-function validateTemplateSpec(template, path, errors) {
-	if (template == null) {
-		errors.push(`${path} is empty.`);
-		return;
-	}
-	if (typeof template == "string") {
-		return;
-	}
-	if (typeof template != "object" || Array.isArray(template)) {
-		errors.push(`${path} must be a string or object.`);
-		return;
-	}
-	if (!("value" in template) && !("capture" in template) && !("template" in template)) {
-		errors.push(`${path} must define value, capture, or template.`);
-	}
-	if (template.normalizers !== undefined) {
-		if (!Array.isArray(template.normalizers)) {
-			errors.push(`${path}.normalizers must be an array.`);
-		}
-		else {
-			for (let normalizerID of template.normalizers) {
-				if (!NORMALIZERS[normalizerID]) {
-					errors.push(`${path}.normalizers references unknown normalizer '${normalizerID}'.`);
-				}
-			}
-		}
-	}
-	if (template.defaultLocatorType !== undefined && !DEFAULT_LOCATOR_TYPES[template.defaultLocatorType]) {
-		errors.push(`${path}.defaultLocatorType references unknown default type '${template.defaultLocatorType}'.`);
-	}
+		.replace(/(\d[0-9A-Za-z().\-\[\]]*)\s+to\s+(?=[0-9A-Za-z.\(\[])/gi, "$1–")
+		.replace(/([0-9)\]])to(?=[0-9.\(\[])/gi, "$1–");
 }
 
 function parseMacroInput(input, { requireComplete = false } = {}) {
@@ -503,89 +371,23 @@ function parseMacroInput(input, { requireComplete = false } = {}) {
 	return { rawInput, segment };
 }
 
-function resolveTemplateSpec(template, captures, defaultCaptureName) {
-	let value;
-	let normalizers = [];
-	let defaultLocatorType = "";
-	if (typeof template == "string") {
-		if (/\{[A-Za-z0-9_.:-]+\}|<[A-Za-z0-9_.:-]+>/.test(template)) {
-			value = interpolateTemplate(template, captures);
-		}
-		else if (captures[template] !== undefined) {
-			value = captures[template];
-		}
-		else if (captures[defaultCaptureName] !== undefined) {
-			value = captures[defaultCaptureName];
-		}
-		else {
-			value = template;
-		}
-	}
-	else if (template && typeof template == "object" && !Array.isArray(template)) {
-		normalizers = template.normalizers || [];
-		defaultLocatorType = template.defaultLocatorType || "";
-		if ("value" in template) {
-			value = template.value;
-		}
-		else if ("capture" in template) {
-			value = captures[template.capture];
-		}
-		else if ("template" in template) {
-			value = interpolateTemplate(template.template, captures);
-		}
-	}
-
-	if (value === undefined || value === null) {
-		return value;
-	}
-	value = applyDefaultLocatorType(value, defaultLocatorType);
-	return applyNormalizers(value, normalizers);
-}
-
-function buildURI(uriConfig, captures) {
-	let values = {};
-	for (let [name, template] of Object.entries(uriConfig.fields || {})) {
-		values[name] = resolveTemplateSpec(template, captures, name);
-	}
-	return interpolateTemplate(uriConfig.template, { ...captures, ...values });
-}
-
 function extractCompoundPincite(definition, captures) {
-	for (let [field, template] of Object.entries(definition.fields || {})) {
-		let captureName = getTemplateCaptureName(template, captures, field);
-		if (!captureName) {
+	for (let capture of ["before", "after"]) {
+		let mapping = definition[capture];
+		if (!mapping || !captures[capture]) {
 			continue;
 		}
-		let defaultLocatorType = typeof template == "object" && template && !Array.isArray(template)
-			? template.defaultLocatorType
-			: "";
-		let split = splitCompoundPinciteLocator(captures[captureName], defaultLocatorType || field);
+		let split = splitCompoundPinciteLocator(captures[capture], mapping.defaultLocatorType || mapping.field);
 		if (!split) {
 			continue;
 		}
-		captures[captureName] = split.source;
+		captures[capture] = split.source;
 		return {
 			label: split.label,
 			locator: split.locator
 		};
 	}
 	return null;
-}
-
-function getTemplateCaptureName(template, captures, defaultCaptureName) {
-	if (typeof template == "string") {
-		if (/\{[A-Za-z0-9_.:-]+\}|<[A-Za-z0-9_.:-]+>/.test(template)) {
-			return "";
-		}
-		if (captures[template] !== undefined) {
-			return template;
-		}
-		return captures[defaultCaptureName] !== undefined ? defaultCaptureName : "";
-	}
-	if (!template || typeof template != "object" || Array.isArray(template) || !template.capture) {
-		return null;
-	}
-	return captures[template.capture] !== undefined ? template.capture : "";
 }
 
 export function splitCompoundPinciteLocator(value, defaultLocatorType = "") {
@@ -659,7 +461,7 @@ function canonicalLocatorLabel(label) {
 	if (!label) {
 		return "";
 	}
-	if (/^(?:\u00a7{1,2}|secs?|sections?)$/.test(label)) {
+	if (/^(?:§{1,2}|secs?|sections?)$/.test(label)) {
 		return "section";
 	}
 	if (/^(?:r|rules?)$/.test(label)) {
@@ -701,4 +503,228 @@ function hasExplicitLocatorType(value) {
 
 function clone(value) {
 	return JSON.parse(JSON.stringify(value));
+}
+
+// ---------------------------------------------------------------------------
+// Legacy (schema version 1) migration
+//
+// Version 1 definitions stored generic `fields`/`uri.fields` template maps with
+// per-field capture specs and normalizer lists. Everything below exists only to
+// convert stored v1 rows (and imported v1 JSON) into the v2 shape and is not
+// used at match time.
+// ---------------------------------------------------------------------------
+
+const LEGACY_NORMALIZERS = {
+	trim: value => value.trim(),
+	"strip-leading-labels": value => value.replace(
+		/^\s*(?:§{1,2}|secs?\.?|sections?)(?=\s|\d|$)\s*/i,
+		""
+	),
+	"prefix-sec": (value) => {
+		return /^\s*(?:§{1,2}|secs?\.?|sections?)(?=\s|\d|$)/i.test(value.trim())
+			? value.trim()
+			: `sec. ${value.trim()}`;
+	},
+	"normalize-spaces": value => value.replace(/\s+/g, " "),
+	lowercase: value => value.toLowerCase(),
+	"uri-component": value => encodeURIComponent(value)
+};
+
+export function migrateLegacyMacroDefinition(legacy) {
+	if (!legacy || typeof legacy != "object" || Array.isArray(legacy)) {
+		throw new Error("Macro definition must be an object");
+	}
+	legacy = clone(legacy);
+	let id = String(legacy.id || "").trim();
+	let itemType = String(legacy.itemType || legacy.type || "").trim();
+	let jurisdiction = String(legacy.jurisdiction || "").trim();
+	let trigger = String(legacy.trigger || legacy.literalTrigger || id).trim();
+	if (id == "ncgs" || id == "usc") {
+		itemType = !itemType || itemType == "legislation" ? "statute" : itemType;
+		jurisdiction = jurisdiction || (id == "ncgs" ? "us:nc" : "us");
+		trigger = trigger || id;
+	}
+
+	let fixedFields = {};
+	let before = null;
+	let after = null;
+	let fields = legacy.fields || legacy.fieldTemplate || {};
+	if (fields && typeof fields == "object" && !Array.isArray(fields)) {
+		for (let [field, spec] of Object.entries(fields)) {
+			spec = migrateLegacyTemplateSpec(id, field, spec);
+			if (field == "jurisdiction") {
+				if (!jurisdiction && spec && typeof spec == "object" && "value" in spec) {
+					jurisdiction = String(spec.value).trim();
+				}
+				continue;
+			}
+			let migrated = migrateLegacyFieldSpec(field, spec);
+			if (!migrated) {
+				continue;
+			}
+			if (migrated.capture == "before") {
+				before = before || migrated.mapping;
+			}
+			else if (migrated.capture == "after") {
+				after = after || migrated.mapping;
+			}
+			else {
+				fixedFields[field] = migrated.value;
+			}
+		}
+	}
+	if ((id == "ncgs" || id == "usc") && after?.field == "section" && !after.defaultLocatorType) {
+		after.defaultLocatorType = "section";
+	}
+
+	let migrated = {
+		id,
+		label: String(legacy.label || id).trim(),
+		enabled: legacy.enabled !== false,
+		trigger,
+		itemType,
+		jurisdiction,
+		examples: Array.isArray(legacy.examples) ? legacy.examples.map(String) : [],
+		fixedFields,
+		before,
+		after,
+		uriTemplate: ""
+	};
+	migrated.uriTemplate = migrateLegacyURITemplate(legacy, migrated);
+	return migrated;
+}
+
+function migrateLegacyFieldSpec(field, spec) {
+	if (spec === undefined || spec === null) {
+		return null;
+	}
+	if (typeof spec == "string") {
+		if (spec == "before" || spec == "after") {
+			return { capture: spec, mapping: { field } };
+		}
+		// Interpolation of captures into field text is not representable in v2;
+		// keep the literal parts of the template
+		let value = interpolateTemplate(spec, {});
+		return value.length ? { value } : null;
+	}
+	if (typeof spec != "object" || Array.isArray(spec)) {
+		return null;
+	}
+	let defaultLocatorType = String(spec.defaultLocatorType || "").trim();
+	if (Array.isArray(spec.normalizers) && spec.normalizers.includes("prefix-sec")) {
+		defaultLocatorType = defaultLocatorType || "section";
+	}
+	if (spec.capture == "before" || spec.capture == "after") {
+		let mapping = { field };
+		if (defaultLocatorType && defaultLocatorType != "none") {
+			mapping.defaultLocatorType = defaultLocatorType;
+		}
+		return { capture: spec.capture, mapping };
+	}
+	if ("value" in spec) {
+		let value = applyLegacyContentNormalizers(String(spec.value), spec.normalizers);
+		return value.length ? { value } : null;
+	}
+	if ("template" in spec) {
+		let value = interpolateTemplate(spec.template, {});
+		return value.length ? { value } : null;
+	}
+	// Unresolvable capture references produced no value in v1; drop them
+	return null;
+}
+
+// v1 stored a few capture aliases before before/after captures existed
+function migrateLegacyTemplateSpec(id, field, spec) {
+	if (!spec || typeof spec != "object" || Array.isArray(spec) || !("capture" in spec)) {
+		return spec;
+	}
+	let capture = spec.capture;
+	if (capture == "value") {
+		capture = "after";
+	}
+	else if (id == "usc" && capture == "title") {
+		capture = "before";
+	}
+	else if ((id == "usc" || id == "ncgs") && capture == "section") {
+		capture = "after";
+	}
+	return { ...spec, capture };
+}
+
+function applyLegacyContentNormalizers(value, normalizers) {
+	for (let normalizerID of normalizers || []) {
+		// prefix-sec became defaultLocatorType, and uri-component never applied to content fields
+		if (normalizerID == "prefix-sec" || normalizerID == "uri-component") {
+			continue;
+		}
+		let normalizer = LEGACY_NORMALIZERS[normalizerID];
+		if (normalizer) {
+			value = normalizer(value);
+		}
+	}
+	return value;
+}
+
+function applyLegacyNormalizers(value, normalizers) {
+	for (let normalizerID of normalizers || []) {
+		let normalizer = LEGACY_NORMALIZERS[normalizerID];
+		if (normalizer) {
+			value = normalizer(value);
+		}
+	}
+	return value;
+}
+
+function migrateLegacyURITemplate(legacy, migrated) {
+	let uriConfig = legacy.uri || legacy.uriTemplate || legacy.uris;
+	let template = "";
+	let uriFields = {};
+	if (typeof uriConfig == "string") {
+		template = uriConfig;
+	}
+	else if (Array.isArray(uriConfig)) {
+		template = String(uriConfig[0] || "");
+	}
+	else if (uriConfig && typeof uriConfig == "object") {
+		template = String(uriConfig.template || uriConfig.value || "");
+		if (uriConfig.fields && typeof uriConfig.fields == "object" && !Array.isArray(uriConfig.fields)) {
+			uriFields = uriConfig.fields;
+		}
+	}
+	template = template.trim();
+	if (!template) {
+		return "";
+	}
+	// v1 upgraded these seeded templates in place; apply the same upgrades here
+	if (migrated.id == "ncgs" && template == "citate:macro:ncgs:{section}") {
+		template = "citate:macro:ncgs:{jurisdiction}:{section}";
+	}
+	else if (migrated.id == "usc" && template == "citate:macro:usc:{title}:{section}") {
+		template = "citate:macro:usc:{jurisdiction}:{title}:{section}";
+	}
+
+	let rewritten = template.replace(/\{([A-Za-z0-9_.:-]+)\}|<([A-Za-z0-9_.:-]+)>/g, (match, braceName, angleName) => {
+		let name = braceName || angleName;
+		if (name == "before" || name == "after" || name == "jurisdiction" || name == "id") {
+			return `{${name}}`;
+		}
+		let spec = migrateLegacyTemplateSpec(migrated.id, name, uriFields[name]);
+		if (typeof spec == "string") {
+			return spec == "before" || spec == "after" ? `{${spec}}` : spec;
+		}
+		if (spec && typeof spec == "object" && !Array.isArray(spec)) {
+			if (spec.capture == "before" || spec.capture == "after") {
+				return `{${spec.capture}}`;
+			}
+			if ("value" in spec) {
+				let value = String(spec.value);
+				if (migrated.jurisdiction && value.toLowerCase() == migrated.jurisdiction.toLowerCase()) {
+					return "{jurisdiction}";
+				}
+				return applyLegacyNormalizers(value, spec.normalizers);
+			}
+		}
+		return match;
+	});
+	return rewritten == getAutoURITemplate(migrated) ? "" : rewritten;
 }

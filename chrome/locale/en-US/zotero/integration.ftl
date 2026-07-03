@@ -1,5 +1,3 @@
-integration-docPrefs-window =
-    .title = { -app-name } - Document Preferences
 integration-documentManager-window =
     .title = { -app-name } - Citations, Authorities, and Preferences
 integration-addEditCitation-window =
@@ -124,6 +122,9 @@ integration-prefs-automaticCitationUpdates =
     .label = Automatically update citations
     .tooltip = Citations with pending updates will be highlighted in the document
 integration-prefs-automaticCitationUpdates-description = Disabling updates can speed up citation insertion in large documents. Click Refresh to update citations manually.
+integration-prefs-disableIdCitations =
+    .label = Never use “id.” in this document
+integration-prefs-disableIdCitations-description = Repeated citations to the same authority are rendered as short-form citations instead of “id.”
 integration-prefs-automaticJournalAbbeviations =
     .label = Use MEDLINE journal abbreviations
 integration-prefs-automaticJournalAbbeviations-description = The “Journal Abbr” field will be ignored.
@@ -145,11 +146,97 @@ integration-prefs-abbreviations-description = Manage Citate abbreviation lists u
 integration-prefs-exportDocument =
     .label = Switch to a Different Word Processor…
 
+## Document manager window (documentManager.xhtml)
+
+integration-documentManager-tab-citations =
+    .label = Citations
+integration-documentManager-tab-authorities =
+    .label = Authorities
+integration-documentManager-tab-preferences =
+    .label = Preferences
+integration-documentManager-citations-header = Citations in This Document
+integration-documentManager-citations-search =
+    .placeholder = Search citations
+integration-documentManager-column-citation = Citation
+integration-documentManager-column-linked = Linked
+integration-documentManager-show-in-document =
+    .label = Show in Document
+integration-documentManager-edit-citation =
+    .label = Edit Citation…
+integration-documentManager-cited-items =
+    .label = Cited Items
+integration-documentManager-uncited-items =
+    .label = Uncited Items
+integration-documentManager-hereinafter = Hereinafter
+integration-documentManager-show-in-zotero =
+    .label = Show in { -app-name }
+integration-documentManager-abbreviations =
+    .label = Abbreviations…
+integration-documentManager-relink-item =
+    .label = Relink Item…
+integration-documentManager-insert-toa =
+    .label = Insert Table of Authorities
+integration-documentManager-insert-bibliography =
+    .label = Insert Bibliography
+
+## Authorities tab
+
+integration-authorities-sources = Sources
+integration-authorities-search =
+    .placeholder = Search sources
+integration-authorities-source-list =
+    .aria-label = Cited sources
+integration-authorities-entry-list =
+    .aria-label = Table of authorities entries for the selected source
+integration-authorities-suppress =
+    .label = Suppress
+integration-authorities-category =
+    .value = Category:
+integration-authorities-use-defaults =
+    .label = Use Defaults
+integration-authorities-add-entry =
+    .label = Add Entry
+integration-authorities-split =
+    .label = Split Authorities
+integration-authorities-short =
+    .value = Short citation:
+integration-authorities-long =
+    .value = Long citation:
+integration-authorities-category-mappings = Category Mappings
+integration-authorities-collisions = Collisions
+integration-authorities-no-sources = No cited sources
+integration-authorities-no-collisions = No collisions
+integration-authorities-no-source-selected = No source selected
+integration-authorities-untitled = (Untitled)
+integration-authorities-default = Default
+integration-authorities-suppressed = Suppressed
+integration-authorities-default-entry = Default entry
+integration-authorities-entry-fallback = Authority entry
+integration-authorities-remove-entry = Remove
+integration-authorities-collision-marker = Collision
+integration-authorities-split-unavailable = No stored range or list can be safely split for this source.
+integration-authorities-status-entries =
+    { $count ->
+        [one] 1 entry
+       *[other] { $count } entries
+    }
+
+# Word’s standard table of authorities categories
+integration-authorities-category-1 = Cases
+integration-authorities-category-2 = Statutes
+integration-authorities-category-3 = Other Authorities
+integration-authorities-category-4 = Rules
+integration-authorities-category-5 = Treatises
+integration-authorities-category-6 = Regulations
+integration-authorities-category-7 = Constitutional Provisions
+integration-authorities-category-generic = Category { $number }
+
 integration-error-unable-to-find-winword = { -app-name } could not find a running Word instance.
+integration-error-toa-unsupported = Your word processor does not support inserting a table of authorities from { -app-name }.
 
 integration-warning-citation-changes-will-be-lost = You have made changes to a citation that will be lost if you continue.
 integration-warning-bibliography-changes-will-be-lost = You have made changes to the bibliography that will be lost if you continue.
-integration-warning-documentPreferences-changes-will-be-lost = You have made changes to the document preferences that will be lost if you continue.
+integration-warning-documentManager-changes-will-be-lost = You have made changes in this window that will be lost if you continue.
 integration-warning-discard-changes = Discard Changes
 
 integration-warning-command-is-running = A word processor integration command is already running.

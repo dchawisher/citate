@@ -160,6 +160,11 @@ var ZoteroPane = new function () {
 		observerService.addObserver(_reloadObserver, "zotero-before-reload", false);
 		this.addReloadListener(_loadPane);
 		
+		// Start warming a reader browser now so the first reader tab
+		// (including a restored session tab) opens without paying the
+		// reader bundle load cost
+		Zotero.Reader.preloadBrowser(window);
+
 		// continue loading pane
 		_loadPane();
 		setUpKeyboardNavigation();
@@ -363,7 +368,7 @@ var ZoteroPane = new function () {
 		itemTreeToolbar.addEventListener("keydown", (event) => {
 			let actionsMap = {
 				'zotero-tb-add': {
-					ArrowNext: () => document.getElementById("zotero-tb-lookup"),
+					ArrowNext: () => document.getElementById("zotero-tb-item-filter"),
 					ArrowPrevious: () => null,
 					Tab: () => document.getElementById("zotero-tb-search")._searchModePopup.flattenedTreeParentNode.focus(),
 					ShiftTab: () => {
@@ -376,23 +381,9 @@ var ZoteroPane = new function () {
 						return document.querySelector("#zotero-tag-selector button");
 					}
 				},
-				'zotero-tb-lookup': {
-					ArrowNext: () => document.getElementById("zotero-tb-attachment-add"),
-					ArrowPrevious: () => document.getElementById("zotero-tb-add"),
-					Tab: () => document.getElementById("zotero-tb-search")._searchModePopup.flattenedTreeParentNode.focus(),
-					ShiftTab: () => document.getElementById('zotero-tb-collections-search').click(),
-					Enter: () => Zotero_Lookup.showPanel(event.target),
-					' ': () => Zotero_Lookup.showPanel(event.target)
-				},
-				'zotero-tb-attachment-add': {
-					ArrowNext: () => document.getElementById("zotero-tb-note-add"),
-					ArrowPrevious: () => document.getElementById("zotero-tb-lookup"),
-					Tab: () => document.getElementById("zotero-tb-search")._searchModePopup.flattenedTreeParentNode.focus(),
-					ShiftTab: () => document.getElementById('zotero-tb-collections-search').click()
-				},
-				'zotero-tb-note-add': {
+				'zotero-tb-item-filter': {
 					ArrowNext: () => null,
-					ArrowPrevious: () => document.getElementById("zotero-tb-attachment-add"),
+					ArrowPrevious: () => document.getElementById("zotero-tb-add"),
 					Tab: () => document.getElementById("zotero-tb-search")._searchModePopup.flattenedTreeParentNode.focus(),
 					ShiftTab: () => document.getElementById('zotero-tb-collections-search').click()
 				},
@@ -672,15 +663,14 @@ var ZoteroPane = new function () {
 	
 	this.initContainers = function () {
 		this.initWorkspaces();
-		this.initJurisdictionFilter();
 		this.initTagSelector();
 	};
-	
-	
+
+
 	this.uninitContainers = function () {
 		if (this.workspaces) this.workspaces.uninit();
 		if (this.tagSelector) this.tagSelector.uninit();
-		if (this.jurisdictionFilter) this.jurisdictionFilter.uninit();
+		if (this.itemFilter) this.itemFilter.uninit();
 	};
 	
 	
@@ -692,7 +682,7 @@ var ZoteroPane = new function () {
 			return;
 		}
 		
-		var addMenu = document.getElementById('zotero-tb-add').firstElementChild;
+		var addMenu = document.getElementById('zotero-tb-add-item-popup');
 		
 		// Remove all nodes so we can regenerate
 		addMenu.replaceChildren();
@@ -1443,18 +1433,36 @@ var ZoteroPane = new function () {
 	 * _data_ is an optional object with field:value for itemData
 	 */
 	this.newItem = async function (typeID, data, row, manual) {
-		if ((row === undefined || row === null) && this.getCollectionTreeRow()) {
+		// If a workspace view is active, file the new item into the collection
+		// being shown, or into the workspace's container collection (its
+		// "inbox") for aggregate workspace rows
+		var workspaceTargetCollection = null;
+		if ((row === undefined || row === null) && this._workspaceCollectionTreeRow) {
+			let activeRow = this._workspaceCollectionTreeRow;
+			if (activeRow.isCollection()) {
+				workspaceTargetCollection = activeRow.ref;
+			}
+			else {
+				let targetCollectionID = Zotero.Workspaces.getDropTargetCollectionID(
+					activeRow.ref.id
+				);
+				workspaceTargetCollection = targetCollectionID
+					? Zotero.Collections.get(targetCollectionID)
+					: null;
+			}
+		}
+		else if ((row === undefined || row === null) && this.getCollectionTreeRow()) {
 			row = this.collectionsView.selection.focused;
-			
+
 			// Make sure currently selected view is editable
 			if (!this.canEdit(row)) {
 				this.displayCannotEditLibraryMessage();
 				return;
 			}
 		}
-		
+
 		await this.itemPane.handleBlur();
-		
+
 		if (row !== undefined && row !== null) {
 			var collectionTreeRow = this.collectionsView.getRow(row);
 			var libraryID = collectionTreeRow.ref.libraryID;
@@ -1463,7 +1471,7 @@ var ZoteroPane = new function () {
 			var libraryID = Zotero.Libraries.userLibraryID;
 			var collectionTreeRow = null;
 		}
-		
+
 		let itemID;
 		await Zotero.DB.executeTransaction(async function () {
 			var item = new Zotero.Item(typeID);
@@ -1472,9 +1480,12 @@ var ZoteroPane = new function () {
 				item.setField(i, data[i]);
 			}
 			itemID = await item.save();
-			
+
 			if (collectionTreeRow && collectionTreeRow.isCollection()) {
 				await collectionTreeRow.ref.addItem(itemID);
+			}
+			else if (workspaceTargetCollection) {
+				await workspaceTargetCollection.addItem(itemID);
 			}
 		});
 		
@@ -1678,7 +1689,7 @@ var ZoteroPane = new function () {
 				emptyMessage: Zotero.getString('pane.items.loading')
 			});
 			ZoteroPane.itemsView.onRefresh.addListener(() => ZoteroPane.setTagScope());
-			ZoteroPane.itemsView.onRefresh.addListener(() => ZoteroPane.setJurisdictionFilterScope());
+			ZoteroPane.itemsView.onRefresh.addListener(() => ZoteroPane.refreshItemFilterScope());
 			ZoteroPane.itemsView.waitForLoad().then(() => Zotero.uiIsReady());
 
 			ItemTreeMenuBar.setItemTreeSortKeys(ZoteroPane.itemsView);
@@ -1707,10 +1718,14 @@ var ZoteroPane = new function () {
 	};
 
 	this.initWorkspaces = async function () {
+		if (this.workspaces || this._initingWorkspaces) {
+			return;
+		}
+		this._initingWorkspaces = true;
 		try {
 			var container = document.getElementById('zotero-workspaces-container');
 			if (!container.hasAttribute('collapsed') || container.getAttribute('collapsed') == 'false') {
-				this.workspaces = await Zotero.Workspaces.init(
+				this.workspaces = await Zotero.WorkspacesPane.init(
 					document.getElementById('zotero-workspaces'),
 					{
 						onCollectionSelected: this.selectWorkspaceCollection.bind(this),
@@ -1722,6 +1737,9 @@ var ZoteroPane = new function () {
 		catch (e) {
 			Zotero.logError(e);
 			Zotero.debug(e, 1);
+		}
+		finally {
+			this._initingWorkspaces = false;
 		}
 	};
 
@@ -1750,21 +1768,87 @@ var ZoteroPane = new function () {
 		}
 	};
 	
-	this.initJurisdictionFilter = async function () {
+	this.initItemFilter = async function () {
+		if (this.itemFilter) {
+			return;
+		}
 		try {
-			var container = document.getElementById('zotero-jurisdiction-filter-container');
-			if (!container.hasAttribute('collapsed') || container.getAttribute('collapsed') == 'false') {
-				this.jurisdictionFilter = await Zotero.JurisdictionFilter.init(
-					document.getElementById('zotero-jurisdiction-filter'),
-					{
-						onSelection: this.updateJurisdictionFilter.bind(this),
-					}
-				);
-			}
+			this.itemFilter = await Zotero.ItemFilter.init(
+				document.getElementById('zotero-item-filter'),
+				{
+					onFilterChange: this.updateItemFilter.bind(this),
+					onSortSelected: async (dataKey) => {
+						if (this.itemsView) {
+							this.itemsView.setSortField(dataKey);
+						}
+					},
+					getSortColumns: () => {
+						return (this.itemsView
+							&& this.itemsView.collectionTreeRow
+							&& this.itemsView.collectionTreeRow.isSortable())
+							? this.itemsView.getSortColumns()
+							: [];
+					},
+				}
+			);
 		}
 		catch (e) {
 			Zotero.logError(e);
 			Zotero.debug(e, 1);
+		}
+	};
+
+	this.openItemFilterPanel = async function (button) {
+		await this.initItemFilter();
+		if (!this.itemFilter) {
+			return;
+		}
+		var panel = document.getElementById('zotero-item-filter-panel');
+		panel.openPopup(button, 'after_end', 0, 0, false, false);
+		var collectionTreeRow = this.getActiveCollectionTreeRow();
+		if (collectionTreeRow) {
+			await this.itemFilter.onItemViewChanged({ collectionTreeRow });
+		}
+	};
+
+	/*
+	 * Update the filter dropdown's scope data if it's currently open
+	 *
+	 * Registered as an items tree refresh listener
+	 */
+	this.refreshItemFilterScope = async function () {
+		if (!this.itemFilter) {
+			return;
+		}
+		var panel = document.getElementById('zotero-item-filter-panel');
+		if (panel.state != 'open' && panel.state != 'showing') {
+			return;
+		}
+		var collectionTreeRow = this.getActiveCollectionTreeRow();
+		if (collectionTreeRow) {
+			await this.itemFilter.onItemViewChanged({ collectionTreeRow });
+		}
+	};
+
+	/*
+	 * Grow the filter button into a pill naming the fields being filtered on
+	 * (e.g. "Jurisdiction, Court, Type") when filters are active; clicking it
+	 * opens the filter panel with the full detail either way
+	 */
+	this.updateItemFilterButton = function () {
+		var button = document.getElementById('zotero-tb-item-filter');
+		var summary = this.itemFilter
+			? this.itemFilter.getFilterSummary()
+			: { fieldLabels: [], tooltip: '' };
+		if (summary.fieldLabels.length) {
+			button.setAttribute('label', summary.fieldLabels.join(', '));
+			button.setAttribute('tooltiptext', summary.tooltip);
+			button.classList.add('filters-active');
+		}
+		else {
+			button.removeAttribute('label');
+			button.setAttribute('tooltiptext', 'Filter and Sort');
+			button.classList.remove('filters-active');
 		}
 	};
 	
@@ -1782,17 +1866,6 @@ var ZoteroPane = new function () {
 		}
 	}, 100);
 	
-	this.handleJurisdictionFilterResize = Zotero.Utilities.debounce(async function () {
-		if (this.jurisdictionFilterShown()) {
-			if (!this.jurisdictionFilter) {
-				await this.setJurisdictionFilterScope();
-			}
-		}
-		if (this.collectionsView) {
-			this.collectionsView.updateHeight();
-		}
-	}, 100);
-
 	this.handleWorkspacesResize = Zotero.Utilities.debounce(async function () {
 		if (this.workspacesShown() && !this.workspaces) {
 			await this.initWorkspaces();
@@ -1812,13 +1885,17 @@ var ZoteroPane = new function () {
 		}
 	};
 	
-	this.updateJurisdictionFilter = async function () {
+	/*
+	 * Sets a filter from the filter dropdown on the items view
+	 *
+	 * @param {String} type - 'jurisdiction' or 'itemType'
+	 * @param {Object} data - Selection data for ItemTree.setFilter()
+	 */
+	this.updateItemFilter = async function (type, data) {
 		if (this.itemsView) {
-			await this.itemsView.setFilter(
-				'jurisdiction',
-				ZoteroPane_Local.jurisdictionFilter.getFilterSelection()
-			);
+			await this.itemsView.setFilter(type, data);
 		}
+		this.updateItemFilterButton();
 	};
 	
 	
@@ -1841,20 +1918,6 @@ var ZoteroPane = new function () {
 		}
 	};
 	
-	this.toggleJurisdictionFilter = async function () {
-		var container = document.getElementById('zotero-jurisdiction-filter-container');
-		var showing = container.getAttribute('collapsed') == 'true';
-		container.setAttribute('collapsed', !showing);
-		
-		if (showing) {
-			await this.setJurisdictionFilterScope();
-		}
-		else {
-			ZoteroPane.jurisdictionFilter.uninit();
-			ZoteroPane.jurisdictionFilter = null;
-		}
-	};
-
 	this.toggleWorkspaces = async function () {
 		var container = document.getElementById('zotero-workspaces-container');
 		var showing = container.getAttribute('collapsed') == 'true';
@@ -1881,18 +1944,20 @@ var ZoteroPane = new function () {
 			|| tagSelector.getAttribute('collapsed') == 'false';
 	};
 	
-	this.jurisdictionFilterShown = function () {
-		var collectionTreeRow = this.getCollectionTreeRow();
-		if (!collectionTreeRow) return;
-		var jurisdictionFilter = document.getElementById('zotero-jurisdiction-filter-container');
-		return !jurisdictionFilter.hasAttribute('collapsed')
-			|| jurisdictionFilter.getAttribute('collapsed') == 'false';
-	};
-
 	this.workspacesShown = function () {
 		var workspaces = document.getElementById('zotero-workspaces-container');
 		return !workspaces.hasAttribute('collapsed')
 			|| workspaces.getAttribute('collapsed') == 'false';
+	};
+
+	/**
+	 * The collection tree row the items view is showing: the synthetic
+	 * workspace row when one is selected in the Workspaces pane, otherwise the
+	 * collection tree's selected row. Prefer this over getCollectionTreeRow()
+	 * for anything that acts on "the current view".
+	 */
+	this.getActiveCollectionTreeRow = function () {
+		return this._workspaceCollectionTreeRow || this.getCollectionTreeRow();
 	};
 
 	this.selectWorkspaceCollection = async function (collectionID) {
@@ -1909,9 +1974,11 @@ var ZoteroPane = new function () {
 
 		Zotero_Tabs.rename('zotero-pane', collectionTreeRow.getName());
 		document.getElementById('zotero-tb-search-textbox').value = "";
-		if (ZoteroPane.jurisdictionFilter) {
-			ZoteroPane.jurisdictionFilter.clearSelection();
-			collectionTreeRow.setJurisdictionFilter(ZoteroPane.jurisdictionFilter.getFilterSelection());
+		if (ZoteroPane.itemFilter) {
+			ZoteroPane.itemFilter.clearSelection();
+			collectionTreeRow.setJurisdictionFilter(ZoteroPane.itemFilter.getJurisdictionSelection());
+			collectionTreeRow.setItemTypeFilter(ZoteroPane.itemFilter.getItemTypeSelection());
+			ZoteroPane.updateItemFilterButton();
 		}
 		if (ZoteroPane.tagSelector) {
 			ZoteroPane.tagSelector.clearTagSelection();
@@ -1921,7 +1988,7 @@ var ZoteroPane = new function () {
 		this._updateEnabledActionsForRow(collectionTreeRow);
 		await this.itemsView.changeCollectionTreeRow(collectionTreeRow);
 		await this.setTagScope();
-		await this.setJurisdictionFilterScope();
+		await this.refreshItemFilterScope();
 	});
 	
 	
@@ -1931,7 +1998,7 @@ var ZoteroPane = new function () {
 	 * Passed to the items tree to trigger on changes
 	 */
 	this.setTagScope = async function () {
-		var collectionTreeRow = self._workspaceCollectionTreeRow || self.getCollectionTreeRow();
+		var collectionTreeRow = self.getActiveCollectionTreeRow();
 		if (self.tagSelectorShown()) {
 			if (!ZoteroPane.tagSelector) {
 				await this.initTagSelector();
@@ -1948,19 +2015,6 @@ var ZoteroPane = new function () {
 			});
 		}
 	};
-	
-	this.setJurisdictionFilterScope = async function () {
-		var collectionTreeRow = self._workspaceCollectionTreeRow || self.getCollectionTreeRow();
-		if (self.jurisdictionFilterShown()) {
-			if (!ZoteroPane.jurisdictionFilter) {
-				await this.initJurisdictionFilter();
-			}
-			ZoteroPane_Local.jurisdictionFilter.onItemViewChanged({
-				collectionTreeRow
-			});
-		}
-	};
-	
 	
 	this.onCollectionSelected = Zotero.serial(async function () {
 		var collectionTreeRow = this.getCollectionTreeRow();
@@ -1988,18 +2042,20 @@ var ZoteroPane = new function () {
 		
 		let type = Zotero.Libraries.get(collectionTreeRow.ref.libraryID).libraryType;
 		
-		// Clear quick search and tag selector when switching views
+		// Clear quick search, filters, and tag selector when switching views
 		document.getElementById('zotero-tb-search-textbox').value = "";
-		if (ZoteroPane.jurisdictionFilter) {
-			ZoteroPane.jurisdictionFilter.clearSelection();
+		if (ZoteroPane.itemFilter) {
+			ZoteroPane.itemFilter.clearSelection();
+			ZoteroPane.updateItemFilterButton();
 		}
 		if (ZoteroPane.tagSelector) {
 			ZoteroPane.tagSelector.clearTagSelection();
 		}
-		
+
 		collectionTreeRow.setSearch('');
-		if (ZoteroPane.jurisdictionFilter) {
-			collectionTreeRow.setJurisdictionFilter(ZoteroPane.jurisdictionFilter.getFilterSelection());
+		if (ZoteroPane.itemFilter) {
+			collectionTreeRow.setJurisdictionFilter(ZoteroPane.itemFilter.getJurisdictionSelection());
+			collectionTreeRow.setItemTypeFilter(ZoteroPane.itemFilter.getItemTypeSelection());
 		}
 		if (ZoteroPane.tagSelector) {
 			collectionTreeRow.setTags(ZoteroPane.tagSelector.getTagSelection());
@@ -2058,9 +2114,6 @@ var ZoteroPane = new function () {
 			"cmd_zotero_newChildNote",
 			
 			"zotero-tb-add",
-			"zotero-tb-lookup",
-			"zotero-tb-attachment-add",
-			"zotero-tb-note-add",
 		];
 		for (let i = 0; i < disableIfNoEdit.length; i++) {
 			let command = disableIfNoEdit[i];
@@ -2079,8 +2132,7 @@ var ZoteroPane = new function () {
 			// Don't allow normal buttons in My Publications, because things need to
 			// be dragged and go through the wizard
 			let forceDisable = collectionTreeRow.isPublications()
-				&& command != 'cmd_zotero_newCollection'
-				&& command != 'zotero-tb-note-add';
+				&& command != 'cmd_zotero_newCollection';
 			
 			if ((collectionTreeRow.editable || overrideEditable) && !forceDisable) {
 				if(el.hasAttribute("disabled")) el.removeAttribute("disabled");
@@ -2571,9 +2623,17 @@ var ZoteroPane = new function () {
 	
 	this.deleteSelectedCollection = function (deleteItems) {
 		var collectionTreeRow = this.getCollectionTreeRow();
-		
+
 		// Don't allow deleting libraries or My Publications
 		if (collectionTreeRow.isLibrary(true) && !collectionTreeRow.isFeed()) {
+			return;
+		}
+
+		// The Workspace Items section can't be deleted, and workspace
+		// containers are removed via the Workspaces pane
+		if (collectionTreeRow.isWorkspaceItems()
+				|| (collectionTreeRow.isCollection()
+					&& Zotero.Workspaces.isContainerCollection(collectionTreeRow.ref.id))) {
 			return;
 		}
 		
@@ -3662,23 +3722,51 @@ var ZoteroPane = new function () {
 		
 		let useHideOrDelete = "delete";
 		if (collectionTreeRow.isCollection()) {
-			show = [
-				'newSubcollection',
-				'sep2',
-				'editSelectedCollection',
-				'moveCollection',
-				'copyCollection',
-				'deleteCollection',
-				'deleteCollectionAndItems',
-				'sep3',
-				'exportCollection',
-				'createBibCollection',
-				'loadReport'
-			];
-			
+			let isWorkspaceContainer = Zotero.Workspaces.isContainerCollection(collectionTreeRow.ref.id);
+			let isWorkspaceOwned = Zotero.Workspaces.isOwnedCollection(collectionTreeRow.ref.id);
+			if (isWorkspaceContainer) {
+				// Renamed/removed via the Workspaces pane; new subcollections
+				// are adopted as workspace collections
+				show = [
+					'newSubcollection',
+					'sep3',
+					'exportCollection',
+					'createBibCollection',
+					'loadReport'
+				];
+			}
+			else if (isWorkspaceOwned) {
+				// Matter collections stay flat under their workspace's
+				// container and can't be nested, moved, or copied
+				show = [
+					'editSelectedCollection',
+					'deleteCollection',
+					'deleteCollectionAndItems',
+					'sep3',
+					'exportCollection',
+					'createBibCollection',
+					'loadReport'
+				];
+			}
+			else {
+				show = [
+					'newSubcollection',
+					'sep2',
+					'editSelectedCollection',
+					'moveCollection',
+					'copyCollection',
+					'deleteCollection',
+					'deleteCollectionAndItems',
+					'sep3',
+					'exportCollection',
+					'createBibCollection',
+					'loadReport'
+				];
+			}
+
 			if (!this.itemsView.rowCount) {
 				disable = ['createBibCollection', 'loadReport'];
-				
+
 				// If no items in subcollections either, disable export
 				if (!(await collectionTreeRow.ref.getDescendents(false, 'item', false).length)) {
 					disable.push('exportCollection');
@@ -3767,6 +3855,10 @@ var ZoteroPane = new function () {
 			useHideOrDelete = "hide";
 		}
 		else if (collectionTreeRow.isHeader()) {
+		}
+		else if (collectionTreeRow.isWorkspaceItems()) {
+			// Workspace containers are managed from the Workspaces pane
+			show = [];
 		}
 		else if (collectionTreeRow.isPublications()) {
 			show = ['exportFile', 'deleteCollection'];
@@ -4455,8 +4547,11 @@ var ZoteroPane = new function () {
 		popup.appendChild(libraryMenuItem);
 		popup.appendChild(document.createXULElement("menuseparator"));
 		
-		// Build menus for each top-level collection of this library
-		let collections = Zotero.Collections.getByLibrary(this.getSelectedLibraryID());
+		// Build menus for each top-level collection of this library.
+		// Workspace containers are excluded — collections join a workspace by
+		// being dragged into the Workspaces pane, not moved under its container
+		let collections = Zotero.Collections.getByLibrary(this.getSelectedLibraryID())
+			.filter(col => !Zotero.Workspaces.isOwnedCollection(col.id));
 		for (let col of collections) {
 			let menuItem = Zotero.Utilities.Internal.createMenuForTarget(
 				col,
@@ -4535,8 +4630,10 @@ var ZoteroPane = new function () {
 			popup.appendChild(myLibraryMenuItem);
 			popup.appendChild(document.createXULElement("menuseparator"));
 
-			// Top-level collections used to construct the menus
-			topLevelEntries = Zotero.Collections.getByLibrary(topLevelEntries[0].id);
+			// Top-level collections used to construct the menus, excluding
+			// workspace containers
+			topLevelEntries = Zotero.Collections.getByLibrary(topLevelEntries[0].id)
+				.filter(col => !Zotero.Workspaces.isOwnedCollection(col.id));
 		}
 		
 		// Build menus for all libraries (or collections)
@@ -5704,6 +5801,9 @@ var ZoteroPane = new function () {
 			{
 				// Currently selected row
 				if (row === undefined) {
+					if (this._workspaceCollectionTreeRow) {
+						return this._workspaceCollectionTreeRow.editable;
+					}
 					row = this.collectionsView.selection.focused;
 				}
 				return this.collectionsView.getRow(row).editable;
@@ -5731,6 +5831,11 @@ var ZoteroPane = new function () {
 		switch (Zotero_Tabs.selectedType) {
 			case 'library': // Currently selected row
 				if (row === undefined) {
+					if (this._workspaceCollectionTreeRow) {
+						return Zotero.Libraries.get(
+							this._workspaceCollectionTreeRow.ref.libraryID
+						).editable;
+					}
 					row = this.collectionsView.selection.focused;
 				}
 				return Zotero.Libraries.get(this.collectionsView.getRow(row).ref.libraryID).editable;
@@ -5753,6 +5858,9 @@ var ZoteroPane = new function () {
 			case 'library':
 				// Currently selected row
 				if (row === undefined) {
+					if (this._workspaceCollectionTreeRow) {
+						return this._workspaceCollectionTreeRow.filesEditable;
+					}
 					row = this.collectionsView.selection.focused;
 				}
 				return this.collectionsView.getRow(row).filesEditable;
@@ -7091,7 +7199,6 @@ var ZoteroPane = new function () {
 		var trees = document.getElementById('zotero-trees');
 		var itemsPaneContainer = document.getElementById('zotero-items-pane-container');
 		var collectionsPane = document.getElementById("zotero-collections-pane");
-		var jurisdictionFilter = document.getElementById("zotero-jurisdiction-filter");
 		var tagSelector = document.getElementById("zotero-tag-selector");
 		let layoutModeMenus = [
 			document.getElementById("view-menuitem-standard"),
@@ -7156,13 +7263,11 @@ var ZoteroPane = new function () {
 			`${window.innerWidth - libraryItemPaneMinWidth - sideNavMinWidth - itemsPaneMinWidth}px`);
 
 		var collectionsPaneWidth = collectionsPane.getBoundingClientRect().width;
-		jurisdictionFilter.style.maxWidth = collectionsPaneWidth + 'px';
 		tagSelector.style.maxWidth = collectionsPaneWidth + 'px';
 		if (ZoteroPane.itemsView) {
 			ZoteroPane.itemsView.updateHeight();
 		}
 
-		this.handleJurisdictionFilterResize();
 		this.handleTagSelectorResize();
 
 		this.itemPane.handleResize();

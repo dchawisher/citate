@@ -1442,7 +1442,8 @@ var CSL = {
         "uppercase_subtitles",
         "force_short_title_casing_alignment",
         "implicit_short_title",
-        "split_container_title"
+        "split_container_title",
+        "disable_id_positions"
     ],
 
     TITLE_SPLIT_REGEXP: (function() {
@@ -1640,6 +1641,23 @@ CSL.CompoundLocator = {
 
     appendSuffix: function (base, suffix) {
         return ("" + base).replace(/\s+$/, "") + ("" + suffix).replace(/^\s+/, "");
+    },
+
+    // A folded suffix locator normally renders through the compound section
+    // value, so the bare locator stays silent. At id. positions the section
+    // variable is not rendered, so the locator must carry the compound value
+    // itself or the pinpoint (and with it the whole cite) goes missing.
+    rendersFoldedLocator: function (item) {
+        return !!(item
+            && item[CSL.COMPOUND_LOCATOR_FOLDED_KEY]
+            && (item.position === CSL.POSITION_IBID
+                || item.position === CSL.POSITION_IBID_WITH_LOCATOR));
+    },
+
+    suppressesLocator: function (item) {
+        return !!(item
+            && item[CSL.COMPOUND_LOCATOR_FOLDED_KEY]
+            && !this.rendersFoldedLocator(item));
     }
 };
 
@@ -4637,7 +4655,9 @@ CSL.Engine.prototype.remapSectionVariable = function (inputList) {
             var labelInfo = CSL.Util.LegalSectionFormatter.getLabelInfo(Item.section);
             if (CSL.CompoundLocator.isCompoundLabel(labelInfo.label)
                 && CSL.CompoundLocator.matchesBaseLabel(labelInfo.label, item.label)) {
-                item[CSL.COMPOUND_LOCATOR_VARIABLE_PREFIX + "section"] = CSL.CompoundLocator.appendSuffix(Item.section, item.locator);
+                var compoundValue = CSL.CompoundLocator.appendSuffix(Item.section, item.locator);
+                item[CSL.COMPOUND_LOCATOR_VARIABLE_PREFIX + "section"] = compoundValue;
+                item[CSL.COMPOUND_LOCATOR_VARIABLE_PREFIX + "locator"] = compoundValue;
                 item[CSL.COMPOUND_LOCATOR_FOLDED_KEY] = true;
             }
         }
@@ -6570,6 +6590,7 @@ CSL.Engine.Opt = function () {
     this.jurisdiction_fallbacks = {};
 
     this.development_extensions = {};
+    this.development_extensions.disable_id_positions = false;
     this.development_extensions.field_hack = true;
     this.development_extensions.allow_field_hack_date_override = true;
     this.development_extensions.locator_date_and_revision = true;
@@ -7674,7 +7695,7 @@ CSL.Engine.prototype.processCitationCluster = function (citation, citationsPre, 
                     if (item[1]["citate-form"] === "full") {
                         item[1].position = CSL.POSITION_FIRST;
                         item[1]["near-note"] = false;
-                    } else if (item[1]["citate-form"] === "avoid-id"
+                    } else if ((item[1]["citate-form"] === "avoid-id" || this.opt.development_extensions.disable_id_positions)
                             && (item[1].position === CSL.POSITION_IBID || item[1].position === CSL.POSITION_IBID_WITH_LOCATOR)) {
                         item[1].position = CSL.POSITION_SUBSEQUENT;
                     }
@@ -14720,7 +14741,7 @@ CSL.PublisherOutput.prototype.clearVars = function () {
 CSL.evaluateLabel = function (node, state, Item, item) {
     var myterm;
     if ("locator" === node.strings.term) {
-        if (item && item[CSL.COMPOUND_LOCATOR_FOLDED_KEY]) {
+        if (CSL.CompoundLocator.suppressesLocator(item)) {
             return "";
         }
         if (item && item.label) {
@@ -15229,7 +15250,7 @@ CSL.Node.number = {
             }
             var itemObject = item;
             if (["locator", "locator-extra"].indexOf(varname) > -1) {
-                if (varname === "locator" && item[CSL.COMPOUND_LOCATOR_FOLDED_KEY]) {
+                if (varname === "locator" && CSL.CompoundLocator.suppressesLocator(item)) {
                     return;
                 }
                 if (state.tmp.just_looking) {
@@ -16014,7 +16035,7 @@ CSL.Attributes["@locator"] = function (state, arg) {
             trylabel = "title-locator";
         }
         return function(Item, item) {
-            if (item && item[CSL.COMPOUND_LOCATOR_FOLDED_KEY]) {
+            if (CSL.CompoundLocator.suppressesLocator(item)) {
                 return false;
             }
             var label;
@@ -16243,7 +16264,7 @@ CSL.Attributes["@variable"] = function (state, arg) {
                         }
                     }
                 } else if ("locator" === variable) {
-                    if (item && item.locator && !item[CSL.COMPOUND_LOCATOR_FOLDED_KEY]) {
+                    if (item && item.locator && !CSL.CompoundLocator.suppressesLocator(item)) {
                         output = true;
                     }
                     break;
@@ -20779,14 +20800,101 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
         return CSL.STATUTE_SUBDIV_STRINGS_REVERSE[label] || "";
     }
 
+    // v1 structured entries expressed ranges as endValue on the entry, and
+    // compound endpoints (112:8-113:19) as an endParentValue stored on a
+    // sublocator entry. v2 stores an explicit end point object with its own
+    // sublocators. Wire data of both shapes must render identically.
+    function upgradeStructuredEntry(entry) {
+        if (!entry || typeof entry !== "object") {
+            return entry;
+        }
+        if (entry.end && typeof entry.end === "object") {
+            return entry;
+        }
+        var key;
+        var endValue = "" + (entry.endValue ? entry.endValue : "");
+        var sublocators = Array.isArray(entry.sublocators) ? entry.sublocators : [];
+        var qualified = null;
+        var newSublocators = [];
+        for (var i=0,ilen=sublocators.length;i<ilen;i++) {
+            var group = sublocators[i] ? sublocators[i] : {};
+            var entries = Array.isArray(group.entries) ? group.entries : [];
+            var newEntries = [];
+            for (var j=0,jlen=entries.length;j<jlen;j++) {
+                var subEntry = entries[j] ? entries[j] : {};
+                var subEnd = "" + (subEntry.endValue ? subEntry.endValue : "");
+                var subEndParent = "" + (subEntry.endParentValue ? subEntry.endParentValue : "");
+                if (!qualified && subEnd && subEndParent) {
+                    qualified = {
+                        group: group,
+                        endParentValue: subEndParent,
+                        endValue: subEnd
+                    };
+                    var strippedEntry = {};
+                    for (key in subEntry) {
+                        strippedEntry[key] = subEntry[key];
+                    }
+                    strippedEntry.endValue = "";
+                    strippedEntry.endParentValue = "";
+                    newEntries.push(strippedEntry);
+                } else {
+                    newEntries.push(subEntry);
+                }
+            }
+            var newGroup = {};
+            for (key in group) {
+                newGroup[key] = group[key];
+            }
+            newGroup.entries = newEntries;
+            newSublocators.push(newGroup);
+        }
+        var upgraded = {};
+        for (key in entry) {
+            upgraded[key] = entry[key];
+        }
+        upgraded.sublocators = newSublocators;
+        upgraded.endValue = "";
+        upgraded.endParentValue = "";
+        if (qualified) {
+            upgraded.end = {
+                value: qualified.endParentValue,
+                sublocators: [{
+                    label: qualified.group.label,
+                    labelSource: qualified.group.labelSource,
+                    entries: [{ value: qualified.endValue }]
+                }]
+            };
+        } else if (endValue) {
+            upgraded.end = { value: endValue, sublocators: [] };
+        }
+        return upgraded;
+    }
+
     function structuredLocatorEntries(group) {
         if (!group || !Array.isArray(group.entries)) {
             return [];
         }
-        return group.entries.filter(function(entry) {
-            return entry
-                && (entry.value || entry.endValue || (Array.isArray(entry.sublocators) && entry.sublocators.length));
-        });
+        var entries = [];
+        for (var i=0,ilen=group.entries.length;i<ilen;i++) {
+            var entry = upgradeStructuredEntry(group.entries[i]);
+            if (entry
+                && (entry.value
+                    || (entry.end && entry.end.value)
+                    || (Array.isArray(entry.sublocators) && entry.sublocators.length))) {
+                entries.push(entry);
+            }
+        }
+        return entries;
+    }
+
+    function structuredLocatorsSupported(structuredLocators) {
+        if (!structuredLocators) {
+            return false;
+        }
+        // Data written by a newer schema version cannot be interpreted
+        // safely; the caller falls back to the legacy label/locator value.
+        var version = parseInt(structuredLocators.version, 10) || 1;
+        return version <= 2;
     }
 
     function hasStructuredLocatorGroups(structuredLocators) {
@@ -20846,23 +20954,6 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
         return true;
     }
 
-    function getStructuredParentEndpoint(entry) {
-        var sublocators = Array.isArray(entry.sublocators) ? entry.sublocators : [];
-        for (var i=0,ilen=sublocators.length;i<ilen;i++) {
-            var sublocator = sublocators[i];
-            var entries = structuredLocatorEntries(sublocator);
-            for (var j=0,jlen=entries.length;j<jlen;j++) {
-                if (entries[j].endParentValue && entries[j].endValue) {
-                    return {
-                        sublocator: sublocator,
-                        entry: entries[j]
-                    };
-                }
-            }
-        }
-        return null;
-    }
-
     function getStructuredCompactSymbol(label, parentGroup) {
         if (!parentGroup) {
             return "";
@@ -20902,9 +20993,9 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
             return tokens;
         }
         var slug = structuredLocatorSlug(label);
-        if (!slug) {
-            return tokens;
-        }
+        // Labels with no abbreviation mapping still render through the raw
+        // locale term; a locator value must never silently drop from output.
+        var rawLabel = slug ? "" : label;
         var hideLabel = shouldHideStructuredLabel(group, parentGroup);
         var compactSymbol = getStructuredCompactSymbol(label, parentGroup);
         var contextualHeadLabel = !!(context
@@ -20912,7 +21003,12 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
             && !parentGroup
             && normalizeStructuredLocatorLabel(context.headLabel) === label);
         var value = "" + (entry.value ? entry.value : "");
-        var endValue = "" + (entry.endValue ? entry.endValue : "");
+        var endValue = "";
+        if (entry.end && entry.end.value && !(entry.end.sublocators && entry.end.sublocators.length)) {
+            endValue = "" + entry.end.value;
+        } else if (entry.endValue) {
+            endValue = "" + entry.endValue;
+        }
         var rangeMatch = !endValue ? value.match(/^(.+)\u2013(.+)$/) : null;
         if (rangeMatch) {
             value = rangeMatch[1];
@@ -20923,6 +21019,7 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
             tokens.push({
                 label: label,
                 slug: slug,
+                rawLabel: rawLabel,
                 value: value,
                 joiningSuffix: endValue ? "-" : "",
                 forcePlural: forcePlural,
@@ -20935,6 +21032,7 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
             tokens.push({
                 label: label,
                 slug: slug,
+                rawLabel: rawLabel,
                 value: endValue,
                 joiningSuffix: "",
                 forcePlural: true,
@@ -20946,49 +21044,8 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
         return tokens;
     }
 
-    function buildStructuredEntryTokens(group, entry, parentGroup, context) {
-        var endpoint = !parentGroup ? getStructuredParentEndpoint(entry) : null;
-        if (endpoint) {
-            var endpointTokens = buildStructuredValueTokens(group, {
-                value: entry.value
-            }, parentGroup, context);
-            var startSubGroup = {
-                label: endpoint.sublocator.label,
-                entries: [{
-                    value: endpoint.entry.value
-                }]
-            };
-            var startSubTokens = buildStructuredGroupTokens(startSubGroup, group, context);
-            if (startSubTokens.length) {
-                setStructuredJoiningSuffix(endpointTokens, startSubTokens[0].compactSymbol ? "" : " ");
-                endpointTokens = endpointTokens.concat(startSubTokens);
-            }
-            setStructuredJoiningSuffix(endpointTokens, getStructuredPointRangeDelimiter());
-            var endParentTokens = buildStructuredValueTokens(group, {
-                value: endpoint.entry.endParentValue
-            }, parentGroup, context);
-            for (var j=0,jlen=endParentTokens.length;j<jlen;j++) {
-                endParentTokens[j].contextualHeadLabel = true;
-                endParentTokens[j].hideLabel = true;
-            }
-            if (endParentTokens.length) {
-                endpointTokens = endpointTokens.concat(endParentTokens);
-            }
-            var endSubGroup = {
-                label: endpoint.sublocator.label,
-                entries: [{
-                    value: endpoint.entry.endValue
-                }]
-            };
-            var endSubTokens = buildStructuredGroupTokens(endSubGroup, group, context);
-            if (endSubTokens.length) {
-                setStructuredJoiningSuffix(endpointTokens, endSubTokens[0].compactSymbol ? "" : " ");
-                endpointTokens = endpointTokens.concat(endSubTokens);
-            }
-            return endpointTokens;
-        }
-        var tokens = buildStructuredValueTokens(group, entry, parentGroup, context);
-        var sublocators = Array.isArray(entry.sublocators) ? entry.sublocators : [];
+    function appendStructuredSublocatorTokens(tokens, sublocators, group, context) {
+        sublocators = Array.isArray(sublocators) ? sublocators : [];
         for (var i=0,ilen=sublocators.length;i<ilen;i++) {
             var sublocatorTokens = buildStructuredGroupTokens(sublocators[i], group, context);
             if (!sublocatorTokens.length) {
@@ -20997,6 +21054,36 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
             setStructuredJoiningSuffix(tokens, shouldHideStructuredLabel(sublocators[i], group) || sublocatorTokens[0].compactSymbol ? "" : " ");
             tokens = tokens.concat(sublocatorTokens);
         }
+        return tokens;
+    }
+
+    function buildStructuredEntryTokens(group, entry, parentGroup, context) {
+        var compoundEnd = entry.end
+            && entry.end.value
+            && entry.end.sublocators
+            && entry.end.sublocators.length
+            ? entry.end : null;
+        if (compoundEnd) {
+            var endpointTokens = buildStructuredValueTokens(group, {
+                value: entry.value
+            }, parentGroup, context);
+            endpointTokens = appendStructuredSublocatorTokens(endpointTokens, entry.sublocators, group, context);
+            setStructuredJoiningSuffix(endpointTokens, getStructuredPointRangeDelimiter());
+            var endParentTokens = buildStructuredValueTokens(group, {
+                value: compoundEnd.value
+            }, parentGroup, context);
+            for (var j=0,jlen=endParentTokens.length;j<jlen;j++) {
+                endParentTokens[j].contextualHeadLabel = true;
+                endParentTokens[j].hideLabel = true;
+            }
+            if (endParentTokens.length) {
+                endpointTokens = endpointTokens.concat(endParentTokens);
+            }
+            endpointTokens = appendStructuredSublocatorTokens(endpointTokens, compoundEnd.sublocators, group, context);
+            return endpointTokens;
+        }
+        var tokens = buildStructuredValueTokens(group, entry, parentGroup, context);
+        tokens = appendStructuredSublocatorTokens(tokens, entry.sublocators, group, context);
         return tokens;
     }
 
@@ -21056,6 +21143,23 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
                     collapsible: false,
                     labelVisibility: false,
                     literalLocator: true
+                };
+            }
+            else if (token.rawLabel) {
+                // No slug mapping exists for this label: render the value
+                // with the raw locale term instead of dropping it. The head
+                // label is left to the style's cs:label, like slugged heads.
+                info = {
+                    label: "var:" + token.rawLabel,
+                    origLabel: "",
+                    labelSuffix: " ",
+                    particle: "",
+                    value: "" + token.value,
+                    joiningSuffix: token.joiningSuffix,
+                    plural: 0,
+                    numeric: false,
+                    collapsible: false,
+                    labelVisibility: j > 0
                 };
             }
             else {
@@ -21433,8 +21537,18 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
         return;
     }
 
+    // At id. positions a folded suffix locator renders inline with its
+    // section base (e.g. "45(a)"), bypassing the structured form, which
+    // only carries the suffix.
+    var foldedLocatorValue = realVariable === "locator"
+        && CSL.CompoundLocator.rendersFoldedLocator(ItemObject)
+        ? ItemObject[CSL.COMPOUND_LOCATOR_VARIABLE_PREFIX + "locator"]
+        : "";
+
     if (realVariable === "locator"
+        && !foldedLocatorValue
         && this.tmp.shadow_numbers[realVariable].values.length === 0
+        && structuredLocatorsSupported(ItemObject[CSL.STRUCTURED_LOCATORS_KEY])
         && hasStructuredLocatorGroups(ItemObject[CSL.STRUCTURED_LOCATORS_KEY])) {
         var structuredValues = composeStructuredLocatorValues(ItemObject[CSL.STRUCTURED_LOCATORS_KEY]);
         if (structuredValues.length) {
@@ -21454,8 +21568,11 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
                 this.tmp.shadow_numbers[realVariable].masterStyling = setStyling(structuredValues);
             }
             setVariableParams(this.tmp.shadow_numbers, realVariable, structuredValues);
+            return;
         }
-        return;
+        // Nothing renderable came out of the structured form; fall through
+        // to the legacy label/locator value rather than dropping the
+        // pinpoint from the citation.
     }
 
     // Possibly apply multilingual transform
@@ -21466,6 +21583,32 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
         val = val.name;
     } else {
         val = ItemObject[realVariable];
+    }
+    if (foldedLocatorValue) {
+        // Format like the stored section field so hyphenated section numbers
+        // ("90-21.11(a)") don't parse as plural ranges.
+        var formattedFold = CSL.Util.LegalSectionFormatter.format("" + foldedLocatorValue);
+        var foldValues = [{
+            label: CSL.STATUTE_SUBDIV_STRINGS_REVERSE[formattedFold.label] || "sec.",
+            origLabel: "",
+            labelSuffix: "",
+            particle: "",
+            value: formattedFold.value,
+            joiningSuffix: "",
+            plural: formattedFold.plural,
+            numeric: false,
+            collapsible: false,
+            labelVisibility: false
+        }];
+        this.tmp.shadow_numbers[realVariable].values = foldValues;
+        this.tmp.shadow_numbers[realVariable].numeric = false;
+        this.tmp.shadow_numbers[realVariable].collapsible = false;
+        this.tmp.shadow_numbers[realVariable].plural = formattedFold.plural;
+        this.tmp.shadow_numbers[realVariable].label = formattedFold.label;
+        if (node) {
+            this.tmp.shadow_numbers[realVariable].masterStyling = setStyling(foldValues);
+        }
+        return;
     }
 
     if (val && realVariable === "number" && ItemObject.type === "legal_case") {
@@ -21692,8 +21835,10 @@ CSL.Util.outputNumericField = function(state, varname, itemID) {
             numStyling.strings.suffix = label.slice(labelPlaceholderPos+2) + numStyling.strings.suffix;
         } else if (num.labelVisibility && (!num.contextualHeadLabel || useContextualHeadLabel)) {
             if (!label) {
-                label = num.label;
-                labelName = num.label;
+                // Slugged labels print their abbreviation; var:-prefixed
+                // labels print the bare term name, never the var: key.
+                label = num.label.slice(0, 4) === "var:" ? labelName : num.label;
+                labelName = label;
             }
             if (labelPlaceholderPos > 0) {
                 var prefixLabelStyling = new CSL.Token();

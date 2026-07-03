@@ -311,7 +311,7 @@ describe("Zotero.Integration", function () {
 	var dialogResults = {
 		addCitationDialog: {},
 		citationDialog: {},
-		integrationDocPrefs: {},
+		documentManager: {},
 		selectItemsDialog: {},
 		editBibliographyDialog: {}
 	};
@@ -331,7 +331,8 @@ describe("Zotero.Integration", function () {
 	}
 	
 	function setDefaultIntegrationDocPrefs() {
-		dialogResults.integrationDocPrefs = {
+		dialogResults.documentManager = {
+			accepted: true,
 			style: styleID,
 			locale: 'en-US',
 			fieldType: 'Field',
@@ -493,9 +494,10 @@ describe("Zotero.Integration", function () {
 				let prefsDocID = this.test.fullTitle();
 				await initDoc(prefsDocID);
 				let doc = applications[prefsDocID].doc;
-				dialogResults.integrationDocPrefs = function (dialogName, io) {
+				dialogResults.documentManager = function (dialogName, io) {
 					assert.equal(io.smallCapsStyleName, 'GlobalCaps');
 					Object.assign(io, {
+						accepted: true,
 						style: styleID,
 						locale: 'en-US',
 						fieldType: 'Field',
@@ -530,7 +532,8 @@ describe("Zotero.Integration", function () {
 					}
 				});
 				let doc = applications[prefsDocID].doc;
-				dialogResults.integrationDocPrefs = {
+				dialogResults.documentManager = {
+					accepted: true,
 					style: styleID,
 					locale: 'en-US',
 					fieldType: 'Field',
@@ -594,7 +597,7 @@ describe("Zotero.Integration", function () {
 						displayAlertStub.resolves(1);
 						await execCommand('addEditCitation', docID);
 						assert.isTrue(displayAlertStub.calledOnce);
-						assert.isFalse(displayDialogStub.calledWith(applications[docID].doc, 'chrome://zotero/content/integration/integrationDocPrefs.xul'));
+						assert.isFalse(displayDialogStub.calledWith('chrome://zotero/content/integration/documentManager.xhtml'));
 						assert.isTrue(styleInstallStub.calledOnce);
 						assert.isOk(Zotero.Styles.get(style.styleID));
 						styleInstallStub.restore();
@@ -629,7 +632,7 @@ describe("Zotero.Integration", function () {
 					displayAlertStub.resolves(1);
 					await execCommand('addEditCitation', docID);
 					assert.isFalse(displayAlertStub.called);
-					assert.isFalse(displayDialogStub.calledWith(applications[docID].doc, 'chrome://zotero/content/integration/integrationDocPrefs.xul'));
+					assert.isFalse(displayDialogStub.calledWith('chrome://zotero/content/integration/documentManager.xhtml'));
 					assert.isTrue(styleInstallStub.calledOnce);
 					assert.isOk(Zotero.Styles.get(style.styleID));
 					styleInstallStub.restore();
@@ -1002,7 +1005,8 @@ describe("Zotero.Integration", function () {
 				await execCommand('addEditCitation', docID);
 				assert.lengthOf(doc.fields[0].toaMarks, 1);
 
-				dialogResults.integrationDocPrefs = {
+				dialogResults.documentManager = {
+					accepted: true,
 					style: styleID,
 					locale: 'en-US',
 					fieldType: 'Field',

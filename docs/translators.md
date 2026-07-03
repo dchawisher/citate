@@ -90,34 +90,59 @@ The duplicate merge and removed-annotation preservation policy is documented in
 
 ## Semantic Snapshots
 
-Westlaw snapshots are generated as cleaned semantic HTML with imported Zotero
-annotations, quieter generated page prefixes, and preview-specific item-pane
-behavior. New snapshots mark the body with `citate-semantic-snapshot`; older
-`westlaw-snapshot` bodies are still treated as semantic snapshots for
-compatibility.
+The general semantic snapshot schema, CSS ownership, and legacy-marker
+compatibility are documented in `docs/semantic-snapshots.md`. The Westlaw
+translator is the reference producer: it builds cleaned schema HTML with
+imported Zotero annotations and quieter generated page prefixes, and embeds no
+stylesheet — Zotero core embeds its canonical semantic snapshot CSS when the
+snapshot is saved and re-injects it at render time.
+
+New snapshots mark the body with `citate-semantic-snapshot`; older
+`westlaw-snapshot` and `juris-lit-semantic-snapshot` bodies are still treated
+as semantic snapshots for compatibility.
 
 Long-form non-case snapshots, such as law review articles and Federal Register
 documents, reuse the same generated paragraph-leading page prefixes as case
 opinions when Westlaw exposes star-page markers.
 
-Semantic snapshots reflow in the item-pane preview while arbitrary saved web
-snapshots continue to use Zotero's fixed-layout preview fitting. The preview
-keeps `scale = 100%` while it can reflow the document down to 50% of its default
-width, then begins scaling below that threshold. This makes better use of the
-item-pane width without applying the behavior to generic SingleFile snapshots,
-where fixed layout is often part of the saved page's fidelity.
+Westlaw schema mapping highlights:
 
-Westlaw snapshot CSS sizes the document body with
-`--citate-note-font-size`, which the reader sets from Zotero's note font-size
-preference. Footnotes, headings, and source/citation metadata use `em` sizing so
-they scale from the snapshot body instead of the iframe root. The core reader
-also injects the footnote `em` rule for existing saved semantic snapshots whose
-stored CSS still used `rem`.
+- Case opinions are `section.subdocument.opinion` with kind classes plus
+  schema tones: dissents map to `tone-red`, concurrences to `tone-blue`,
+  separate opinions to `tone-orange`. Opinion bylines are
+  `opinionAuthor subdocumentByline` with
+  `data-citate-condensed-head="opinion-author"`.
+- Every `x_opinionBody` in a `co_opinionBlock` becomes an opinion; none are
+  dropped. Kind comes from `wlOpinionContainerKind()`, which reads the body's
+  immediate container (classes like `co_contentBlock x_opinion<Kind>`) and
+  matches "concur"/"dissent"/"cipdip" as substrings per class, since Westlaw's
+  spelling varies (e.g. the misspelled `x_opinionConcurrance`).
+  `TocShowConcurDissent` names both and characterizes nothing. Uncharacterized
+  bodies fall back to majority/lead at index 0 and to a separate opinion
+  afterward.
+- Snapshot content must never be silently dropped. The snapshot builder
+  serializes the whole opinion container (author lines, vote blocks like
+  "Justices X and Y join...", not just `x_opinionBody`); the opinion byline is
+  found by the substring selector `[class*="AuthorLine"]` (spellings vary) and
+  skipped during serialization only when its text was already emitted as the
+  byline. `wlAppendSnapshotContent()` keeps any content with no recognized
+  block shape as plain paragraphs in place
+  (`wlAppendSnapshotFallbackText()`), and `wlSkipElement()` keeps the text of
+  `co_link` buttons (Westlaw renders inline judge-name links as buttons).
+- Restatement rule text is wrapped in
+  `section.subdocument.tone-important[data-citate-never-collapse]` so the rule
+  stays visible in condensed previews.
+- Code and rule snapshots convert Westlaw's explicit `co_indentLeftN` classes
+  and subsection/list depth into semantic nesting levels
+  (`nestingLevel-N` + `data-citate-nesting-level`); note output keeps inline
+  indent styles because notes have no semantic stylesheet. The item-pane
+  condensed preview uses the nesting levels to keep parent-rule context around
+  highlighted paragraphs.
 
-Code and rule snapshots preserve Westlaw's explicit `co_indentLeftN` classes
-and subsection/list depth as paragraph indentation. The item-pane condensed
-preview uses that indentation to keep parent-rule context around highlighted
-paragraphs.
+Semantic snapshots reflow in the item-pane preview down to 50% of their default
+width before scaling. Generic saved web snapshots now also lay out at the
+preview width (with a 360px reflow floor) and only scale by residual overflow;
+see `docs/core.md`.
 
 Watch future legal-source semantic snapshot work for annotation range drift,
 changed line breaks around highlights, and page-image fidelity tradeoffs.
@@ -240,6 +265,15 @@ If WSL does not have system `jq`, the startup script prepends `scripts/dev-bin`
 to `PATH`; `scripts/dev-bin/jq` is a tiny shim that covers the manifest cleanup
 filters needed by the dev connector build. It is not a general jq replacement.
 
+The translator server (`.ci/pull-request-check/translator-server.mjs`) reloads
+all translators from disk on every `/metadata` and `/code` request, so
+translator edits are picked up without restarting it. (It previously cached
+translators in memory at startup, which silently served stale code after
+edits.) The connector still caches translator code on its side until a repo
+metadata check sees a newer `lastUpdated` — after editing a translator, run
+`node .bin/update-metadata.mjs <file>` and press "Update Translators" in the
+connector's Advanced preferences before re-importing.
+
 The snapshot patcher is idempotent:
 
 ```sh
@@ -248,6 +282,24 @@ node scripts/patch-westlaw-snapshot-connector.mjs
 
 It edits only the generated unpacked connector under `manifestv3` and can be
 rerun whenever the connector is rebuilt.
+
+**Idempotence gotcha after branch switches:** the patcher detects "already
+patched" by looking for marker strings, and it accepts markers left by *other
+branches'* patch variants (e.g. the `semantic-web-snapshots` branch's
+`semanticSnapshotContent` markers). A connector build carried over from another
+branch therefore keeps that branch's behavior even after the current patcher
+runs over it — the symptom is Westlaw imports losing the translator's
+`Westlaw Snapshot` attachment and saving a full-page SingleFile capture titled
+with the page title instead. After switching branches, force a clean build and
+reload the unpacked extension in the browser:
+
+```sh
+PUPPETEER_SKIP_DOWNLOAD=1 ./scripts/start-translator-dev-server.sh --rebuild-connector
+```
+
+`PUPPETEER_SKIP_DOWNLOAD=1` is needed because the connectors repo's `npm ci`
+otherwise tries to download a Chrome build for puppeteer, which fails in WSL
+and aborts the rebuild.
 
 ## Retesting Saved HTML
 

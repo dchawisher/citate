@@ -30,7 +30,7 @@
 //////////////////////////////////////////////////////////////////////////////
 
 // Class to provide options for bibliography
-// Used by integrationDocPrefs.xhtml and bibliography.xhtml
+// Used by bibliography.xhtml and the Preferences tab of documentManager.xhtml
 
 window.isPristine = true;
 
@@ -68,7 +68,7 @@ window.Zotero_File_Interface_Bibliography = new function () {
 		document.querySelector("dialog").getButton('cancel').focus();
 		
 		// Set font size from pref
-		// Affects bibliography.xhtml and integrationDocPrefs.xhtml
+		// Affects bibliography.xhtml and documentManager.xhtml
 		var bibContainer = document.getElementById("zotero-bibliography-container");
 		if (bibContainer) {
 			Zotero.UIProperties.registerRoot(bibContainer);
@@ -87,7 +87,6 @@ window.Zotero_File_Interface_Bibliography = new function () {
 
 		let windowID = document.documentElement.id;
 		windowType = {
-			"integration-doc-prefs": "docPrefs",
 			"integration-document-manager": "docPrefs",
 			"bibliography-window": "bibliography"
 		}[windowID];
@@ -226,16 +225,14 @@ window.Zotero_File_Interface_Bibliography = new function () {
 			document.getElementById("urlWrapping").addEventListener('command', _ => window.isPristine = false);
 		}
 
-		if (document.getElementById("tableOfAuthorities")) {
-			document.getElementById("tableOfAuthorities").checked = !!_io.tableOfAuthoritiesEnabled;
+		if (document.getElementById("disableIdCitations")) {
+			let disableIdCitations = _io.disableIdCitations;
+			if (disableIdCitations === undefined) {
+				disableIdCitations = Zotero.Prefs.get("integration.disableIdCitations");
+			}
+			document.getElementById("disableIdCitations").checked = !!disableIdCitations;
+			document.getElementById("disableIdCitations").addEventListener('command', _ => window.isPristine = false);
 		}
-
-		document.querySelector("#abbreviations-button")?.addEventListener("command", event => {
-			this.openAbbreviations(event).catch(e => {
-				Zotero.logError(e);
-				alert(e);
-			});
-		});
 
 		if (_io.showImportExport) {
 			document.querySelector('#exportImport').hidden = false;
@@ -261,27 +258,6 @@ window.Zotero_File_Interface_Bibliography = new function () {
 	
 	this.openHelpLink = function () {
 		Zotero.launchURL("https://www.zotero.org/support/word_processor_integration");
-	};
-
-	this.openAbbreviations = async function () {
-		let style = Zotero.Styles.get(styleConfigurator.style);
-		let items = [];
-		if (windowType === "docPrefs"
-				&& Zotero.Integration.currentSession
-				&& Object.keys(Zotero.Integration.currentSession.citationsByIndex || {}).length) {
-			items = await Zotero.Integration.currentSession.getItems();
-		}
-		let io = {
-			context: "document",
-			items,
-			styleTitle: style ? style.title : document.title
-		};
-		window.openDialog(
-			'chrome://zotero/content/tools/abbreviations.xhtml',
-			'citate-abbreviations',
-			'chrome,modal,centerscreen,resizable,width=1050,height=720',
-			io
-		);
 	};
 
 	/*
@@ -332,9 +308,13 @@ window.Zotero_File_Interface_Bibliography = new function () {
 	};
 
 	this.acceptSelection = function () {
+		// Explicit accept marker: the integration backend only applies changes
+		// when this is set, so closing or canceling the window never commits
+		_io.accepted = true;
+
 		// collect code
 		_io.style = styleConfigurator.style;
-		
+
 		_io.locale = styleConfigurator.locale;
 		
 		this.onBibWindowAccept();
@@ -373,7 +353,7 @@ window.Zotero_File_Interface_Bibliography = new function () {
 		_io.delayCitationUpdates = !document.getElementById("automaticCitationUpdates-checkbox").checked;
 		_io.smallCapsStyleName = document.getElementById("smallCapsStyleName").value.trim();
 		_io.urlWrapping = document.getElementById("urlWrapping").value;
-		_io.tableOfAuthoritiesEnabled = document.getElementById("tableOfAuthorities").checked;
+		_io.disableIdCitations = document.getElementById("disableIdCitations").checked;
 	};
 	
 	
@@ -383,7 +363,7 @@ window.Zotero_File_Interface_Bibliography = new function () {
 		var win = Zotero.Utilities.Internal.openPreferences('zotero-prefpane-cite', {
 			scrollTo: '#styles'
 		});
-		if (window.isDocPrefs) {
+		if (windowType === "docPrefs") {
 			Zotero.Utilities.Internal.activate(win);
 		}
 	};

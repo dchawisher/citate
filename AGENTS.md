@@ -89,6 +89,10 @@ We have a ./tmp/rebuild-and-run-win-zotero.sh builder/runner that rebuilds both 
   touched surface, and diff checks. Do not try GUI/browser/full-app harnesses or display-bound
   tests from the sandbox unless the user explicitly asks for them or the environment is already
   known to support them.
+- **Agents must never run `test/runtests.sh` or otherwise launch the app.** It stages and boots
+  the full app and is display-bound; from WSL/sandboxed sessions it stalls at graphics init and
+  wastes time. Write or update the tests, then tell the user the focused command to run — the
+  user runs all app-launching tests themselves.
 - Add fixtures/tests for our additions (abbreviation behavior, field suppression, schema
   migration). Every change to citation output should have a fixture proving the rendered
   string.

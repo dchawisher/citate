@@ -143,6 +143,14 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 		if (this.props.dragAndDrop) {
 			this.domEl.addEventListener('dragleave', this.onDragLeaveFromTheTree);
 		}
+		// Rebuild when workspaces change, so the Workspace Items section tracks
+		// container collections and their model order
+		this._unregisterWorkspacesObserver = Zotero.Workspaces.addObserver(() => {
+			if (this._uninitialized || !this.tree) {
+				return;
+			}
+			this.reload().catch(e => Zotero.logError(e));
+		});
 	}
 	
 	componentDidUpdate() {
@@ -280,6 +288,11 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 	startEditing = (treeRow) => {
 		if (!treeRow.isCollection()) {
 			throw new Error('Only collections can be edited inline');
+		}
+		// Workspace container names mirror their workspace and are renamed
+		// from the Workspaces pane
+		if (Zotero.Workspaces.isContainerCollection(treeRow.ref.id)) {
+			return;
 		}
 		this._editing = treeRow;
 		treeRow.editingName = treeRow.ref.name;
@@ -1135,11 +1148,12 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 			return false;
 		}
 		// Open library if closed
-		var libraryRow = this._rowMap['L' + col.libraryID];
+		var libraryID = col.libraryID;
+		var libraryRow = this._rowMap['L' + libraryID];
 		if (!this.isContainerOpen(libraryRow)) {
 			await this.toggleOpenState(libraryRow);
 		}
-		
+
 		var row = this._rowMap["C" + collectionID];
 		if (row !== undefined) {
 			return true;
@@ -1158,8 +1172,26 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 			path.unshift(parentID);
 			col = await Zotero.Collections.getAsync(parentID);
 		}
+		// Workspace containers live under the Workspace Items section, which
+		// has to be opened before their rows exist
+		let topID = path.length ? path[0] : collectionID;
+		if (Zotero.Workspaces.isContainerCollection(topID)) {
+			let sectionRow = this._rowMap['WI' + libraryID];
+			if (sectionRow === undefined) {
+				return false;
+			}
+			if (!this.isContainerOpen(sectionRow)) {
+				await this.toggleOpenState(sectionRow);
+			}
+			if (!path.length && this._rowMap["C" + collectionID] === undefined) {
+				return false;
+			}
+		}
 		for (let id of path) {
 			row = this._rowMap["C" + id];
+			if (row === undefined) {
+				return false;
+			}
 			if (!this.isContainerOpen(row)) {
 				await this.toggleOpenState(row);
 			}
@@ -1244,7 +1276,7 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 		this.selection.selectEventsSuppressed = true;
 		var count = 0;
 		var treeRow = this.getRow(index);
-		if (treeRow.isLibrary(true) || treeRow.isCollection() || treeRow.isFeeds()) {
+		if (treeRow.isLibrary(true) || treeRow.isCollection() || treeRow.isFeeds() || treeRow.isWorkspaceItems()) {
 			count = await this._expandRow(this._rows, index, true);
 		}
 		if (this.selection.focused > index) {
@@ -1327,6 +1359,10 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 	unregister() {
 		this._uninitialized = true;
 		Zotero.Notifier.unregisterObserver(this._unregisterID);
+		if (this._unregisterWorkspacesObserver) {
+			this._unregisterWorkspacesObserver();
+			this._unregisterWorkspacesObserver = null;
+		}
 	}
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1435,6 +1471,10 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 				icon = 'recent';
 				break;
 
+			case 'workspaceItems':
+				icon = 'library';
+				break;
+
 			case 'header':
 				if (treeRow.ref.id == 'group-libraries-header') {
 					icon = 'groups';
@@ -1461,6 +1501,11 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 		}
 		
 		if (!treeRow.isCollection() && !treeRow.isSearch()) {
+			return;
+		}
+		// Workspace-owned collections are managed from the Workspaces pane and
+		// can't be dragged in the tree or into a workspace as references
+		if (treeRow.isCollection() && Zotero.Workspaces.isOwnedCollection(treeRow.ref.id)) {
 			return;
 		}
 		let type = treeRow.isCollection() ? "zotero/collection" : "zotero/search";
@@ -1780,9 +1825,20 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 				if (!treeRow.isLibrary(true) && !treeRow.isCollection()) {
 					return false;
 				}
-				
+
 				let draggedCollectionID = data[0];
 				let draggedCollection = Zotero.Collections.get(draggedCollectionID);
+
+				// Workspace-owned collections can't be reparented in the tree,
+				// and collections can't be dropped into workspace-owned
+				// collections (matter collections stay flat under their
+				// workspace's container)
+				if (Zotero.Workspaces.isOwnedCollection(draggedCollectionID)) {
+					return false;
+				}
+				if (treeRow.isCollection() && Zotero.Workspaces.isOwnedCollection(treeRow.ref.id)) {
+					return false;
+				}
 				
 				// Dragging within same library
 				if (treeRow.ref.libraryID == draggedCollection.libraryID) {
@@ -2518,6 +2574,9 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 		if (treeRow.isCollection()) {
 			return !treeRow.ref.hasChildCollections();
 		}
+		else if (treeRow.isWorkspaceItems()) {
+			return !Zotero.Workspaces.hasContainerCollections();
+		}
 		else if (treeRow.isFeeds()) {
 			// Hidden when empty
 			return false;
@@ -2997,11 +3056,11 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 			var showTrash = false;
 		}
 		
-		// If not a manual open and either the library is set to be collapsed or this is a collection that isn't explicitly opened,
-		// set the initial state to closed
+		// If not a manual open and either the library is set to be collapsed or this is a collection
+		// or Workspace Items section that isn't explicitly opened, set the initial state to closed
 		if (!forceOpen
 				&& (this._containerState[treeRow.id] === false
-					|| (isCollection && !this._containerState[treeRow.id]))) {
+					|| ((isCollection || treeRow.isWorkspaceItems()) && !this._containerState[treeRow.id]))) {
 			rows[row].isOpen = false;
 			return 0;
 		}
@@ -3039,6 +3098,9 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 		for (var i = 0, len = collections.length; i < len; i++) {
 			// Skip collections in trash
 			if (collections[i].deleted) continue;
+			// Skip workspace container collections at the library level — they
+			// render under the Workspace Items section instead
+			if (isLibrary && Zotero.Workspaces.isContainerCollection(collections[i].id)) continue;
 			// Skip collections that do not match the filter and have no matching children
 			if (!this._includedInTree(collections[i])) continue;
 			let beforeRow = row + 1 + newRows;
@@ -3048,8 +3110,19 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 			// Recursively expand child collections that should be open
 			newRows += await this._expandRow(rows, beforeRow);
 		}
-		
-		if (isCollection) {
+
+		// Workspace Items — container collections of Citate workspaces, sorted
+		// after the regular collections
+		if (isLibrary && libraryID == Zotero.Libraries.userLibraryID
+				&& Zotero.Workspaces.hasContainerCollections() && this._isFilterEmpty()) {
+			let beforeRow = row + 1 + newRows;
+			rows.splice(beforeRow, 0,
+				new Zotero.CollectionTreeRow(this, 'workspaceItems', { libraryID }, level + 1));
+			newRows++;
+			newRows += await this._expandRow(rows, beforeRow);
+		}
+
+		if (isCollection || treeRow.isWorkspaceItems()) {
 			return newRows;
 		}
 		
@@ -3142,7 +3215,13 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 		if (objectType == 'collection') {
 			let collection = await Zotero.Collections.getAsync(id);
 			let parentID = collection.parentID;
-			
+
+			// Workspace container collections live under the Workspace Items
+			// section; the tree rebuilds via the Zotero.Workspaces observer
+			if (!parentID && Zotero.Workspaces.isContainerCollection(id)) {
+				return false;
+			}
+
 			// If parent isn't visible, don't add
 			if (parentID && this._rowMap["C" + parentID] === undefined) {
 				return false;

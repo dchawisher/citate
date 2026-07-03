@@ -3651,6 +3651,13 @@ Zotero.Schema = new function () {
 				}
 			}
 
+			else if (i == 129) {
+				let columns = await Zotero.DB.getColumns('citateWorkspaceCollectionRefs');
+				if (!columns.includes('owned')) {
+					await Zotero.DB.queryAsync("ALTER TABLE citateWorkspaceCollectionRefs ADD COLUMN owned INT NOT NULL DEFAULT 0");
+				}
+			}
+
 			// If breaking compatibility or doing anything dangerous, clear minorUpdateFrom
 		}
 		
