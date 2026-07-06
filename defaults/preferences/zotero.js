@@ -33,7 +33,11 @@ pref("extensions.zotero.hideContextAnnotationRows", true);
 pref("extensions.zotero.fontSize", "1.00");
 pref("extensions.zotero.layout", "standard");
 pref("extensions.zotero.citate.itemTree.layout", "tabular");
+pref("extensions.zotero.citate.itemTree.assessmentHotkeys", true);
 pref("extensions.zotero.citate.itemReadingPane.enabled", true);
+// Reading pane split ratios (strings: Mozilla prefs have no float type)
+pref("extensions.zotero.citate.itemReadingPane.standardSplitRatio", "0.45");
+pref("extensions.zotero.citate.itemReadingPane.stackedSplitRatio", "0.5");
 pref("extensions.zotero.citate.itemPaneSidenav.enabled", true);
 pref("extensions.zotero.recursiveCollections", false);
 pref("extensions.zotero.autoRecognizeFiles", true);
@@ -137,6 +141,10 @@ pref("extensions.zotero.export.displayCharsetOption", true);
 pref("extensions.zotero.export.citePaperJournalArticleURL", false);
 pref("extensions.zotero.cite.automaticJournalAbbreviations", true);
 pref("extensions.zotero.cite.useCiteprocRs", false);
+// In-text citations count as prior references for footnote position (full vs. short form)
+pref("extensions.zotero.cite.positionAcrossNoteBoundary", true);
+// Append "(unpub.)" to citations of cases with the Unpublished box checked
+pref("extensions.zotero.cite.unpublishedParenthetical", true);
 pref("extensions.zotero.import.createNewCollection.fromFileOpenHandler", true);
 pref("extensions.zotero.rtfScan.lastInputFile", "");
 pref("extensions.zotero.rtfScan.lastOutputFile", "");
@@ -157,6 +165,8 @@ pref("extensions.zotero.integration.citationDialogMode", "last-used");
 pref("extensions.zotero.integration.annotationDialogIncludeComments", true);
 pref("extensions.zotero.integration.smallCapsStyleName", "Caps");
 pref("extensions.zotero.integration.urlWrapping", "minimal");
+pref("extensions.zotero.integration.delayedCitationStyling", true);
+pref("extensions.zotero.integration.inlineMacroCapture", false);
 pref("extensions.zotero.integration.disableIdCitations", true);
 pref("extensions.zotero.integration.tableOfAuthoritiesCategories", "{\"case\":1,\"statute\":2,\"bookSection\":5}");
 

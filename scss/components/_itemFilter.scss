@@ -6,12 +6,15 @@
 	@include svgicon-menu("filter", "universal", "16");
 
 	// With active filters the button grows into a pill that names the
-	// filtered fields (e.g. "Jurisdiction, Court, Type")
+	// filtered fields (e.g. "Jurisdiction, Court, Type"). The toolbar
+	// hard-codes toolbarbutton width to 28px, so undo that here or the
+	// label never shows.
 	&.filters-active {
 		background-color: var(--fill-quinary);
 		border: 1px solid var(--fill-quarternary);
 		border-radius: 12px;
 		padding-inline: 6px 10px;
+		width: auto;
 
 		&:hover {
 			background-color: var(--fill-quarternary);
@@ -28,17 +31,27 @@
 	}
 }
 
-#zotero-item-filter-panel {
+#zotero-tb-item-sort {
+	@include svgicon-menu("list-number", "universal", "16");
+}
+
+#zotero-item-filter-panel,
+#zotero-item-sort-panel {
 	--panel-padding: 0;
 }
 
 #zotero-item-filter {
 	display: flex;
-	width: 640px;
+	width: 700px;
 	max-width: calc(100vw - 40px);
 }
 
-// Three side-by-side columns: jurisdictions, item types, sort
+#zotero-item-sort {
+	display: flex;
+	width: 220px;
+}
+
+// Side-by-side columns: jurisdictions, item types, importance/impact, date
 .item-filter {
 	display: flex;
 	flex: 1 1 auto;
@@ -47,6 +60,10 @@
 	max-height: calc(100vh - 160px);
 	min-width: 0;
 	overflow: hidden;
+}
+
+.item-filter-sort-only {
+	height: 360px;
 }
 
 .item-filter-section {
@@ -61,14 +78,44 @@
 	}
 }
 
-// Jurisdiction names and court labels run a bit longer than the others;
-// the sort column needs the least
-.item-filter-section-jurisdiction {
-	flex-grow: 1.15;
+// A column holding several sections stacked vertically (importance/impact)
+.item-filter-column {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	min-width: 0;
+	overflow: hidden;
+
+	&:not(:first-child) {
+		border-inline-start: var(--material-panedivider);
+	}
+
+	.item-filter-section {
+		border-inline-start: 0;
+		flex: 1 1 auto;
+
+		&:not(:first-child) {
+			border-top: var(--material-panedivider);
+		}
+	}
 }
 
-.item-filter-section-sort {
-	flex-grow: .85;
+// Jurisdiction names and court labels run a bit longer than the others
+.item-filter-section-jurisdiction {
+	flex-grow: 1.2;
+}
+
+// Six importance options vs four impact options
+.item-filter-column-assessment {
+	flex-grow: .9;
+
+	.item-filter-section-importance {
+		flex-grow: 1.3;
+	}
+}
+
+.item-filter-section-date {
+	flex-grow: .9;
 }
 
 .item-filter-section-header {
@@ -226,6 +273,48 @@
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+.item-filter-importance-stars {
+	color: var(--accent-yellow);
+	letter-spacing: 1px;
+}
+
+.item-filter-importance-plus {
+	color: var(--fill-secondary);
+	margin-inline-start: 2px;
+}
+
+.item-filter-date-fields {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 4px 8px 8px;
+}
+
+.item-filter-date-label {
+	color: var(--fill-secondary);
+	display: flex;
+	flex-direction: column;
+	font-size: $font-size-small;
+	gap: 2px;
+}
+
+.item-filter-date-input {
+	background: var(--material-background);
+	border: 1px solid var(--fill-quarternary);
+	border-radius: 5px;
+	box-sizing: border-box;
+	color: var(--fill-primary);
+	font-size: $font-size-small;
+	padding: 3px 6px;
+	width: 100%;
+
+	&::placeholder {
+		color: var(--fill-tertiary);
+	}
+
+	@include focus-ring;
 }
 
 // Make the embedded jurisdiction tree's header match the sibling columns

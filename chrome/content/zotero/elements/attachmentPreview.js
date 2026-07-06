@@ -151,7 +151,25 @@
 		}
 
 		set item(val) {
-			this._item = (val instanceof Zotero.Item && (val.isFileAttachment() || val.isNote())) ? val : null;
+			let item = (val instanceof Zotero.Item && (val.isFileAttachment() || val.isNote())) ? val : null;
+			// Navigating to a different item (or to none) must revert an
+			// expanded condensed snapshot preview
+			this.collapseSnapshotPreview(item?.id ?? null);
+			this._item = item;
+		}
+
+		/**
+		 * Revert the persistent snapshot reader to condensed mode unless it is
+		 * displaying the given item. Reversion must not depend on the reader
+		 * being re-rendered or discarded: navigating to an item with nothing
+		 * to preview just hides the pane, and the kept-alive reader would
+		 * otherwise still be expanded when its item is selected again.
+		 * @param {?number} exceptItemID
+		 */
+		collapseSnapshotPreview(exceptItemID = null) {
+			if (this._reader && this._reader._item?.id !== exceptItemID) {
+				this._reader.collapseSnapshotPreview?.();
+			}
 		}
 
 		disconnectedCallback() {

@@ -100,13 +100,26 @@ import { getCSSItemTypeIcon } from 'components/icons';
 			this._annotationButton.removeEventListener('click', this._handleAnnotationClick);
 		}
 		
+		// Snapshots and PDFs can be shown in the reading pane: single click
+		// selects them as the reading document, double click opens them.
+		// Other attachment types keep the stock click-to-open behavior.
+		_isReadingDocumentCandidate() {
+			return this._attachment.isSnapshotAttachment() || this._attachment.isPDFAttachment();
+		}
+
 		_handleAttachmentClick = (event) => {
-			if (this._attachment.isSnapshotAttachment()) {
+			if (this._isReadingDocumentCandidate()) {
 				if (event.detail <= 1) {
-					this.dispatchEvent(new CustomEvent('citate-reading-document-select', {
+					// Cancelable: item-details prevents the default to claim the
+					// click; if nothing does, fall back to opening the attachment
+					let handled = !this.dispatchEvent(new CustomEvent('citate-reading-document-select', {
 						bubbles: true,
-						detail: { itemID: this._attachment.id }
+						cancelable: true,
+						detail: { itemID: this._attachment.id, originalEvent: event }
 					}));
+					if (!handled) {
+						ZoteroPane.viewAttachment(this._attachment.id, event);
+					}
 				}
 				return;
 			}
@@ -114,7 +127,7 @@ import { getCSSItemTypeIcon } from 'components/icons';
 		};
 
 		_handleAttachmentDoubleClick = (event) => {
-			if (!this._attachment.isSnapshotAttachment()) {
+			if (!this._isReadingDocumentCandidate()) {
 				return;
 			}
 			ZoteroPane.viewAttachment(this._attachment.id, event);

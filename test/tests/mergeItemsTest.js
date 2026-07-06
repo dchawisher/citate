@@ -42,13 +42,25 @@ describe("Item merging", function () {
 		assert.sameMembers(rels, [item2URI, item3URI]);
 	});
 
-	it("should use the earliest Date Added", async function () {
+	it("should use the latest Date Added, so the merged item sorts like the newest import", async function () {
 		var item1 = await createDataObject('item', { dateAdded: '2019-01-02 00:00:00' });
 		var item2 = await createDataObject('item', { dateAdded: '2019-01-01 00:00:00' });
 		var item3 = await createDataObject('item', { dateAdded: '2019-01-03 00:00:00' });
 
 		await mergeItems(item1, [item2, item3]);
-		assert.equal(item1.dateAdded, '2019-01-01 00:00:00');
+		assert.equal(item1.dateAdded, '2019-01-03 00:00:00');
+	});
+
+	it("should restore a trashed master if it's the merge target", async function () {
+		var item1 = await createDataObject('item');
+		item1.deleted = true;
+		await item1.saveTx();
+		var item2 = await createDataObject('item');
+
+		await mergeItems(item1, [item2]);
+
+		assert.isFalse(item1.deleted);
+		assert.isTrue(item2.deleted);
 	});
 
 	it("should keep automatic tag on non-master item as automatic", async function () {
@@ -212,9 +224,11 @@ describe("Item merging", function () {
 
 		assert.isFalse(item1.deleted);
 		assert.isFalse(attachment1.deleted);
-		assert.equal(item1.numAttachments(true), 1);
+		assert.equal(item1.numAttachments(), 1);
 		assert.isTrue(item2.deleted);
 		assert.isTrue(attachment2.deleted);
+		// Trashed on the master, so restoring puts it back on the merged item
+		assert.equal(attachment2.parentItemID, item1.id);
 	});
 
 	it("should merge one attachment per item into the master attachment", async function () {
@@ -233,7 +247,7 @@ describe("Item merging", function () {
 
 		assert.isFalse(item1.deleted);
 		assert.isFalse(attachment1.deleted);
-		assert.equal(item1.numAttachments(true), 1);
+		assert.equal(item1.numAttachments(), 1);
 		assert.isTrue(item2.deleted);
 		assert.isTrue(attachment2.deleted);
 		assert.isTrue(item3.deleted);
@@ -255,7 +269,7 @@ describe("Item merging", function () {
 
 		assert.isFalse(item1.deleted);
 		assert.isFalse(attachment1.deleted);
-		assert.equal(item1.numAttachments(true), 1);
+		assert.equal(item1.numAttachments(), 1);
 		assert.isTrue(item2.deleted);
 		assert.isTrue(attachment2.deleted);
 	});
@@ -277,7 +291,7 @@ describe("Item merging", function () {
 
 		assert.isFalse(item1.deleted);
 		assert.isFalse(attachment1.deleted);
-		assert.equal(item1.numAttachments(true), 1);
+		assert.equal(item1.numAttachments(), 1);
 		assert.isTrue(item2.deleted);
 		assert.isTrue(attachment2.deleted);
 	});
@@ -343,7 +357,7 @@ describe("Item merging", function () {
 
 		assert.isFalse(item1.deleted);
 		assert.isFalse(attachment1.deleted);
-		assert.equal(item1.numAttachments(true), 1);
+		assert.equal(item1.numAttachments(), 1);
 		assert.isTrue(item2.deleted);
 		assert.isTrue(attachment2.deleted);
 	});
@@ -381,7 +395,7 @@ describe("Item merging", function () {
 
 		assert.isFalse(item1.deleted);
 		assert.isFalse(attachment1.deleted);
-		assert.equal(item1.numAttachments(true), 2);
+		assert.equal(item1.numAttachments(), 2);
 		assert.isTrue(item2.deleted);
 		// Doesn't matter which got merged
 		assert.isTrue((attachment2.deleted || attachment3.deleted) && !(attachment2.deleted && attachment3.deleted));
@@ -405,7 +419,7 @@ describe("Item merging", function () {
 		assert.isFalse(item1.deleted);
 		assert.isFalse(attachment1.deleted);
 		assert.isFalse(annotation1.deleted);
-		assert.equal(item1.numAttachments(true), 1);
+		assert.equal(item1.numAttachments(), 1);
 		assert.isTrue(item2.deleted);
 		assert.isTrue(attachment2.deleted);
 		assert.isFalse(annotation2.deleted);
@@ -471,7 +485,7 @@ describe("Item merging", function () {
 		await mergeItems(item1, [item2]);
 
 		assert.isFalse(item1.deleted);
-		assert.equal(item1.numAttachments(true), 3);
+		assert.equal(item1.numAttachments(), 3);
 		assert.isTrue(item2.deleted);
 
 		for (let i = 0; i < 3; i++) {
@@ -487,7 +501,7 @@ describe("Item merging", function () {
 		}
 	});
 
-	it("should merge snapshots with the same title, even if URL differs", async function () {
+	it("should merge snapshots with the same title, even if URL differs, keeping the newer one", async function () {
 		let content = getTestDataDirectory();
 		content.append('snapshot');
 		content.append('index.html');
@@ -514,10 +528,12 @@ describe("Item merging", function () {
 		await mergeItems(item1, [item2]);
 
 		assert.isFalse(item1.deleted);
-		assert.isFalse(attachment1.deleted);
-		assert.equal(item1.numAttachments(true), 1);
+		// The more recent snapshot wins; the older one is trashed on the master
+		assert.isTrue(attachment1.deleted);
+		assert.isFalse(attachment2.deleted);
+		assert.equal(attachment2.parentItemID, item1.id);
+		assert.equal(item1.numAttachments(), 1);
 		assert.isTrue(item2.deleted);
-		assert.isTrue(attachment2.deleted);
 	});
 
 	it("should keep a non-master snapshot that matches a trashed master snapshot", async function () {
@@ -564,11 +580,13 @@ describe("Item merging", function () {
 		await mergeItems(item1, [item2]);
 
 		assert.isFalse(item1.deleted);
-		assert.isFalse(attachment1.deleted);
-		assert.equal(attachment1.getField('url'), 'https://example.com/');
-		assert.equal(item1.numAttachments(true), 2);
+		// The newer matching link supersedes the master's
+		assert.isTrue(attachment1.deleted);
+		assert.isFalse(attachment2.deleted);
+		assert.equal(attachment2.parentItemID, item1.id);
+		assert.equal(attachment2.getField('url'), 'https://example.com/');
+		assert.equal(item1.numAttachments(), 2);
 		assert.isTrue(item2.deleted);
-		assert.isTrue(attachment2.deleted);
 		assert.equal(attachment3.parentItemID, item1.id);
 		assert.isFalse(attachment3.deleted);
 	});
@@ -597,13 +615,15 @@ describe("Item merging", function () {
 		await mergeItems(item1, [item2]);
 
 		assert.isFalse(item1.deleted);
-		assert.isFalse(attachment1.deleted);
-		assert.equal(attachment1.getField('url'), 'https://example.com/');
-		assert.equal(item1.numAttachments(true), 2);
+		// attachment3 matches attachment1 by title and URL and is newer, so it
+		// supersedes it; attachment2 (different title) is just moved over
+		assert.isTrue(attachment1.deleted);
+		assert.isFalse(attachment3.deleted);
+		assert.equal(attachment3.getField('url'), 'https://example.com/');
+		assert.equal(item1.numAttachments(), 2);
 		assert.isTrue(item2.deleted);
 		assert.equal(attachment2.parentItemID, item1.id);
 		assert.isFalse(attachment2.deleted);
-		assert.isTrue(attachment3.deleted);
 	});
 
 	it("should keep only snapshot that exists when merging non-master snapshot (missing) with equivalent master snapshot (exists)", async function () {
@@ -623,9 +643,10 @@ describe("Item merging", function () {
 		assert.isFalse(item1.deleted);
 		assert.isFalse(attachment1.deleted);
 		assert.isTrue(await IOUtils.exists(await attachment1.getFilePathAsync()));
-		assert.equal(item1.numAttachments(true), 1);
+		assert.equal(item1.numAttachments(), 1);
 		assert.isTrue(item2.deleted);
 		assert.isTrue(attachment2.deleted);
+		assert.equal(attachment2.parentItemID, item1.id);
 	});
 
 	it("should both snapshots when merging non-master snapshot (exists) with equivalent master snapshot (missing)", async function () {
@@ -665,7 +686,7 @@ describe("Item merging", function () {
 
 		assert.isFalse(item1.deleted);
 		assert.isFalse(attachment1.deleted);
-		assert.equal(item1.numAttachments(true), 1);
+		assert.equal(item1.numAttachments(), 1);
 		assert.isTrue(item2.deleted);
 		assert.isTrue(attachment2.deleted);
 		assert.lengthOf(attachment1.relatedItems, 1);
@@ -729,7 +750,7 @@ describe("Item merging", function () {
 
 		assert.isFalse(item1.deleted);
 		assert.isFalse(attachment1.deleted);
-		assert.equal(item1.numAttachments(true), 1);
+		assert.equal(item1.numAttachments(), 1);
 		assert.isTrue(item2.deleted);
 		assert.isTrue(attachment2.deleted);
 	});
@@ -924,7 +945,7 @@ describe("Item merging", function () {
 
 		assert.isFalse(item1.deleted);
 		assert.isFalse(attachment1.deleted);
-		assert.equal(item1.numAttachments(true), 1);
+		assert.equal(item1.numAttachments(), 1);
 		assert.isTrue(item2.deleted);
 		assert.isTrue(attachment2.deleted);
 	});

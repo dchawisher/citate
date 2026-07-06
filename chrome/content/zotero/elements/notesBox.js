@@ -103,7 +103,10 @@ import { getCSSItemTypeIcon } from 'components/icons';
 
 				let row = document.createElement('div');
 				row.className = 'row';
-				
+				// Lets item-details mark the row when this note is the current
+				// reading document
+				row.dataset.itemId = id;
+
 				let icon = getCSSItemTypeIcon('note');
 
 				let label = document.createElement("span");
@@ -155,10 +158,16 @@ import { getCSSItemTypeIcon } from 'components/icons';
 			if (event.detail > 1) {
 				return;
 			}
-			this.dispatchEvent(new CustomEvent('citate-reading-document-select', {
+			// Cancelable: item-details prevents the default to claim the click;
+			// if nothing does, fall back to the stock select behavior
+			let handled = !this.dispatchEvent(new CustomEvent('citate-reading-document-select', {
 				bubbles: true,
-				detail: { itemID: id }
+				cancelable: true,
+				detail: { itemID: id, originalEvent: event }
 			}));
+			if (!handled) {
+				ZoteroPane.selectItem(id);
+			}
 		}
 
 		_handleOpenNote(id) {

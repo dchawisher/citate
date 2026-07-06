@@ -41,7 +41,7 @@
 				label: 'Code',
 				layout: 'code',
 				defaultType: 'statute',
-				types: ['bill', 'statute', 'regulation', 'legalCommentary']
+				types: ['bill', 'statute', 'constitutionalProvision', 'regulation', 'legalCommentary']
 			},
 			{
 				id: 'article',

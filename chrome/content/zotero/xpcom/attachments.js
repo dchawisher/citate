@@ -1204,6 +1204,18 @@ Zotero.Attachments = new function () {
 			await OS.File.move(tmpDirectory, destDirectory);
 			
 			await Zotero.FullText.queueItem(attachmentItem);
+			// Record the semantic-snapshot verdict now, while the content is in
+			// hand, so display code never has to sniff the file
+			// Imported lazily: citateReadingDocuments.mjs imports zotero.mjs, so a
+			// top-level import here would be circular (attachments.js is loaded
+			// while zotero.mjs is still evaluating)
+			let { CitateReadingDocuments } = ChromeUtils.importESModule(
+				"chrome://zotero/content/citateReadingDocuments.mjs"
+			);
+			await CitateReadingDocuments.stampSemanticSnapshot(
+				attachmentItem,
+				CitateSemanticSnapshot.isSemanticSnapshotHTML(snapshotContent)
+			);
 			await _importCitateSnapshotAnnotations(attachmentItem, snapshotContent, saveOptions);
 		}
 		catch (e) {
@@ -1255,6 +1267,12 @@ Zotero.Attachments = new function () {
 			// document-position value the reader would generate for the same range
 			if (sortIndexes.has(node)) {
 				json.sortIndex = sortIndexes.get(node);
+			}
+			if (!json.pageLabel) {
+				let pageLabel = CitateSemanticSnapshot.getAnnotationPageLabel(doc, json.position);
+				if (pageLabel) {
+					json.pageLabel = pageLabel;
+				}
 			}
 			json.key = Zotero.DataObjectUtilities.generateKey();
 			json.isExternal = false;

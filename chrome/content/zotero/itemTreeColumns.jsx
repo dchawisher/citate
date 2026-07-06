@@ -305,6 +305,88 @@ const COLUMNS = [
 		zoteroPersist: ["width", "hidden", "sortDirection"]
 	},
 	{
+		dataKey: "importance",
+		disabledIn: ["feeds", "feed"],
+		showInColumnPicker: true,
+		sortReverse: true,
+		label: "itemFields.importance",
+		width: "80",
+		staticWidth: true,
+		renderCell: (index, data, column, isFirstColumn, options, document) => {
+			let span = document.createElement('span');
+			span.className = `cell ${column.className} importance`;
+			let rating = Math.min(parseInt(data, 10) || 0, 5);
+			if (rating >= 1) {
+				let stars = document.createElement('span');
+				stars.className = 'importance-stars';
+				stars.setAttribute('aria-label', `${rating}/5`);
+				let filled = document.createElement('span');
+				filled.className = 'importance-stars-filled';
+				filled.textContent = '★'.repeat(rating);
+				stars.append(filled);
+				if (rating < 5) {
+					let empty = document.createElement('span');
+					empty.className = 'importance-stars-empty';
+					empty.textContent = '★'.repeat(5 - rating);
+					stars.append(empty);
+				}
+				span.append(stars);
+			}
+			return span;
+		},
+		zoteroPersist: ["width", "hidden", "sortDirection"]
+	},
+	{
+		dataKey: "impact",
+		disabledIn: ["feeds", "feed"],
+		showInColumnPicker: true,
+		label: "itemFields.impact",
+		width: "60",
+		staticWidth: true,
+		renderCell: (index, data, column, isFirstColumn, options, document) => {
+			let span = document.createElement('span');
+			span.className = `cell ${column.className} impact`;
+			const IMPACT_SYMBOLS = { good: '▲', bad: '▼', mixed: '~' };
+			let value = String(data || '').trim().toLowerCase();
+			if (IMPACT_SYMBOLS[value]) {
+				let symbol = document.createElement('span');
+				symbol.className = `impact-symbol impact-${value}`;
+				symbol.textContent = IMPACT_SYMBOLS[value];
+				symbol.setAttribute('aria-label', value);
+				span.append(symbol);
+			}
+			// Nonstandard values (e.g. imported data) display as plain text
+			else if (value) {
+				span.textContent = data;
+			}
+			return span;
+		},
+		zoteroPersist: ["width", "hidden", "sortDirection"]
+	},
+	{
+		dataKey: "hasNegativeHistory",
+		disabledIn: ["feeds", "feed"],
+		showInColumnPicker: true,
+		sortReverse: true,
+		label: "itemFields.hasNegativeHistory",
+		width: "50",
+		staticWidth: true,
+		renderCell: (index, data, column, isFirstColumn, options, document) => {
+			let span = document.createElement('span');
+			span.className = `cell ${column.className} red-flag`;
+			// Values migrated from Extra may differ in case ("True")
+			if (String(data || '').trim().toLowerCase() === 'true') {
+				let symbol = document.createElement('span');
+				symbol.className = 'red-flag-symbol';
+				symbol.textContent = '⚑';
+				symbol.setAttribute('aria-label', 'red flag');
+				span.append(symbol);
+			}
+			return span;
+		},
+		zoteroPersist: ["width", "hidden", "sortDirection"]
+	},
+	{
 		dataKey: "medium",
 		disabledIn: ["feeds", "feed"],
 		showInColumnPicker: true,

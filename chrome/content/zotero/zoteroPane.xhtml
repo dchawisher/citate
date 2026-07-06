@@ -982,6 +982,7 @@
 			<menuitem class="zotero-menuitem-show-duplicates" label="&zotero.toolbar.duplicate.label;"/>
 			<menuitem class="zotero-menuitem-show-unfiled" label="&zotero.collections.showUnfiledItems;"/>
 			<menuitem class="zotero-menuitem-show-recently-read" data-l10n-id="collections-menu-show-recently-read"/>
+			<menuitem class="zotero-menuitem-show-recently-merged" data-l10n-id="collections-menu-show-recently-merged"/>
 			<menuitem class="zotero-menuitem-show-retracted" label="&zotero.collections.showRetractedItems;"/>
 			<menuitem class="zotero-menuitem-show-publications" data-l10n-id="show-publications-menuitem" />
 			<menuitem class="zotero-menuitem-edit-collection"/>
@@ -1400,11 +1401,21 @@
 													id="zotero-tb-item-filter"
 													class="zotero-tb-button"
 													tabindex="-1"
-													tooltiptext="Filter and Sort"
+													tooltiptext="Filter"
 													oncommand="ZoteroPane.openItemFilterPanel(this)"
 												/>
 												<panel id="zotero-item-filter-panel" type="arrow" animate="false">
 													<html:div id="zotero-item-filter"/>
+												</panel>
+												<toolbarbutton
+													id="zotero-tb-item-sort"
+													class="zotero-tb-button"
+													tabindex="-1"
+													tooltiptext="Sort"
+													oncommand="ZoteroPane.openItemSortPanel(this)"
+												/>
+												<panel id="zotero-item-sort-panel" type="arrow" animate="false">
+													<html:div id="zotero-item-sort"/>
 												</panel>
 
 												<quick-search-textbox id="zotero-tb-search" timeout="250"

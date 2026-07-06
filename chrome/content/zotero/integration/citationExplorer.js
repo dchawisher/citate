@@ -261,7 +261,9 @@ window.ZoteroDocumentCitations = {
 		let abbreviationIO = {
 			context: "document",
 			items: this._items,
-			styleTitle: document.title
+			styleTitle: document.title,
+			// Lets the dialog annotate fields the current style never prints
+			styleID: this._io.style
 		};
 		window.openDialog(
 			'chrome://zotero/content/tools/abbreviations.xhtml',

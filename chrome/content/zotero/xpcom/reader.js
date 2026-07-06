@@ -314,6 +314,15 @@ class ReaderInstance {
 				try {
 					for (let annotation of annotations) {
 						annotation.key = annotation.id;
+						// Label new snapshot annotations with the page or footnote
+						// number indicator governing the annotated passage. Only
+						// fill empty labels so a user-entered label survives edits.
+						if (this._type === 'snapshot' && !annotation.pageLabel) {
+							let pageLabel = this._getSemanticSnapshotAnnotationPageLabel(annotation.position);
+							if (pageLabel) {
+								annotation.pageLabel = pageLabel;
+							}
+						}
 						let saveOptions = {
 							notifierQueue,
 							notifierData: {
@@ -1592,6 +1601,26 @@ class ReaderInstance {
 		return `${fontSize}px`;
 	}
 
+	/**
+	 * Derive a page label for a snapshot annotation from the page-number /
+	 * footnote-number indicators in the semantic snapshot document,
+	 * e.g. "412" or "n.5". Returns "" for non-semantic snapshots or when no
+	 * indicator governs the annotated passage.
+	 *
+	 * @param {Object} position - WADM annotation position
+	 * @return {String}
+	 */
+	_getSemanticSnapshotAnnotationPageLabel(position) {
+		try {
+			let doc = this._internalReader?._primaryView?._iframeWindow?.document;
+			return CitateSemanticSnapshot.getAnnotationPageLabel(doc, position);
+		}
+		catch (e) {
+			Zotero.logError(e);
+			return "";
+		}
+	}
+
 	async _applySemanticSnapshotCSS() {
 		let n = 0;
 		while (!this._internalReader?._primaryView?._iframeWindow) {
@@ -2613,6 +2642,7 @@ class ReaderPreview extends ReaderInstance {
 		this._snapshotPreviewCondensedBlocks = null;
 		this._snapshotPreviewCondensedBlocksDocument = null;
 		this._snapshotPreviewExpanded = false;
+		this._snapshotPreviewCollapsePending = false;
 	}
 
 	_getSnapshotPreviewWindow() {
@@ -3073,19 +3103,37 @@ class ReaderPreview extends ReaderInstance {
 		if (this._type !== "snapshot" || this._item?.isNote?.()) {
 			return;
 		}
+		if (this._snapshotPreviewCollapsePending && this._isSnapshotPreviewVisible()) {
+			this._snapshotPreviewCollapsePending = false;
+			this._refreshSnapshotPreviewMode();
+			return;
+		}
 		this.updateSnapshotAttr();
 		this._internalReader?._primaryView?._handleViewUpdate(false);
 	}
 
 	_handleSnapshotPreviewBlur = () => {
-		if (!this._snapshotPreviewExpanded) {
+		this.collapseSnapshotPreview();
+	};
+
+	/**
+	 * Revert an expanded preview to condensed mode. While the preview is
+	 * hidden the document can't be measured, so the DOM refresh is deferred
+	 * until the preview is next laid out (the resize observer fires when it
+	 * becomes visible again).
+	 */
+	collapseSnapshotPreview() {
+		if (this._type !== "snapshot" || this._item?.isNote?.() || !this._snapshotPreviewExpanded) {
 			return;
 		}
 		this._snapshotPreviewExpanded = false;
 		if (this._isSnapshotPreviewVisible()) {
 			this._refreshSnapshotPreviewMode();
 		}
-	};
+		else {
+			this._snapshotPreviewCollapsePending = true;
+		}
+	}
 
 	_isSnapshotPreviewVisible() {
 		let rect = this._iframe?.getBoundingClientRect();
@@ -3478,8 +3526,14 @@ class ReaderPreview extends ReaderInstance {
 		let markerRect = marker.getBoundingClientRect();
 		let previousBlock = this._getSnapshotExpansionPreviousBlock(marker);
 		let previousRect = previousBlock?.getBoundingClientRect();
-		// With no content above the dinkus, the user is presumably reading the
-		// content below it, so that's what stays stationary
+		// A block scrolled entirely above the viewport isn't what the user is
+		// reading, so it makes a poor stationary point
+		if (previousRect && previousRect.bottom <= 0) {
+			previousBlock = null;
+			previousRect = null;
+		}
+		// With no content visible above the dinkus, the user is presumably
+		// reading the content below it, so that's what stays stationary
 		let nextBlock = previousBlock ? null : this._getSnapshotExpansionNextBlock(marker);
 		let nextRect = nextBlock?.getBoundingClientRect();
 		let sentinel = marker.ownerDocument.createElement('span');

@@ -127,7 +127,11 @@ var Zotero_CSL_Editor = new function () {
 		let io = {
 			context: "collection",
 			items: await this.getCurrentCollectionItems(),
-			styleTitle: style ? style.title : document.title
+			styleTitle: style ? style.title : document.title,
+			// The editor buffer is the style being tested; use it for
+			// style-usage annotations
+			styleXML: editor.getValue(),
+			styleID: cslList.value || null
 		};
 		window.openDialog(
 			'chrome://zotero/content/tools/abbreviations.xhtml',

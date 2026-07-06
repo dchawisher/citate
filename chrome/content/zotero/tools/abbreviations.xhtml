@@ -1,24 +1,24 @@
 <?xml version="1.0"?>
 <!--
     ***** BEGIN LICENSE BLOCK *****
-    
+
     Copyright 2026 Citate contributors
-    
+
     This file is part of Citate.
-    
+
     Citate is free software: you can redistribute it and/or modify
     it under the terms of the GNU Affero General Public License as published by
     the Free Software Foundation, either version 3 of the License, or
     (at your option) any later version.
-    
+
     Citate is distributed in the hope that it will be useful,
     but WITHOUT ANY WARRANTY; without even the implied warranty of
     MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
     GNU Affero General Public License for more details.
-    
+
     You should have received a copy of the GNU Affero General Public License
     along with Citate.  If not, see <http://www.gnu.org/licenses/>.
-    
+
     ***** END LICENSE BLOCK *****
 -->
 <?xml-stylesheet href="chrome://global/skin/global.css"?>
@@ -34,67 +34,137 @@
 	xmlns:html="http://www.w3.org/1999/xhtml"
 	onload="Zotero_Abbreviations_Dialog.init();"
 	title="Abbreviations">
-	
+
 	<script src="chrome://zotero/content/include.js"/>
 	<script src="abbreviations.js"/>
-	
+
 	<dialog buttons="accept,cancel" buttonlabelaccept="Save">
-		<vbox flex="1" style="min-width: 900px; min-height: 560px;">
+		<vbox flex="1" style="min-width: 980px; min-height: 640px;">
+			<hbox align="center" class="abbrev-header">
+				<label value="Abbreviation lists apply to every style and every document."/>
+				<spacer flex="1"/>
+				<label id="abbreviations-style-title" class="abbrev-muted"/>
+			</hbox>
+
+			<hbox align="center" class="abbrev-header">
+				<checkbox id="abbreviation-unpub-parenthetical" native="true"
+					label="Append “(unpub.)” to citations of unpublished cases"/>
+			</hbox>
+
+			<hbox id="abbreviation-legacy-banner" align="center" hidden="true" class="abbrev-banner">
+				<label id="abbreviation-legacy-label" flex="1" crop="center"/>
+				<button id="abbreviation-legacy-migrate" label="Merge into my list"
+					oncommand="Zotero_Abbreviations_Dialog.migrateLegacy()"/>
+			</hbox>
+
+			<hbox id="abbreviation-tabs" pack="start">
+				<button id="abbreviation-tab-document" class="abbrev-tab" label="For this document"
+					oncommand="Zotero_Abbreviations_Dialog.selectTab(0)"/>
+				<button id="abbreviation-tab-browse" class="abbrev-tab" label="Browse all lists"
+					oncommand="Zotero_Abbreviations_Dialog.selectTab(1)"/>
+			</hbox>
+
+			<deck id="abbreviation-deck" flex="1">
+				<!-- For this document: grouped by cited item -->
+				<vbox id="abbreviation-panel-document" flex="1">
+					<html:div id="abbreviation-items" class="abbrev-scroll"/>
+				</vbox>
+
+				<!-- Browse all lists -->
+				<vbox id="abbreviation-panel-browse" flex="1">
+					<hbox align="center">
+						<label value="List:" control="abbreviation-category"/>
+						<menulist id="abbreviation-category" native="true"
+							oncommand="Zotero_Abbreviations_Dialog.onCategoryChanged()"/>
+						<spacer flex="1"/>
+						<button label="Add Entry" oncommand="Zotero_Abbreviations_Dialog.addEntry()"/>
+						<button label="Delete Selected" oncommand="Zotero_Abbreviations_Dialog.deleteSelected()"/>
+					</hbox>
+					<label id="abbreviation-category-caption" class="abbrev-muted"/>
+					<label id="abbreviation-category-stylenote" class="abbrev-stylenote" hidden="true"/>
+					<hbox align="center">
+						<html:input id="abbreviation-search" type="search"
+							placeholder="Search long forms and abbreviations"/>
+						<label id="abbreviation-count" class="abbrev-muted"/>
+					</hbox>
+					<html:div class="abbreviation-table-wrap">
+						<html:table id="abbreviation-table">
+							<html:thead>
+								<html:tr>
+									<html:th class="select-column"></html:th>
+									<html:th class="scope-column">Applies to</html:th>
+									<html:th>Long form</html:th>
+									<html:th>Abbreviation</html:th>
+									<html:th class="extra-column">Options</html:th>
+									<html:th class="source-column">Source</html:th>
+								</html:tr>
+							</html:thead>
+							<html:tbody id="abbreviation-rows"/>
+						</html:table>
+					</html:div>
+				</vbox>
+			</deck>
+
 			<groupbox>
-				<label><html:h2>Style</html:h2></label>
-				<label id="abbreviations-style-title"/>
-			</groupbox>
-			
-			<groupbox>
-				<label><html:h2>Lists</html:h2></label>
+				<label><html:h2>Import into my list</html:h2></label>
 				<hbox align="center">
-					<label value="Type:" control="abbreviation-category"/>
-					<menulist id="abbreviation-category" oncommand="Zotero_Abbreviations_Dialog.onCategoryChanged()" native="true"/>
-					<checkbox id="abbreviation-show-all" label="Show all existing abbreviations" oncommand="Zotero_Abbreviations_Dialog.onShowAllChanged()" native="true"/>
-					<spacer flex="1"/>
-					<button label="Add Row" oncommand="Zotero_Abbreviations_Dialog.addRow()"/>
-					<button label="Delete Selected" oncommand="Zotero_Abbreviations_Dialog.deleteSelectedRows()"/>
-				</hbox>
-				<html:div class="abbreviation-table-wrap">
-					<html:table id="abbreviation-table">
-						<html:thead>
-							<html:tr>
-								<html:th class="select-column"></html:th>
-								<html:th>Jurisdiction</html:th>
-								<html:th>Long form</html:th>
-								<html:th>Abbreviation</html:th>
-								<html:th>Suppression / flags</html:th>
-							</html:tr>
-						</html:thead>
-						<html:tbody id="abbreviation-rows"/>
-					</html:table>
-				</html:div>
-			</groupbox>
-			
-			<groupbox>
-				<label><html:h2>Import</html:h2></label>
-				<hbox align="center">
-					<button label="Import from defaults" oncommand="Zotero_Abbreviations_Dialog.importSelectedResource()"/>
+					<button label="Copy bundled list..." oncommand="Zotero_Abbreviations_Dialog.importSelectedResource()"/>
 					<menulist id="abbreviation-import-resource" native="true"/>
-					<button label="Import from file..." oncommand="Zotero_Abbreviations_Dialog.importFromFile()"/>
-					<button label="Import Juris-M SQLite..." oncommand="Zotero_Abbreviations_Dialog.importFromSQLite()"/>
+					<button label="From file..." oncommand="Zotero_Abbreviations_Dialog.importFromFile()"/>
+					<button label="From Juris-M database..." oncommand="Zotero_Abbreviations_Dialog.importFromSQLite()"/>
+					<spacer flex="1"/>
+					<radiogroup id="abbreviation-import-mode" orient="horizontal">
+						<radio label="add missing only" value="fill-gaps" selected="true"/>
+						<radio label="overwrite mine" value="override"/>
+						<radio label="replace my list" value="replace"/>
+					</radiogroup>
 				</hbox>
-				<label id="abbreviation-import-status"/>
-				<radiogroup id="abbreviation-import-mode" orient="horizontal">
-					<radio label="fill gaps" value="fill-gaps" selected="true"/>
-					<radio label="override local entries" value="override"/>
-					<radio label="replace local list" value="replace"/>
-				</radiogroup>
+				<label id="abbreviation-import-status" class="abbrev-muted"/>
 			</groupbox>
 		</vbox>
 	</dialog>
-	
+
 	<html:style>
+		.abbrev-header {
+			margin-bottom: 4px;
+		}
+		.abbrev-muted {
+			opacity: 0.75;
+		}
+		.abbrev-stylenote {
+			color: var(--accent-blue, -moz-nativehyperlinktext);
+		}
+		.abbrev-banner {
+			padding: 4px 6px;
+			border: 1px solid var(--material-border-color, ThreeDShadow);
+			border-radius: 4px;
+			background: var(--material-mix-quinary, rgba(128, 128, 128, 0.08));
+			margin-bottom: 4px;
+		}
+		#abbreviation-tabs {
+			margin-bottom: 2px;
+		}
+		.abbrev-tab[selected="true"] {
+			font-weight: 600;
+			border-bottom: 2px solid var(--accent-blue, -moz-nativehyperlinktext);
+		}
 		#abbreviation-import-resource {
-			min-width: 28em;
+			min-width: 22em;
+		}
+		#abbreviation-search {
+			flex: 1;
+			max-width: 32em;
+			margin: 4px 0;
+		}
+		.abbrev-scroll {
+			height: 380px;
+			overflow: auto;
+			border: 1px solid var(--material-border-color, ThreeDShadow);
+			background: Field;
+			color: FieldText;
 		}
 		.abbreviation-table-wrap {
-			height: 310px;
+			height: 320px;
 			overflow: auto;
 			border: 1px solid var(--material-border-color, ThreeDShadow);
 			background: Field;
@@ -117,13 +187,101 @@
 		#abbreviation-table th,
 		#abbreviation-table td {
 			padding: 4px 6px;
+			vertical-align: middle;
 		}
 		#abbreviation-table input[type="text"] {
 			box-sizing: border-box;
 			width: 100%;
 		}
 		#abbreviation-table .select-column {
-			width: 28px;
+			width: 26px;
+		}
+		#abbreviation-table .scope-column {
+			width: 9em;
+		}
+		#abbreviation-table .extra-column {
+			width: 16em;
+		}
+		#abbreviation-table .source-column {
+			width: 11em;
+			white-space: nowrap;
+		}
+		.abbrev-source-badge {
+			font-size: 0.85em;
+			opacity: 0.8;
+		}
+		.abbrev-revert {
+			margin-left: 4px;
+			cursor: pointer;
+			color: var(--accent-blue, -moz-nativehyperlinktext);
+			text-decoration: underline;
+			font-size: 0.85em;
+		}
+		.abbrev-item {
+			padding: 8px 10px;
+			border-bottom: 1px solid var(--material-border-color, ThreeDShadow);
+		}
+		.abbrev-item-title {
+			font-weight: 600;
+			margin-bottom: 4px;
+		}
+		.abbrev-item-subtitle {
+			font-weight: normal;
+			opacity: 0.7;
+			font-size: 0.9em;
+		}
+		.abbrev-item table {
+			width: 100%;
+			border-collapse: collapse;
+		}
+		.abbrev-item td {
+			padding: 2px 6px;
+			vertical-align: middle;
+		}
+		.abbrev-item td.part-label {
+			width: 9em;
+			opacity: 0.8;
+			white-space: nowrap;
+		}
+		.abbrev-item td.long-form {
+			width: 34%;
+		}
+		.abbrev-item td.abbrev-input-cell {
+			width: 22%;
+		}
+		.abbrev-item td.abbrev-input-cell input {
+			box-sizing: border-box;
+			width: 100%;
+		}
+		.abbrev-note {
+			font-size: 0.85em;
+			opacity: 0.8;
+		}
+		.abbrev-note.not-printed {
+			font-style: italic;
+		}
+		.abbrev-quash-note {
+			font-size: 0.85em;
+			color: var(--accent-blue, -moz-nativehyperlinktext);
+		}
+		.abbrev-row-muted td {
+			opacity: 0.55;
+		}
+		.abbrev-code {
+			opacity: 0.6;
+			font-size: 0.85em;
+		}
+		.abbrev-flags select,
+		.abbrev-flags input {
+			font-size: 0.9em;
+		}
+		.abbrev-flags input.trim-input {
+			width: 6em;
+		}
+		.abbrev-raw-marker {
+			font-family: monospace;
+			font-size: 0.85em;
+			opacity: 0.7;
 		}
 	</html:style>
 </window>

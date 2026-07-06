@@ -105,8 +105,18 @@ var ZoteroCommandLineHandler = {
 			var docId = cmdLine.handleFlagWithParam("ZoteroIntegrationDocument", false);
 			var templateVersion = parseInt(cmdLine.handleFlagWithParam("ZoteroIntegrationTemplateVersion", false));
 			templateVersion = isNaN(templateVersion) ? 0 : templateVersion;
-			
-			Zotero.Integration.execCommand(agent, command, docId, templateVersion);
+
+			// Free-form command payload, e.g. the paragraph text for expandMacros
+			var commandData = cmdLine.handleFlagWithParam("ZoteroIntegrationMacroContext", false);
+
+			// Macro-pill messages bypass execCommand: showing the pill must not wait
+			// on a session, and buffered keystrokes go straight to the pill window
+			if (command == "showMacroPill" || command == "pillBuffer") {
+				Zotero.Integration.MacroPill.handleCommand(command, agent, docId, templateVersion, commandData);
+			}
+			else {
+				Zotero.Integration.execCommand(agent, command, docId, templateVersion, commandData);
+			}
 		}
 		// Only open main window if we aren't handling an integration command
 		else if (!Zotero.getMainWindow()) {

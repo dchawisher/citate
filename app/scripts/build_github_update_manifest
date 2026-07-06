@@ -1,0 +1,131 @@
+#!/bin/bash
+#
+# Generates static update.xml manifests for GitHub-hosted auto-updates.
+#
+# The app checks for updates at (see app/assets/application.ini):
+#
+#   https://raw.githubusercontent.com/dchawisher/citate/main/updates/%CHANNEL%/%BUILD_TARGET%/update.xml
+#
+# This script writes updates/<channel>/<build target>/update.xml at the repo root
+# for each requested platform, pointing at the full MAR attached to the GitHub
+# release for the given tag. Commit and push the updates/ directory to main to
+# make the update live.
+#
+# Prereqs: full MARs built into app/dist by
+#   app/update-packaging/build_autoupdate.sh -f -l -c CHANNEL -p PLATFORMS VERSION
+# and the corresponding packaged app still present in app/staging (for the build ID).
+#
+set -euo pipefail
+
+SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+APP_ROOT_DIR="$(dirname "$SCRIPT_DIR")"
+REPO_ROOT_DIR="$(dirname "$APP_ROOT_DIR")"
+. "$APP_ROOT_DIR/config.sh"
+
+REPO_URL="https://github.com/dchawisher/citate"
+
+function usage {
+	cat >&2 <<DONE
+Usage: $0 -c CHANNEL -p BUILDS [-t TAG] VERSION
+ -c CHANNEL   Release channel ('release', 'beta')
+ -p BUILDS    Comma-separated builds: mac, win32, win-x64, win-arm64,
+              linux-i686, linux-x86_64, linux-arm64
+ -t TAG       GitHub release tag (default: vVERSION)
+Example: $0 -c release -p win-x64 9.1.0
+DONE
+	exit 1
+}
+
+CHANNEL=""
+BUILDS=""
+TAG=""
+while getopts "c:p:t:" opt; do
+	case $opt in
+		c) CHANNEL="$OPTARG";;
+		p) BUILDS="$OPTARG";;
+		t) TAG="$OPTARG";;
+		*) usage;;
+	esac
+done
+shift $((OPTIND - 1))
+VERSION="${1:-}"
+
+[[ -n $CHANNEL && -n $BUILDS && -n $VERSION ]] || usage
+TAG="${TAG:-v$VERSION}"
+
+if command -v sha512sum > /dev/null; then
+	SHACMD="sha512sum"
+else
+	SHACMD="shasum -a 512"
+fi
+
+# BUILD_TARGET is what the app substitutes into the update URL:
+# Services.appinfo.OS + "_" + Services.appinfo.XPCOMABI
+function build_targets {
+	case $1 in
+		win32) echo "WINNT_x86-msvc";;
+		win-x64) echo "WINNT_x86_64-msvc";;
+		win-arm64) echo "WINNT_aarch64-msvc";;
+		linux-i686) echo "Linux_x86-gcc3";;
+		linux-x86_64) echo "Linux_x86_64-gcc3";;
+		linux-arm64) echo "Linux_aarch64-gcc3";;
+		# Universal binary — serve both architectures
+		mac) echo "Darwin_x86_64-gcc3 Darwin_aarch64-gcc3";;
+		*) echo "Unknown build '$1'" >&2; exit 1;;
+	esac
+}
+
+function gecko_version {
+	case $1 in
+		mac) echo "$GECKO_VERSION_MAC";;
+		win*) echo "$GECKO_VERSION_WIN";;
+		linux*) echo "$GECKO_VERSION_LINUX";;
+	esac
+}
+
+IFS=',' read -ra build_list <<< "$BUILDS"
+for build in "${build_list[@]}"; do
+	mar="$DIST_DIR/Citate-$VERSION-full_$build.mar"
+	if [ ! -f "$mar" ]; then
+		echo "$mar not found -- run build_autoupdate.sh first" >&2
+		exit 1
+	fi
+
+	if [[ $build == "mac" ]]; then
+		app_ini="$STAGE_DIR/Citate.app/Contents/Resources/application.ini"
+	else
+		app_ini="$STAGE_DIR/Citate_$build/application.ini"
+	fi
+	if [ ! -f "$app_ini" ]; then
+		echo "$app_ini not found -- staged build for $build is missing" >&2
+		exit 1
+	fi
+	buildid=$(perl -ne 'print $1 if /^BuildID=(.+)/' "$app_ini")
+	staged_version=$(perl -ne 'print $1 if /^Version=(.+)/' "$app_ini")
+	if [[ $staged_version != "$VERSION" ]]; then
+		echo "Staged build is $staged_version, not $VERSION -- rebuild first" >&2
+		exit 1
+	fi
+
+	size=$(wc -c < "$mar" | tr -d ' ')
+	hash=$($SHACMD "$mar" | awk '{print $1}')
+	platform_version=$(gecko_version "$build" | sed 's/esr$//')
+	mar_url="$REPO_URL/releases/download/$TAG/$(basename "$mar")"
+
+	for target in $(build_targets "$build"); do
+		outdir="$REPO_ROOT_DIR/updates/$CHANNEL/$target"
+		mkdir -p "$outdir"
+		cat > "$outdir/update.xml" <<DONE
+<?xml version="1.0" encoding="UTF-8"?>
+<updates>
+  <update type="minor" displayVersion="$VERSION" appVersion="$VERSION" platformVersion="$platform_version" buildID="$buildid" detailsURL="$REPO_URL/releases/tag/$TAG">
+    <patch type="complete" URL="$mar_url" hashFunction="sha512" hashValue="$hash" size="$size"/>
+  </update>
+</updates>
+DONE
+		echo "Wrote updates/$CHANNEL/$target/update.xml -> $mar_url"
+	done
+done
+
+echo
+echo "Commit and push the updates/ directory to main to publish."

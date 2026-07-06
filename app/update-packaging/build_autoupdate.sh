@@ -110,7 +110,7 @@ for version in "$FROM" "$TO"; do
 		continue
 	fi
 	
-	echo "Getting Zotero version $version"
+	echo "Getting Citate version $version"
 	
 	versiondir="$UPDATE_STAGE_DIR/$version"
 	
@@ -311,7 +311,7 @@ for build in "mac" "win32" "win-x64" "win-arm64" "linux-i686" "linux-x86_64" "li
 		if [[ $BUILD_MAC == 0 ]]; then
 			continue
 		fi
-		dir="Zotero.app"
+		dir="Citate.app"
 	else
 		if ([[ $build == "win32" ]] || [[ $build == "win-x64" ]] || [[ $build == "win-arm64" ]]) && [[ $BUILD_WIN == 0 ]]; then
 			continue
@@ -319,26 +319,30 @@ for build in "mac" "win32" "win-x64" "win-arm64" "linux-i686" "linux-x86_64" "li
 		if ([[ $build == "linux-i686" ]] || [[ $build == "linux-x86_64" ]] || [[ $build == "linux-arm64" ]]) && [[ $BUILD_LINUX == 0 ]]; then
 			continue
 		fi
-		dir="Zotero_$build"
+		dir="Citate_$build"
+	fi
+	if [[ ! -d "$UPDATE_STAGE_DIR/$TO/$dir" ]]; then
+		echo "Skipping $build -- $dir not staged"
+		continue
 	fi
 	if [[ $BUILD_INCREMENTAL == 1 ]] && [[ -d "$UPDATE_STAGE_DIR/$FROM/$dir" ]]; then
 		echo
 		echo "Building incremental $build update from $FROM to $TO"
-		"$SCRIPT_DIR/make_incremental_update.sh" "$DIST_DIR/Zotero-${TO}-${FROM}_$build.mar" "$UPDATE_STAGE_DIR/$FROM/$dir" "$UPDATE_STAGE_DIR/$TO/$dir"
+		"$SCRIPT_DIR/make_incremental_update.sh" "$DIST_DIR/Citate-${TO}-${FROM}_$build.mar" "$UPDATE_STAGE_DIR/$FROM/$dir" "$UPDATE_STAGE_DIR/$TO/$dir"
 		CHANGES_MADE=1
 		
 		# If it's an incremental patch from a 6.0 build, use bzip instead of xz
 		if [[ $FROM = 6.0* ]]; then
 			echo "Building bzip2 version of incremental $build update from $FROM to $TO"
-			"$SCRIPT_DIR/xz_to_bzip" "$DIST_DIR/Zotero-${TO}-${FROM}_$build.mar" "$DIST_DIR/Zotero-${TO}-${FROM}_${build}_bz.mar"
-			rm "$DIST_DIR/Zotero-${TO}-${FROM}_$build.mar"
-			mv "$DIST_DIR/Zotero-${TO}-${FROM}_${build}_bz.mar" "$DIST_DIR/Zotero-${TO}-${FROM}_$build.mar"
+			"$SCRIPT_DIR/xz_to_bzip" "$DIST_DIR/Citate-${TO}-${FROM}_$build.mar" "$DIST_DIR/Citate-${TO}-${FROM}_${build}_bz.mar"
+			rm "$DIST_DIR/Citate-${TO}-${FROM}_$build.mar"
+			mv "$DIST_DIR/Citate-${TO}-${FROM}_${build}_bz.mar" "$DIST_DIR/Citate-${TO}-${FROM}_$build.mar"
 		fi
 	fi
 	if [[ $BUILD_FULL == 1 ]]; then
 		echo
 		echo "Building full $build update for $TO"
-		"$SCRIPT_DIR/make_full_update.sh" "$DIST_DIR/Zotero-${TO}-full_$build.mar" "$UPDATE_STAGE_DIR/$TO/$dir"
+		"$SCRIPT_DIR/make_full_update.sh" "$DIST_DIR/Citate-${TO}-full_$build.mar" "$UPDATE_STAGE_DIR/$TO/$dir"
 		CHANGES_MADE=1
 			
 		# Make a bzip version of all complete patches for serving to <7.0 builds. Don't bother with
@@ -347,7 +351,7 @@ for build in "mac" "win32" "win-x64" "win-arm64" "linux-i686" "linux-x86_64" "li
 		# We can stop this once we do a waterfall build that all older versions get updated to.
 		if [[ $build != "win-x64" ]] && [[ $build != "win-arm64" ]]; then
 			echo "Building bzip2 version of full $build update for $TO"
-			"$SCRIPT_DIR/xz_to_bzip" "$DIST_DIR/Zotero-${TO}-full_$build.mar" "$DIST_DIR/Zotero-${TO}-full_bz_${build}.mar"
+			"$SCRIPT_DIR/xz_to_bzip" "$DIST_DIR/Citate-${TO}-full_$build.mar" "$DIST_DIR/Citate-${TO}-full_bz_${build}.mar"
 		fi
 	fi
 done

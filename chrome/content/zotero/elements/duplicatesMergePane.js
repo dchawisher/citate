@@ -77,13 +77,13 @@
 				else {
 					otherItems.push(item);
 				}
-				
+
 				if (!item.isRegularItem() || ['annotation', 'attachment', 'note'].includes(item.itemType)) {
 					let msg = Zotero.getString('pane.item.duplicates.onlyTopLevel');
 					ZoteroPane.itemPane.setItemPaneMessage(msg);
 					return false;
 				}
-				
+
 				// Make sure all items are of the same type
 				if (itemTypeID) {
 					if (itemTypeID != item.itemTypeID) {
@@ -102,37 +102,37 @@
 					itemTypeID = item.itemTypeID;
 				}
 			}
-			
+
 			this._items = items;
-			
+
 			this._items.sort(function (a, b) {
 				return a.dateAdded > b.dateAdded ? 1 : a.dateAdded == b.dateAdded ? 0 : -1;
 			});
-			
+
 			//
 			// Update the UI
 			//
-			
-			let button = document.getElementById('zotero-duplicates-merge-button');
-			let versionSelect = document.getElementById('zotero-duplicates-merge-version-select');
-			let itembox = document.getElementById('zotero-duplicates-merge-info-box');
-			let fieldSelect = document.getElementById('zotero-duplicates-merge-field-select');
-			
+
+			let button = this.querySelector('#zotero-duplicates-merge-button');
+			let versionSelect = this.querySelector('#zotero-duplicates-merge-version-select');
+			let itembox = this.querySelector('#zotero-duplicates-merge-info-box');
+			let fieldSelect = this.querySelector('#zotero-duplicates-merge-field-select');
+
 			let alternatives = oldestItem.multiDiff(otherItems, this._ignoreFields);
 			if (alternatives) {
 				// Populate richlistbox with Date Added values from all items
-				let dateList = document.getElementById('zotero-duplicates-merge-original-date');
+				let dateList = this.querySelector('#zotero-duplicates-merge-original-date');
 				dateList.innerHTML = '';
-				
+
 				let numRows = 0;
 				for (let item of items) {
 					let date = Zotero.Date.sqlToDate(item.dateAdded, true);
 					dateList.appendItem(date.toLocaleString());
 					numRows++;
 				}
-				
+
 				dateList.setAttribute('rows', numRows);
-				
+
 				// If we set this inline, the selection doesn't take on the first
 				// selection after unhiding versionSelect (when clicking
 				// from a set with no differences) -- tested in Fx5.0.1
@@ -140,20 +140,20 @@
 					dateList.selectedIndex = 0;
 				}, 0);
 			}
-			
+
 			document.l10n.setArgs(button, { count: otherItems.length + 1 });
 			versionSelect.hidden = fieldSelect.hidden = !alternatives;
 			itembox.hiddenFields = alternatives ? [] : ['dateAdded', 'dateModified'];
 			// Since the header of the collapsible section is hidden, the section has to be opened
 			itembox.open = true;
-			
+
 			this.setMaster(0);
-			
+
 			return true;
 		}
-		
+
 		setMaster(pos) {
-			let itembox = document.getElementById('zotero-duplicates-merge-info-box');
+			let itembox = this.querySelector('#zotero-duplicates-merge-info-box');
 			itembox.mode = 'fieldmerge';
 			
 			this._otherItems = this._items.concat();
@@ -178,7 +178,7 @@
 		}
 		
 		async merge() {
-			let itembox = document.getElementById('zotero-duplicates-merge-info-box');
+			let itembox = this.querySelector('#zotero-duplicates-merge-info-box');
 			Zotero.CollectionTreeCache.clear();
 			// Update master item with any field alternatives from the item box
 			let json = this._masterItem.toJSON();

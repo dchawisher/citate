@@ -185,6 +185,18 @@ collections-menu-show-recently-read =
     .label = Show { recently-read }
 item-menu-remove-from-recently-read =
     .label = Remove from { recently-read }…
+recently-merged = Recently Merged
+collections-menu-show-recently-merged =
+    .label = Show { recently-merged }
+recently-merged-sources-label = This item was created by merging:
+recently-merged-restore-button =
+    .label = Restore as Separate Item
+recently-merged-repick-button =
+    .label = Choose Fields to Keep…
+recently-merged-repick-cancel-button =
+    .label = Back
+recently-merged-protect-checkbox =
+    .label = Never automatically merge new imports into this item
 collections-menu-rename-collection =
     .label = Rename Collection
 collections-menu-edit-saved-search =
@@ -695,6 +707,21 @@ item-title-empty-note = Untitled Note
 
 attachment-preview-placeholder = No attachment to preview
 citate-context-annotations-empty = No annotations yet
+
+# Citate info-box row labels (see CITATE_INFO_LAYOUTS in itemBox.js)
+citate-info-row-edition = Edition
+citate-info-row-publication = Publication
+citate-info-row-source = Source
+citate-info-row-document = Document
+citate-info-row-status = Status
+citate-info-row-program-series = Program/Series
+citate-info-row-website = Website
+citate-info-row-pd-citation = PD Citation
+citate-info-other-fields = Other fields
+citate-info-checkbox-unpublished =
+    .label = Unpublished
+citate-info-checkbox-red-flag =
+    .label = Red Flag
 attachment-rename-from-parent =
     .tooltiptext = Rename File to Match Parent Item
 

@@ -37,9 +37,9 @@ echo "==> Rebuilding staged Windows Citate"
 "$repo_root/app/scripts/dir_build" -p w
 
 echo "==> Staging Word template for Citate installer"
-mkdir -p "$repo_root/app/staging/Zotero_win-x64/integration/word-for-windows"
+mkdir -p "$repo_root/app/staging/Citate_win-x64/integration/word-for-windows"
 cp "$repo_root/app/modules/zotero-word-for-windows-integration/install/Citate.dotm" \
-	"$repo_root/app/staging/Zotero_win-x64/integration/word-for-windows/Citate.dotm"
+	"$repo_root/app/staging/Citate_win-x64/integration/word-for-windows/Citate.dotm"
 
 echo "==> Launching local Windows Citate"
 run_args=()

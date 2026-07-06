@@ -24,6 +24,10 @@
 */
 
 {
+	const { CitateReadingDocuments } = ChromeUtils.importESModule(
+		'chrome://zotero/content/citateReadingDocuments.mjs'
+	);
+
 	const waitFrame = async () => {
 		return waitNoLongerThan(new Promise((resolve) => {
 			requestAnimationFrame(resolve);
@@ -55,7 +59,7 @@
 				<html:div class="zotero-view-item-main">
 					<item-pane-header id="zotero-item-pane-header" />
 
-					<html:div class="citate-standard-primary-host" data-citate-reading-host-empty="">
+					<html:div class="citate-reading-host" data-citate-reading-host-empty="">
 						<item-reading-pane id="zotero-citate-reading-pane" data-pane="citate-reading-pane"
 							data-citate-reading-primary=""
 							data-sidenav-options='{"l10nID":"sidenav-attachment-preview","icon":"chrome://zotero/skin/itempane/20/attachment-preview.svg"}'/>
@@ -85,7 +89,6 @@
 					</html:div>
 				</html:div>
 				<html:div class="citate-stacked-splitter" role="separator" aria-orientation="vertical" tabindex="0" hidden="true"/>
-				<html:div class="citate-stacked-primary-host" hidden="true"/>
 			</hbox>
 		`);
 
@@ -226,11 +229,11 @@
 			this._header = this.querySelector('#zotero-item-pane-header');
 			this._paneParent = this.querySelector('#zotero-view-item');
 			this._readingPane = this.querySelector('#zotero-citate-reading-pane');
-			this._standardPrimaryHost = this.querySelector('.citate-standard-primary-host');
+			this._readingHost = this.querySelector('.citate-reading-host');
 			this._standardSplitter = this.querySelector('.citate-standard-splitter');
 			this._stackedSplitter = this.querySelector('.citate-stacked-splitter');
-			this._stackedPrimaryHost = this.querySelector('.citate-stacked-primary-host');
 			this._itemPane = this.closest('item-pane');
+			this._restoreCitateSplitRatios();
 
 			this._container.addEventListener("keydown", this._handleKeydown);
 			this._container.addEventListener('citate-reading-document-select', this._handleCitateReadingDocumentSelect);
@@ -242,7 +245,6 @@
 			this._citateItemPaneClassObserver = new MutationObserver(() => {
 				if (this.item) {
 					this._setCitateReadingPanePlacement();
-					this._applyCitatePaneOrder(this.item);
 				}
 			});
 			this._itemPane && this._citateItemPaneClassObserver.observe(this._itemPane, {
@@ -321,7 +323,17 @@
 
 			this.renderCustomSections();
 			this._restorePinnedPane();
+			// Resolution is cached in CitateReadingDocuments, so this settles the
+			// reading pane's layout without file I/O; the pane's own (potentially
+			// slow) content render happens after the metadata panes, below
 			await this._updateCitateReadingPane(item);
+			if (this.item?.id != item.id) {
+				// A newer render owns the pane now
+				if (Zotero.test) {
+					resolve();
+				}
+				return;
+			}
 
 			let panes = this.getPanes();
 
@@ -371,6 +383,10 @@
 
 				// Only execute async render for visible panes
 				for (let box of panes) {
+					// The reading pane renders after all metadata panes, below
+					if (box === this._readingPane) {
+						continue;
+					}
 					if (!box.asyncRender) {
 						continue;
 					}
@@ -384,6 +400,13 @@
 					// Make sure the layout is updated for next isPaneVisible check
 					await waitDOMUpdate();
 				}
+			}
+
+			// Render the reading pane content only after every metadata pane has
+			// had its chance: an embedded document can take hundreds of
+			// milliseconds and must never delay the item's fields
+			if (!collapsed && !this._readingPane.hidden) {
+				await waitNoLongerThan(this._readingPane.asyncRender(), 500);
 			}
 
 			if (this.item.id == item.id) {
@@ -511,30 +534,46 @@
 		}
 
 		getPane(id) {
-			return this._container.querySelector(`:scope .citate-standard-primary-host > [data-pane="${CSS.escape(id)}"], :scope .zotero-view-item > [data-pane="${CSS.escape(id)}"], :scope .citate-stacked-primary-host > [data-pane="${CSS.escape(id)}"]`);
-		}
-
-		_applyCitatePaneOrder(item) {
-			let order = ['info', 'abstract', 'attachments', 'notes', 'libraries-collections', 'tags', 'related'];
-			this.initPaneOrder(order);
+			return this._container.querySelector(`:scope .citate-reading-host > [data-pane="${CSS.escape(id)}"], :scope .zotero-view-item > [data-pane="${CSS.escape(id)}"]`);
 		}
 
 		async _updateCitateReadingPane(item) {
+			let enabled = this._isCitateReadingPaneEnabled();
 			// In a reader tab the tab itself displays the document, so the pane
 			// lists the open attachment's annotations instead of a redundant preview
-			let readerAttachment = this._getCitateReaderTabAttachment();
-			let readingItem = readerAttachment ? null : await this._getCitateReadingItem(item);
+			let readerAttachment = enabled ? this._getCitateReaderTabAttachment() : null;
+			let readingItem = null;
+			if (enabled && !readerAttachment) {
+				readingItem = await CitateReadingDocuments.getReadingDocument(item);
+				// The selection may have moved on during resolution
+				if (this.item && this.item.id != item.id) {
+					return;
+				}
+			}
 			this._readingPane.item = item;
 			this._readingPane.tabID = this.tabID;
 			this._readingPane.annotationsAttachment = readerAttachment;
 			this._readingPane.readingItem = readingItem;
 			this._setCitateReadingPanePlacement();
-			this._applyCitatePaneOrder(item);
-			await waitDOMUpdate();
-			if ((readingItem || readerAttachment) && !this._collapsed) {
-				await waitNoLongerThan(this._readingPane.asyncRender(), 500);
-			}
+			this._updateCitateReadingIndicator(readingItem);
 			this.sidenav?.updatePaneStatus('citate-reading-pane');
+		}
+
+		/**
+		 * Mark the attachment/note row of the current reading document so the
+		 * single-click-to-read affordance is visible
+		 */
+		_updateCitateReadingIndicator(readingItem) {
+			for (let row of this._container.querySelectorAll('[data-citate-reading-doc]')) {
+				row.removeAttribute('data-citate-reading-doc');
+			}
+			if (!readingItem) {
+				return;
+			}
+			let selector = `attachment-row[attachment-id="${readingItem.id}"], .row[data-item-id="${readingItem.id}"]`;
+			for (let row of this._container.querySelectorAll(selector)) {
+				row.toggleAttribute('data-citate-reading-doc', true);
+			}
 		}
 
 		_getCitateReaderTabAttachment() {
@@ -549,159 +588,79 @@
 			return (attachment && attachment.isFileAttachment()) ? attachment : null;
 		}
 
-		async _getCitateReadingItem(item) {
-			if (!item?.isRegularItem() || item.isFeedItem) {
-				return null;
-			}
-
-			let persisted = await this._getPersistedCitateReadingDocument(item);
-			let persistedItem = this._resolveCitateReadingDocument(item, persisted);
-			if (persistedItem) {
-				return persistedItem;
-			}
-
-			let snapshot = (await this._getCitateSnapshotAttachments(item))[0];
-			if (snapshot) {
-				return snapshot;
-			}
-
-			let noteIDs = item.getNotes();
-			if (noteIDs.length == 1) {
-				let note = Zotero.Items.get(noteIDs[0]);
-				if (this._isCitateReadingItemForParent(item, note)) {
-					return note;
-				}
-			}
-			return null;
-		}
-
-		_resolveCitateReadingDocument(parentItem, data) {
-			if (!data?.key || !['note', 'snapshot'].includes(data.type)) {
-				return null;
-			}
-			let item = Zotero.Items.getByLibraryAndKey(parentItem.libraryID, data.key);
-			if (!this._isCitateReadingItemForParent(parentItem, item)) {
-				return null;
-			}
-			if (data.type == 'note' && item.isNote()) {
-				return item;
-			}
-			if (data.type == 'snapshot' && item.isSnapshotAttachment()) {
-				return item;
-			}
-			return null;
-		}
-
-		_isCitateReadingItemForParent(parentItem, item) {
-			return item
-				&& !item.deleted
-				&& item.parentID == parentItem.id
-				&& (item.isNote?.() || item.isSnapshotAttachment?.());
-		}
-
-		async _getCitateSnapshotAttachments(item) {
-			let attachments = Zotero.Items.get(item.getAttachments(true)) || [];
-			if (!Array.isArray(attachments)) {
-				attachments = [attachments];
-			}
-			let snapshots = attachments.filter(attachment => {
-				return this._isCitateReadingItemForParent(item, attachment)
-					&& attachment.isSnapshotAttachment()
-					&& !Zotero.Attachments.isCitateRawHTMLDebugAttachment(attachment);
-			});
-			let withMetadata = await Promise.all(snapshots.map(async attachment => ({
-				attachment,
-				semantic: await this._isCitateSemanticSnapshotAttachment(attachment)
-			})));
-			return withMetadata
-				.sort((a, b) => Number(b.semantic) - Number(a.semantic))
-				.map(({ attachment }) => attachment);
-		}
-
-		async _isCitateSemanticSnapshotAttachment(attachment) {
-			try {
-				let path = await attachment.getFilePathAsync();
-				if (!path) {
-					return false;
-				}
-				let html = await Zotero.File.getContentsAsync(path, attachment.attachmentCharset || 'utf-8', 262144);
-				return /<body\b[^>]*\bclass\s*=\s*["'][^"']*\b(citate-semantic-snapshot|westlaw-snapshot)\b/i.test(html);
-			}
-			catch (e) {
-				Zotero.debug(`Unable to inspect Citate snapshot attachment ${attachment.id}: ${e}`, 2);
-				return false;
-			}
-		}
-
-		_getCitateReadingSettingKey(item) {
-			return `${item.libraryID}/${item.key}`;
-		}
-
-		async _getPersistedCitateReadingDocument(item) {
-			let value = await Zotero.DB.valueQueryAsync(
-				"SELECT value FROM settings WHERE setting=? AND key=?",
-				['citateReadingDocument', this._getCitateReadingSettingKey(item)]
-			);
-			if (!value) {
-				return null;
-			}
-			try {
-				return JSON.parse(value);
-			}
-			catch (e) {
-				Zotero.logError(e);
-				return null;
-			}
-		}
-
-		async _setPersistedCitateReadingDocument(parentItem, readingItem) {
-			let value = {
-				type: readingItem.isNote() ? 'note' : 'snapshot',
-				key: readingItem.key
-			};
-			await Zotero.DB.queryAsync(
-				"REPLACE INTO settings (setting, key, value) VALUES (?, ?, ?)",
-				['citateReadingDocument', this._getCitateReadingSettingKey(parentItem), JSON.stringify(value)]
-			);
-		}
-
 		_handleCitateReadingDocumentSelect = async (event) => {
 			event.stopPropagation();
 			let parentItem = this.item;
 			let readingItem = Zotero.Items.get(event.detail?.itemID);
-			if (!this._isCitateReadingItemForParent(parentItem, readingItem)) {
+			if (!CitateReadingDocuments.isValidForParent(parentItem, readingItem)) {
+				// Leave the event unclaimed so the row falls back to its stock action
 				return;
 			}
-			await this._setPersistedCitateReadingDocument(parentItem, readingItem);
-			// A reader tab's context pane shows annotations, not the preview
+			// Claim the click (rows fall back to opening when nothing does)
+			event.preventDefault();
+			// With the reading pane disabled, fall back to the stock action so
+			// note and attachment rows never go dead
+			if (!this._isCitateReadingPaneEnabled()) {
+				this._openCitateReadingDocument(readingItem, event.detail?.originalEvent);
+				return;
+			}
+			await CitateReadingDocuments.setReadingDocument(parentItem, readingItem);
+			// A reader tab's context pane shows annotations, not the preview, so
+			// open the selection there to give the click a visible effect
 			if (this._getCitateReaderTabAttachment()) {
+				this._openCitateReadingDocument(readingItem, event.detail?.originalEvent);
 				return;
 			}
 			this._readingPane.item = parentItem;
 			this._readingPane.readingItem = readingItem;
 			this._setCitateReadingPanePlacement();
-			this._applyCitatePaneOrder(parentItem);
+			this._updateCitateReadingIndicator(readingItem);
 			await this._readingPane._forceRenderAll();
 			this.sidenav?.updatePaneStatus('citate-reading-pane');
 		};
+
+		_openCitateReadingDocument(readingItem, originalEvent) {
+			if (readingItem.isNote()) {
+				ZoteroPane.openNote(readingItem.id);
+			}
+			else {
+				ZoteroPane.viewAttachment(readingItem.id, originalEvent);
+			}
+		}
 
 		_handleCitateReadingPaneEnabledChange = () => {
 			if (!this.item) {
 				return;
 			}
-			this._setCitateReadingPanePlacement();
-			this._applyCitatePaneOrder(this.item);
-			this.sidenav?.updatePaneStatus('citate-reading-pane');
+			this._updateCitateReadingPane(this.item)
+				.then(() => {
+					if (!this._readingPane.hidden && !this._collapsed) {
+						return this._readingPane.asyncRender();
+					}
+					return null;
+				})
+				.catch(e => Zotero.logError(e));
 		};
 
 		_isCitateReadingPaneEnabled() {
 			return Zotero.Prefs.get('citate.itemReadingPane.enabled') !== false;
 		}
 
+		/**
+		 * Revert the reading pane's condensed preview from its expanded state.
+		 * Called when the item pane leaves the single-item view, which never
+		 * reaches _updateCitateReadingPane.
+		 */
+		collapseCitateReadingPreview() {
+			this._readingPane?.collapseSnapshotPreview?.();
+		}
+
+		// Layout is CSS-only: the reading pane never moves in the DOM (a move
+		// would tear it down and rebuild it — see XULElementBase); the stacked
+		// and standard arrangements are both driven by the attributes set here
 		_setCitateReadingPanePlacement() {
 			let readerEnabled = this._isCitateReadingPaneEnabled();
 			let useSplit = readerEnabled && this._itemPane?.classList.contains('stacked');
-			let targetHost = useSplit ? this._stackedPrimaryHost : this._standardPrimaryHost;
 			if (this._readingPane) {
 				this._readingPane.readerEnabled = readerEnabled;
 				this._readingPane.showEmptyState = useSplit && !this._readingPane.readingItem;
@@ -710,21 +669,16 @@
 			this._paneParent.toggleAttribute('data-citate-stacked-split', useSplit);
 			this._itemPane?.toggleAttribute('data-citate-stacked-split', useSplit);
 			this._stackedSplitter.hidden = !useSplit;
-			this._stackedPrimaryHost.hidden = !useSplit;
-			this._standardPrimaryHost.hidden = useSplit;
 			this._standardSplitter.hidden = useSplit || this._readingPane.hidden;
-			this._standardPrimaryHost.toggleAttribute(
+			this._readingHost.toggleAttribute(
 				'data-citate-reading-host-empty',
 				!useSplit && this._readingPane.hidden
 			);
-			this._readingPane.setAttribute('data-citate-reading-primary', '');
 
-			if (this._readingPane?.parentElement === targetHost) {
-				return;
+			if (this._citateUseSplit !== useSplit) {
+				this._citateUseSplit = useSplit;
+				this._minScrollHeight = 0;
 			}
-
-			this._minScrollHeight = 0;
-			targetHost.append(this._readingPane);
 		}
 
 		_handleCitateStandardSplitterMouseDown = (event) => {
@@ -754,6 +708,7 @@
 			this._citateStandardDragItemPane = null;
 			document.removeEventListener('mousemove', this._handleCitateStandardSplitterMouseMove, true);
 			document.removeEventListener('mouseup', this._handleCitateStandardSplitterMouseUp, true);
+			this._persistCitateSplitRatio('standard');
 		};
 
 		_handleCitateStandardSplitterKeyDown = (event) => {
@@ -775,10 +730,11 @@
 				next += (event.key === 'ArrowUp' ? -0.05 : 0.05);
 			}
 			this._setCitateStandardSplitRatio(next);
+			this._persistCitateSplitRatio('standard');
 		};
 
 		_setCitateStandardSplitFromClientY(clientY) {
-			let mainRect = this._standardPrimaryHost.parentElement.getBoundingClientRect();
+			let mainRect = this._readingHost.parentElement.getBoundingClientRect();
 			let headerRect = this._header.getBoundingClientRect();
 			let top = headerRect.bottom;
 			let height = mainRect.bottom - top;
@@ -789,8 +745,9 @@
 			this._setCitateStandardSplitRatio(ratio);
 		}
 
-		// In the library the ratio lives on <item-pane>; in a reader tab's context
-		// pane it lives on this element, so it's per-tab and never persisted
+		// In the library the ratio lives on <item-pane> and is persisted to a
+		// pref; in a reader tab's context pane it lives on this element, so it's
+		// per-tab and intentionally not persisted
 		_getCitateStandardSplitHost() {
 			return this._itemPane || this;
 		}
@@ -798,6 +755,36 @@
 		_setCitateStandardSplitRatio(ratio) {
 			ratio = Math.min(0.75, Math.max(0.2, ratio));
 			this._getCitateStandardSplitHost().style.setProperty('--citate-standard-reader-ratio', ratio.toFixed(3));
+		}
+
+		_restoreCitateSplitRatios() {
+			if (!this._itemPane) {
+				return;
+			}
+			let standard = parseFloat(Zotero.Prefs.get('citate.itemReadingPane.standardSplitRatio'));
+			if (standard) {
+				this._setCitateStandardSplitRatio(standard);
+			}
+			let stacked = parseFloat(Zotero.Prefs.get('citate.itemReadingPane.stackedSplitRatio'));
+			if (stacked) {
+				this._setCitateStackedSplitRatio(stacked);
+			}
+		}
+
+		_persistCitateSplitRatio(kind) {
+			if (!this._itemPane) {
+				return;
+			}
+			let prop = kind == 'standard'
+				? '--citate-standard-reader-ratio'
+				: '--citate-stacked-left-ratio';
+			let pref = kind == 'standard'
+				? 'citate.itemReadingPane.standardSplitRatio'
+				: 'citate.itemReadingPane.stackedSplitRatio';
+			let ratio = parseFloat(this._itemPane.style.getPropertyValue(prop));
+			if (ratio) {
+				Zotero.Prefs.set(pref, ratio.toFixed(3));
+			}
 		}
 
 		_handleCitateStackedSplitterMouseDown = (event) => {
@@ -827,6 +814,7 @@
 			this._citateStackedDragItemPane = null;
 			document.removeEventListener('mousemove', this._handleCitateStackedSplitterMouseMove, true);
 			document.removeEventListener('mouseup', this._handleCitateStackedSplitterMouseUp, true);
+			this._persistCitateSplitRatio('stacked');
 		};
 
 		_handleCitateStackedSplitterKeyDown = (event) => {
@@ -847,6 +835,7 @@
 				next += (event.key === 'ArrowLeft' ? -0.05 : 0.05);
 			}
 			this._setCitateStackedSplitRatio(next);
+			this._persistCitateSplitRatio('stacked');
 		};
 
 		_setCitateStackedSplitFromClientX(clientX) {
@@ -864,15 +853,15 @@
 		}
 
 		getEnabledPane(id) {
-			return this._container.querySelector(`:scope .citate-standard-primary-host > [data-pane="${CSS.escape(id)}"]:not([hidden]), :scope .zotero-view-item > [data-pane="${CSS.escape(id)}"]:not([hidden]), :scope .citate-stacked-primary-host > [data-pane="${CSS.escape(id)}"]:not([hidden])`);
+			return this._container.querySelector(`:scope .citate-reading-host > [data-pane="${CSS.escape(id)}"]:not([hidden]), :scope .zotero-view-item > [data-pane="${CSS.escape(id)}"]:not([hidden])`);
 		}
 
 		getPanes() {
-			return Array.from(this._container.querySelectorAll(':scope .citate-standard-primary-host > [data-pane], :scope .zotero-view-item > [data-pane], :scope .citate-stacked-primary-host > [data-pane]'));
+			return Array.from(this._container.querySelectorAll(':scope .citate-reading-host > [data-pane], :scope .zotero-view-item > [data-pane]'));
 		}
 
 		getEnabledPanes() {
-			return Array.from(this._container.querySelectorAll(':scope .citate-standard-primary-host > [data-pane]:not([hidden]), :scope .zotero-view-item > [data-pane]:not([hidden]), :scope .citate-stacked-primary-host > [data-pane]:not([hidden])'));
+			return Array.from(this._container.querySelectorAll(':scope .citate-reading-host > [data-pane]:not([hidden]), :scope .zotero-view-item > [data-pane]:not([hidden])'));
 		}
 
 		getVisiblePanes() {

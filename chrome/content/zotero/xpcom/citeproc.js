@@ -6591,6 +6591,9 @@ CSL.Engine.Opt = function () {
 
     this.development_extensions = {};
     this.development_extensions.disable_id_positions = false;
+    // When true, a note citation of an item already cited in-text above the
+    // note marker gets position "subsequent" instead of "first" (Citate)
+    this.development_extensions.carry_intext_positions_to_notes = false;
     this.development_extensions.field_hack = true;
     this.development_extensions.allow_field_hack_date_override = true;
     this.development_extensions.locator_date_and_revision = true;
@@ -7379,6 +7382,12 @@ CSL.Engine.prototype.processCitationCluster = function (citation, citationsPre, 
 
     var citations;
     if (this.opt.update_mode === CSL.POSITION) {
+        // Citate: earliest in-text (noteIndex 0) citation index per item, in
+        // document field order. Built during the text pass (i === 0) and read
+        // during the note pass (i === 1), so a note citation of an item
+        // already cited above the note marker renders as "subsequent".
+        var carryTextPositions = this.opt.development_extensions.carry_intext_positions_to_notes;
+        var textFirstIndex = {};
         for (var i = 0; i < 2; i += 1) {
             var first_ref = {};
             var last_ref = {};
@@ -7430,6 +7439,11 @@ CSL.Engine.prototype.processCitationCluster = function (citation, citationsPre, 
                     var item_id = item[0].id;
                     var first_id = item[0].legislation_id ? item[0].legislation_id : item[0].id;
                     var last_id = item[0].legislation_id ? item[0].legislation_id : item[0].container_id ? item[0].container_id : item[0].id;
+                    if (carryTextPositions && i === 0
+                            && onecitation.properties.mode !== "author-only"
+                            && "undefined" === typeof textFirstIndex[first_id]) {
+                        textFirstIndex[first_id] = onecitation.properties.index;
+                    }
                     var myxloc = item[1]["locator-extra"];
                     var mylocator = item[1].locator;
                     var mylabel = item[1].label;
@@ -7512,11 +7526,22 @@ CSL.Engine.prototype.processCitationCluster = function (citation, citationsPre, 
                     
                     // So ... we run an independent test on first_ref[first_id]], and let this ride.
                     
+                    var carriedFromText = false;
                     if ("undefined" === typeof last_ref[last_id] && onecitation.properties.mode !== "author-only") {
                         first_ref[first_id] = onecitation.properties.noteIndex;
                         last_ref[last_id] = onecitation.properties.noteIndex;
                         first_container_ref[last_id] = onecitation.properties.noteIndex;
-                        item[1].position = CSL.POSITION_FIRST;
+                        if (carryTextPositions && i === 1
+                                && "undefined" !== typeof textFirstIndex[first_id]
+                                && textFirstIndex[first_id] < onecitation.properties.index) {
+                            // Cited in-text above this note's marker: subsequent, but
+                            // leave first-reference-note-number unset (there is no note
+                            // to point back to) and don't treat the note as near-note
+                            item[1].position = CSL.POSITION_SUBSEQUENT;
+                            carriedFromText = true;
+                        } else {
+                            item[1].position = CSL.POSITION_FIRST;
+                        }
                     } else {
                         //
                         // backward-looking position evaluation happens here.
@@ -7701,7 +7726,8 @@ CSL.Engine.prototype.processCitationCluster = function (citation, citationsPre, 
                     }
                     if (onecitation.properties.noteIndex) {
                         var note_distance = parseInt(onecitation.properties.noteIndex, 10) - parseInt(last_ref[last_id], 10);
-                        if (item[1].position !== CSL.POSITION_FIRST 
+                        if (item[1].position !== CSL.POSITION_FIRST
+                            && !carriedFromText
                             && note_distance <= this.citation.opt["near-note-distance"]) {
                             item[1]["near-note"] = true;
                         }
@@ -8249,11 +8275,45 @@ CSL.getCitationCluster = function (inputList, citation) {
         // true is to block reset of shadow numbers
         
         
-        if (pos > 0) {
-            CSL.getCite.call(this, Item, item, "" + inputList[(pos - 1)][0].id, true);
-        } else {
+        var citatePrevItemID = pos > 0 ? "" + inputList[(pos - 1)][0].id : null;
+        var citateQueueLen = this.output.queue.length;
+        var citateCiteLocalesLen = this.tmp.cite_locales.length;
+        var citateTermPredecessor = this.tmp.term_predecessor;
+        if (pos === 0) {
             this.tmp.term_predecessor = false;
-            CSL.getCite.call(this, Item, item, null, true);
+        }
+        CSL.getCite.call(this, Item, item, citatePrevItemID, true);
+
+        // Citate: if a positioned cite renders no content (e.g. a style whose
+        // ibid-with-locator path is empty for vendor-neutral cites), retry at a
+        // less specific position instead of surfacing a CSL style error.
+        // ibid/ibid-with-locator fall back to the subsequent short form (which
+        // keeps the locator) rather than bare ibid, then to the full form.
+        if (item && !item["suppress-author"] && !item["author-only"]
+                && !CSL.citateBlobsHaveContent(this.output.queue, citateQueueLen)) {
+            var citateFallbackPositions = {};
+            citateFallbackPositions[CSL.POSITION_IBID_WITH_LOCATOR] = CSL.POSITION_SUBSEQUENT;
+            citateFallbackPositions[CSL.POSITION_IBID] = CSL.POSITION_SUBSEQUENT;
+            citateFallbackPositions[CSL.POSITION_CONTAINER_SUBSEQUENT] = CSL.POSITION_SUBSEQUENT;
+            citateFallbackPositions[CSL.POSITION_SUBSEQUENT] = CSL.POSITION_FIRST;
+            var citateRetryItem = item;
+            while (!CSL.citateBlobsHaveContent(this.output.queue, citateQueueLen)
+                    && "undefined" !== typeof citateFallbackPositions[citateRetryItem.position]) {
+                var citateNextPosition = citateFallbackPositions[citateRetryItem.position];
+                citateRetryItem = {};
+                for (var citateKey in item) {
+                    citateRetryItem[citateKey] = item[citateKey];
+                }
+                citateRetryItem.position = citateNextPosition;
+                if (citateNextPosition === CSL.POSITION_FIRST) {
+                    citateRetryItem["near-note"] = false;
+                }
+                this.output.queue.length = citateQueueLen;
+                this.tmp.cite_locales.length = citateCiteLocalesLen;
+                this.tmp.term_predecessor = pos === 0 ? false : citateTermPredecessor;
+                this.tmp.shadow_numbers = {};
+                CSL.getCite.call(this, Item, citateRetryItem, citatePrevItemID, true);
+            }
         }
 
         // Make a note of any errors
@@ -8504,6 +8564,34 @@ CSL.getCitationCluster = function (inputList, citation) {
  * (This is dual-purposed for generating individual
  * entries in a bibliography.)
  */
+// Citate: report whether the output queue holds any rendered content from
+// index `start` onward. Leaf blobs carry their text in `blobs` as a string
+// (numeric blobs included), so any nonempty leaf counts as content. Used to
+// detect cites that would render empty so they can be retried at a less
+// specific position.
+CSL.citateBlobsHaveContent = function (blobs, start) {
+    for (var i = start || 0, ilen = blobs.length; i < ilen; i++) {
+        var blob = blobs[i];
+        if (!blob) {
+            continue;
+        }
+        if ("string" === typeof blob) {
+            if (blob) {
+                return true;
+            }
+        } else if ("string" === typeof blob.blobs) {
+            if (blob.blobs) {
+                return true;
+            }
+        } else if (blob.blobs && blob.blobs.length) {
+            if (CSL.citateBlobsHaveContent(blob.blobs, 0)) {
+                return true;
+            }
+        }
+    }
+    return false;
+};
+
 CSL.getCite = function (Item, item, prevItemID, blockShadowNumberReset) {
     var next, error_object;
     var areaOrig = this.tmp.area;
@@ -21021,7 +21109,11 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
                 slug: slug,
                 rawLabel: rawLabel,
                 value: value,
-                joiningSuffix: endValue ? "-" : "",
+                // Range joins are marked explicitly (rangeJoin) rather than by
+                // smuggling a hyphen in the joiner; fixRanges keys on the flag
+                // and collapses/rewrites the delimiter as appropriate.
+                joiningSuffix: endValue ? getStructuredPointRangeDelimiter() : "",
+                rangeJoin: !!endValue,
                 forcePlural: forcePlural,
                 hideLabel: hideLabel,
                 compactSymbol: compactSymbol,
@@ -21166,6 +21258,7 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
                 info = composeNumberInfo("", token.slug + " ", "" + token.value, token.joiningSuffix, j);
             }
             info.forcePlural = !!token.forcePlural;
+            info.rangeJoin = !!token.rangeJoin;
             info.hideStructuredLabel = !!token.hideLabel;
             info.compactSymbol = token.compactSymbol;
             info.contextualHeadLabel = !!token.contextualHeadLabel;
@@ -21386,6 +21479,18 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
         return rangeDelimiter;
     }
 
+    // A join between two values is a range when it is flagged explicitly
+    // (structured locators) or when the parsed joiner is a hyphen or en dash
+    // (legacy string locators). Detection must not depend on which dash
+    // character happens to be in use.
+    function isRangeJoin(val) {
+        if (val.rangeJoin) {
+            return true;
+        }
+        var joiner = val.joiningSuffix ? ("" + val.joiningSuffix).trim() : "";
+        return joiner === "-" || joiner === "\u2013";
+    }
+
     function manglePageNumbers(values, i, currentInfo) {
         if (i<1) {
             return;
@@ -21401,10 +21506,11 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
                 return;
             }
         }
-        if (values[i-1].joiningSuffix !== "-") {
+        if (!isRangeJoin(values[i-1]) || values[i-1].rangeProcessed) {
             currentInfo.count = 1;
             return;
         }
+        values[i-1].rangeProcessed = true;
         if (!me.opt["page-range-format"] && (parseInt(values[i-1].value, 10) > parseInt(values[i].value, 10))) {
             values[i-1].joiningSuffix = fixupRangeDelimiter(variable, values[i], values[i-1].joiningSuffix, true);
             return;
@@ -21441,6 +21547,16 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
             values[i-1].joiningSuffix = rangeDelimiter;
             values[i].particle = m[4];
             values[i].value = m[5];
+        } else if (values[i-1].rangeJoin) {
+            // Explicitly flagged ranges (structured locators) whose endpoints
+            // the numeric range machinery cannot parse (hyphenated section
+            // numbers etc.) collapse through the same formatter used for
+            // source-stored section ranges: "14-72 to 14-75" ->
+            // "14-72" <en dash> "75". Legacy hyphen-split chunks that merely
+            // look like ranges are left as parsed.
+            values[i].value = CSL.Util.LegalSectionFormatter.compactEndpoint(
+                "" + values[i-1].value, "" + values[i].value, "range");
+            values[i-1].joiningSuffix = me.getTerm("page-range-delimiter") || "\u2013";
         }
         currentInfo.count = 0;
     }
@@ -21466,12 +21582,26 @@ CSL.Engine.prototype.processNumber = function (node, ItemObject, variable) {
                 currentInfo.count = 0;
                 currentInfo.label = null;
                 var isNumeric = val.numeric;
-                val.joiningSuffix = fixupRangeDelimiter(variable, val, val.joiningSuffix, isNumeric);
-            } else if (currentInfo.label === val.label && val.joiningSuffix === "-") {
-                // So if there is a hyphen here, and none previous, reset to 1
+                if (isRangeJoin(val) && !val.rangeProcessed
+                        && i < ilen - 1
+                        && values[i+1].label === val.label
+                        && !values[i+1].collapsible) {
+                    // Endpoints the page-range machinery cannot process
+                    // (hyphenated section numbers etc.) collapse through the
+                    // same formatter used for source-stored section ranges:
+                    // "14-72 to 14-75" -> "14-72" <en dash> "75".
+                    val.rangeProcessed = true;
+                    values[i+1].value = CSL.Util.LegalSectionFormatter.compactEndpoint(
+                        "" + val.value, "" + values[i+1].value, "range");
+                    val.joiningSuffix = me.getTerm("page-range-delimiter") || "\u2013";
+                } else {
+                    val.joiningSuffix = fixupRangeDelimiter(variable, val, val.joiningSuffix, isNumeric);
+                }
+            } else if (currentInfo.label === val.label && isRangeJoin(val)) {
+                // A range join here starts a new pair, so reset to 1
                 currentInfo.count = 1;
-            } else if (currentInfo.label === val.label && val.joiningSuffix !== "-") {
-                // If there is NO hyphen here, count up
+            } else if (currentInfo.label === val.label && !isRangeJoin(val)) {
+                // Not a range join, count up
                 currentInfo.count++;
                 if (currentInfo.count === 2) {
                     manglePageNumbers(values, i, currentInfo);

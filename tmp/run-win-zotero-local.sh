@@ -2,7 +2,7 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-src="$repo_root/app/staging/Zotero_win-x64"
+src="$repo_root/app/staging/Citate_win-x64"
 profiles_root="${CITATE_PROFILES_DIR:-${ZOTERO_PROFILES_DIR:-$HOME/.zotero/zotero}}"
 data_mode="${CITATE_WIN_DATA_MODE:-${ZOTERO_WIN_DATA_MODE:-native}}"
 debugger=0
@@ -35,8 +35,8 @@ while [[ $# -gt 0 ]]; do
 	shift
 done
 
-if [[ ! -x "$src/zotero.exe" ]]; then
-	echo "Could not find Windows Citate build at $src/zotero.exe" >&2
+if [[ ! -x "$src/citate.exe" ]]; then
+	echo "Could not find Windows Citate build at $src/citate.exe" >&2
 	echo "Build it first, then rerun this script." >&2
 	exit 1
 fi
@@ -240,7 +240,7 @@ $ErrorActionPreference = 'Stop'
 
 $src = $Source
 $dst = Join-Path $env:LOCALAPPDATA 'Citate\Citate_win-x64'
-$citateExe = Join-Path $dst 'zotero.exe'
+$citateExe = Join-Path $dst 'citate.exe'
 $profile = $WinProfileDir
 if ([string]::IsNullOrWhiteSpace($profile)) {
 	$profile = Join-Path $env:LOCALAPPDATA 'Citate\Profile'
@@ -422,7 +422,7 @@ function Link-DataDirectory([string] $from, [string] $to, [bool] $requireLink) {
 }
 
 function Get-CitateProcess {
-	Get-CimInstance Win32_Process -Filter "Name = 'zotero.exe'" |
+	Get-CimInstance Win32_Process -Filter "Name = 'citate.exe'" |
 		Where-Object { $_.ExecutablePath -ieq $citateExe }
 }
 

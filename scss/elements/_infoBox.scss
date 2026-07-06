@@ -42,9 +42,63 @@ info-box {
 			}
 		}
 
-		.citate-extra-checkboxes {
+		.citate-field-checkboxes {
 			align-items: center;
 			gap: 12px;
+		}
+
+		.citate-assessment {
+			align-items: center;
+
+			.citate-importance {
+				align-items: center;
+				display: inline-flex;
+				gap: 2px;
+			}
+
+			.citate-importance-star {
+				color: var(--fill-quarternary);
+				font-size: 14px;
+				line-height: 1;
+
+				&.filled {
+					color: var(--accent-yellow);
+				}
+			}
+
+			.citate-importance-editable .citate-importance-star {
+				cursor: pointer;
+			}
+
+			// Hover preview: fill up to the hovered star
+			.citate-importance-editable:hover {
+				.citate-importance-star {
+					color: var(--accent-yellow);
+				}
+
+				.citate-importance-star:hover ~ .citate-importance-star {
+					color: var(--fill-quarternary);
+				}
+			}
+
+			.citate-impact-control {
+				border-radius: 5px;
+				margin-inline-start: auto;
+				padding: 1px 6px;
+				white-space: nowrap;
+
+				&.empty {
+					color: var(--fill-tertiary);
+				}
+
+				&[role="button"] {
+					cursor: pointer;
+
+					&:hover {
+						background-color: var(--fill-quinary);
+					}
+				}
+			}
 		}
 
 		checkbox[native] {

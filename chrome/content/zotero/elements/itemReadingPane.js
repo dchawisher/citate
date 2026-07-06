@@ -56,6 +56,10 @@
 
 		set readingItem(item) {
 			this._readingItem = this._isSupportedReadingItem(item) ? item : null;
+			// Revert an expanded condensed preview on any navigation away from
+			// its item, even when this pane stays hidden or unrendered because
+			// the new selection has nothing to display
+			this.collapseSnapshotPreview(this._readingItem?.id ?? null);
 			this._syncVisibility();
 			if (!this._readingItem) {
 				if (this._preview) {
@@ -85,6 +89,15 @@
 			this._syncVisibility();
 		}
 
+		/**
+		 * Revert the preview's condensed snapshot from its expanded state
+		 * unless it is displaying the given item
+		 * @param {?number} exceptItemID
+		 */
+		collapseSnapshotPreview(exceptItemID = null) {
+			this._preview?.collapseSnapshotPreview?.(exceptItemID);
+		}
+
 		get showEmptyState() {
 			return this._showEmptyState;
 		}
@@ -106,6 +119,9 @@
 		get _renderDependencies() {
 			return super._renderDependencies.concat(
 				this._readingItem?.id || null,
+				// Notes are edited in place, so content freshness must be part of
+				// the render identity, not just the item id
+				this._readingItem?.dateModified || null,
 				this._annotationsAttachment?.id || null
 			);
 		}
@@ -302,7 +318,7 @@
 		_isSupportedReadingItem(item) {
 			return item
 				&& !item.deleted
-				&& (item.isNote?.() || item.isSnapshotAttachment?.());
+				&& (item.isNote?.() || item.isSnapshotAttachment?.() || item.isPDFAttachment?.());
 		}
 
 		_syncVisibility() {

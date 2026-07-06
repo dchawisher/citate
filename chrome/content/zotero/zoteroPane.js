@@ -1777,6 +1777,37 @@ var ZoteroPane = new function () {
 				document.getElementById('zotero-item-filter'),
 				{
 					onFilterChange: this.updateItemFilter.bind(this),
+				}
+			);
+		}
+		catch (e) {
+			Zotero.logError(e);
+			Zotero.debug(e, 1);
+		}
+	};
+
+	this.openItemFilterPanel = async function (button) {
+		await this.initItemFilter();
+		if (!this.itemFilter) {
+			return;
+		}
+		var panel = document.getElementById('zotero-item-filter-panel');
+		panel.openPopup(button, 'after_end', 0, 0, false, false);
+		var collectionTreeRow = this.getActiveCollectionTreeRow();
+		if (collectionTreeRow) {
+			await this.itemFilter.onItemViewChanged({ collectionTreeRow });
+		}
+	};
+
+	this.initItemSort = async function () {
+		if (this.itemSort) {
+			return;
+		}
+		try {
+			this.itemSort = await Zotero.ItemFilter.init(
+				document.getElementById('zotero-item-sort'),
+				{
+					mode: 'sort',
 					onSortSelected: async (dataKey) => {
 						if (this.itemsView) {
 							this.itemsView.setSortField(dataKey);
@@ -1798,16 +1829,16 @@ var ZoteroPane = new function () {
 		}
 	};
 
-	this.openItemFilterPanel = async function (button) {
-		await this.initItemFilter();
-		if (!this.itemFilter) {
+	this.openItemSortPanel = async function (button) {
+		await this.initItemSort();
+		if (!this.itemSort) {
 			return;
 		}
-		var panel = document.getElementById('zotero-item-filter-panel');
+		var panel = document.getElementById('zotero-item-sort-panel');
 		panel.openPopup(button, 'after_end', 0, 0, false, false);
 		var collectionTreeRow = this.getActiveCollectionTreeRow();
 		if (collectionTreeRow) {
-			await this.itemFilter.onItemViewChanged({ collectionTreeRow });
+			await this.itemSort.onItemViewChanged({ collectionTreeRow });
 		}
 	};
 
@@ -1847,7 +1878,7 @@ var ZoteroPane = new function () {
 		}
 		else {
 			button.removeAttribute('label');
-			button.setAttribute('tooltiptext', 'Filter and Sort');
+			button.setAttribute('tooltiptext', 'Filter');
 			button.classList.remove('filters-active');
 		}
 	};
@@ -1888,7 +1919,7 @@ var ZoteroPane = new function () {
 	/*
 	 * Sets a filter from the filter dropdown on the items view
 	 *
-	 * @param {String} type - 'jurisdiction' or 'itemType'
+	 * @param {String} type - 'jurisdiction', 'itemType', 'importance', or 'impact'
 	 * @param {Object} data - Selection data for ItemTree.setFilter()
 	 */
 	this.updateItemFilter = async function (type, data) {
@@ -1978,6 +2009,9 @@ var ZoteroPane = new function () {
 			ZoteroPane.itemFilter.clearSelection();
 			collectionTreeRow.setJurisdictionFilter(ZoteroPane.itemFilter.getJurisdictionSelection());
 			collectionTreeRow.setItemTypeFilter(ZoteroPane.itemFilter.getItemTypeSelection());
+			collectionTreeRow.setImportanceFilter(ZoteroPane.itemFilter.getImportanceSelection());
+			collectionTreeRow.setImpactFilter(ZoteroPane.itemFilter.getImpactSelection());
+			collectionTreeRow.setDateFilter(ZoteroPane.itemFilter.getDateSelection());
 			ZoteroPane.updateItemFilterButton();
 		}
 		if (ZoteroPane.tagSelector) {
@@ -2056,6 +2090,9 @@ var ZoteroPane = new function () {
 		if (ZoteroPane.itemFilter) {
 			collectionTreeRow.setJurisdictionFilter(ZoteroPane.itemFilter.getJurisdictionSelection());
 			collectionTreeRow.setItemTypeFilter(ZoteroPane.itemFilter.getItemTypeSelection());
+			collectionTreeRow.setImportanceFilter(ZoteroPane.itemFilter.getImportanceSelection());
+			collectionTreeRow.setImpactFilter(ZoteroPane.itemFilter.getImpactSelection());
+			collectionTreeRow.setDateFilter(ZoteroPane.itemFilter.getDateSelection());
 		}
 		if (ZoteroPane.tagSelector) {
 			collectionTreeRow.setTags(ZoteroPane.tagSelector.getTagSelection());
@@ -2534,7 +2571,8 @@ var ZoteroPane = new function () {
 				|| collectionTreeRow.isSearch()
 				|| collectionTreeRow.isUnfiled()
 				|| collectionTreeRow.isRetracted()
-				|| collectionTreeRow.isDuplicates()) {
+				|| collectionTreeRow.isDuplicates()
+				|| collectionTreeRow.isRecentlyMerged()) {
 			// In library, don't prompt if meta key was pressed
 			prompt = (force && !fromMenu) ? false : toTrash;
 		}
@@ -2650,6 +2688,11 @@ var ZoteroPane = new function () {
 		// Remove virtual recently read collection
 		else if (collectionTreeRow.isRecentlyRead()) {
 			this.setVirtual(collectionTreeRow.ref.libraryID, 'recentlyRead', false);
+			return;
+		}
+		// Remove virtual recently merged collection
+		else if (collectionTreeRow.isRecentlyMerged()) {
+			this.setVirtual(collectionTreeRow.ref.libraryID, 'recentlyMerged', false);
 			return;
 		}
 		// Remove virtual retracted collection
@@ -3587,6 +3630,12 @@ var ZoteroPane = new function () {
 			}
 		},
 		{
+			id: "showRecentlyMerged",
+			oncommand: () => {
+				this.setVirtual(this.getSelectedLibraryID(), 'recentlyMerged', true, true);
+			}
+		},
+		{
 			id: "showRetracted",
 			oncommand: () => {
 				this.setVirtual(this.getSelectedLibraryID(), 'retracted', true, true);
@@ -3848,9 +3897,9 @@ var ZoteroPane = new function () {
 			show = ['emptyTrash'];
 		}
 		else if (collectionTreeRow.isDuplicates() || collectionTreeRow.isUnfiled() || collectionTreeRow.isRecentlyRead()
-				|| collectionTreeRow.isRetracted()) {
+				|| collectionTreeRow.isRecentlyMerged() || collectionTreeRow.isRetracted()) {
 			show = ['deleteCollection'];
-			
+
 			m.deleteCollection.setAttribute('label', Zotero.getString('general.hide'));
 			useHideOrDelete = "hide";
 		}
@@ -3887,13 +3936,16 @@ var ZoteroPane = new function () {
 			let recentlyRead = Zotero.Prefs.getVirtualCollectionStateForLibrary(
 				libraryID, 'recentlyRead'
 			);
+			let recentlyMerged = Zotero.Prefs.getVirtualCollectionStateForLibrary(
+				libraryID, 'recentlyMerged'
+			);
 			let retracted = Zotero.Prefs.getVirtualCollectionStateForLibrary(
 				libraryID, 'retracted'
 			);
 			let publications = Zotero.Prefs.getVirtualCollectionStateForLibrary(
 				libraryID, 'publications'
 			);
-			if (!duplicates || !unfiled || !recentlyRead || !retracted || !publications) {
+			if (!duplicates || !unfiled || !recentlyRead || !recentlyMerged || !retracted || !publications) {
 				if (!library.archived) {
 					show.push('sep2');
 				}
@@ -3905,6 +3957,9 @@ var ZoteroPane = new function () {
 				}
 				if (!recentlyRead) {
 					show.push('showRecentlyRead');
+				}
+				if (!recentlyMerged) {
+					show.push('showRecentlyMerged');
 				}
 				if (!retracted) {
 					show.push('showRetracted');

@@ -759,6 +759,10 @@ Zotero.Style.prototype.getCiteProc = function (locale, format, options = {}) {
 		if (engine.sys.flushItemCache) {
 			engine.sys.flushItemCache();
 		}
+		// Drop cached abbreviation segments if the abbreviation data has been
+		// edited since this engine last ran (deletions never propagate
+		// otherwise, because citeproc only adds to this cache)
+		Zotero.Cite.getAbbreviation.flushEngineCache(engine);
 		return engine;
 	}
 	

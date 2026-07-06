@@ -214,10 +214,30 @@
 			.icon-treeitemattachmentpdf {
 				background-size: 10px
 			}
-			
+
 			.icon-missing-file {
 				opacity: 0.4;
 			}
+		}
+
+		.cell.importance {
+			text-overflow: unset;
+
+			.importance-stars {
+				letter-spacing: 1px;
+			}
+
+			.importance-stars-filled {
+				color: var(--accent-yellow);
+			}
+
+			.importance-stars-empty {
+				color: var(--fill-quarternary);
+			}
+		}
+
+		.cell.impact {
+			text-overflow: unset;
 		}
 
 		.row.compact-row {
@@ -278,6 +298,19 @@
 					content: "|";
 					margin: 0 4px;
 					opacity: 0.5;
+				}
+
+				.compact-info-assessment {
+					flex: 0 0 auto;
+					display: inline-flex;
+					align-items: center;
+					gap: 6px;
+					margin-inline-start: 8px;
+
+					.compact-info-importance {
+						color: var(--accent-yellow);
+						letter-spacing: 1px;
+					}
 				}
 			}
 		}
@@ -488,11 +521,36 @@ $-coloredIcons: (
 				@if $color =="white" {
 					fill: var(--accent-white);
 				}
-			
+
 				@else {
 					fill: var($colorVar);
 				}
 			}
 		}
 	}
+}
+
+// Impact (good/bad/mixed) symbols, shared by item-tree cells, compact-row
+// info lines, and the item filter panel
+.impact-symbol {
+	font-weight: 600;
+
+	&.impact-good {
+		color: var(--accent-green);
+	}
+
+	&.impact-bad {
+		color: var(--accent-red);
+	}
+
+	&.impact-mixed {
+		color: var(--accent-orange);
+	}
+}
+
+// Red flag (hasNegativeHistory) marker, shared by item-tree cells and
+// compact-row info lines
+.red-flag-symbol {
+	color: var(--accent-red);
+	font-weight: 600;
 }

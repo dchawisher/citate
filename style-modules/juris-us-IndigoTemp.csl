@@ -1867,7 +1867,7 @@
             </conditions>
             <text variable="genre"/>
           </else-if>
-          <else-if match="none" type="patent">
+          <else-if match="none" type="patent legal_case">
             <text variable="status"/>
           </else-if>
         </choose>
@@ -1884,6 +1884,13 @@
           </if>
         </choose>
       </group>
+      <!-- Trailing parenthetical for unpublished cases; the "status" variable
+           is set to "unpub." by Citate when the Unpublished box is checked -->
+      <choose>
+        <if type="legal_case">
+          <text variable="status" prefix="(" suffix=")"/>
+        </if>
+      </choose>
     </group>
   </macro>
   <macro name="juris-pretitle-short">

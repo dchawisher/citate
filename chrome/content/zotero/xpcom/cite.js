@@ -449,8 +449,27 @@ Zotero.Cite = {
  */
 Zotero.Cite.getAbbreviation = new function () {
 	var abbreviations,
-		abbreviationCategories;
-	
+		abbreviationCategories,
+		// Pristine per-layer data, highest precedence first (local, legacy,
+		// bundled). The merged `abbreviations` object loses provenance, so the
+		// editor resolves display values and "overrides bundled" badges from
+		// these instead.
+		layerStores;
+
+	// Categories whose runtime lookup keys arrive from citeproc already
+	// normalized (lowercased, punctuation stripped, via normalizeAbbrevsKey).
+	// Entries authored with raw display text ("Harvard Law Review") get an
+	// in-memory alias under the normalized key so they match at cite time;
+	// the on-disk files keep only the authored text.
+	var NORMALIZED_KEY_CATEGORIES = [
+		"container-title",
+		"collection-title",
+		"title",
+		"number",
+		"nickname",
+		"classic"
+	];
+
 	var LOCAL_ABBREVIATIONS_FILE = "citate-abbreviations.json";
 	// Data directories created before the Citate rename keep their local
 	// abbreviations under the old filename; keep reading it until a save
@@ -481,6 +500,7 @@ Zotero.Cite.getAbbreviation = new function () {
 		var legacyJurisMData = false;
 		var json = Zotero.File.getContentsFromURL("resource://zotero/schema/abbreviations.json");
 		var origin = "resource://zotero/schema/abbreviations.json";
+		var baseLayer = "bundled";
 		if (legacyFile.exists()) {
 			let userJSON = Zotero.File.getContents(legacyFile);
 			let userData;
@@ -497,42 +517,116 @@ Zotero.Cite.getAbbreviation = new function () {
 			else {
 				json = userJSON;
 				origin = legacyFile.path;
+				baseLayer = "legacy";
 			}
 		}
 
+		var baseData;
 		try {
-			abbreviations = JSON.parse(json);
+			baseData = JSON.parse(json);
 		} catch(e) {
 			throw new Zotero.Exception.Alert("styles.abbreviations.parseError", origin,
 				"styles.abbreviations.title", e);
 		}
 
-		if(!abbreviations.info || !abbreviations.info.name || !abbreviations.info.URI) {
+		if(!baseData.info || !baseData.info.name || !baseData.info.URI) {
 			throw new Zotero.Exception.Alert("styles.abbreviations.missingInfo", origin,
 				"styles.abbreviations.title");
 		}
 
+		var baseXdata = {};
+		for (let jurisdiction in baseData) {
+			if (jurisdiction !== "info") {
+				baseXdata[jurisdiction] = baseData[jurisdiction];
+			}
+		}
+
+		var stores = [];
+		abbreviations = {};
+		var mergeLayer = (xdata) => {
+			mergeJurisMAbbreviations(abbreviations, xdata);
+			// Aliases are applied per layer, immediately after its merge, so a
+			// later layer's raw-keyed entry ("Harvard Law Review" in the local
+			// file) overrides an earlier layer's normalized key ("harvard law
+			// review" in the bundled data)
+			addNormalizedAliases(abbreviations, xdata);
+		};
+
+		mergeLayer(baseXdata);
+		stores.push({ layer: baseLayer, label: origin, xdata: baseXdata });
+
 		for (let resource of BUNDLED_JURIS_M_ABBREVIATIONS) {
 			try {
 				let jurisMData = JSON.parse(Zotero.File.getContentsFromURL(resource.url));
-				mergeJurisMAbbreviations(abbreviations, jurisMData.xdata);
+				mergeLayer(jurisMData.xdata);
+				stores.push({ layer: "bundled", label: resource.label, xdata: jurisMData.xdata });
 			}
 			catch (e) {
 				Zotero.debug(`Unable to load Juris-M abbreviation data from ${resource.url}: ${e}`, 2);
 			}
 		}
-		
+
 		if (legacyJurisMData) {
-			mergeJurisMAbbreviations(abbreviations, legacyJurisMData.xdata);
+			mergeLayer(legacyJurisMData.xdata);
+			stores.push({ layer: "legacy", label: legacyFile.path, xdata: legacyJurisMData.xdata });
 		}
-		
+
 		let localJurisMData = loadLocalJurisMData();
-		mergeJurisMAbbreviations(abbreviations, localJurisMData.xdata);
+		mergeLayer(localJurisMData.xdata);
+		stores.push({ layer: "local", label: getLocalFile(), xdata: localJurisMData.xdata });
+
+		// Highest precedence first for resolve()
+		layerStores = stores.reverse();
 
 		abbreviationCategories = {};
 		for(var jurisdiction in abbreviations) {
 			for(var category in abbreviations[jurisdiction]) {
 				abbreviationCategories[category] = true;
+			}
+		}
+	}
+
+	/**
+	 * Write normalized-key aliases for one layer's entries into the merged
+	 * runtime object. An alias never clobbers an explicit entry of its own
+	 * layer, but does overwrite earlier layers (that's what makes a raw-keyed
+	 * local override beat a normalized bundled key at cite time).
+	 */
+	function addNormalizedAliases(target, sourceXdata) {
+		if (!sourceXdata) {
+			return;
+		}
+		for (let jurisdiction in sourceXdata) {
+			let sourceJur = sourceXdata[jurisdiction];
+			let targetJur = target[jurisdiction];
+			if (!sourceJur || typeof sourceJur !== "object" || !targetJur) {
+				continue;
+			}
+			for (let category of NORMALIZED_KEY_CATEGORIES) {
+				let sourceCat = sourceJur[category];
+				let targetCat = targetJur[category];
+				if (!sourceCat || typeof sourceCat !== "object" || !targetCat) {
+					continue;
+				}
+				for (let key of Object.keys(sourceCat)) {
+					let alias = lookupKey(normalizeKey(key));
+					if (!alias || alias === key || sourceCat[alias] !== undefined) {
+						continue;
+					}
+					targetCat[alias] = sourceCat[key];
+				}
+			}
+			// Place keys are uppercase jurisdiction codes at lookup time
+			let sourcePlace = sourceJur.place;
+			let targetPlace = targetJur.place;
+			if (sourcePlace && typeof sourcePlace === "object" && targetPlace) {
+				for (let key of Object.keys(sourcePlace)) {
+					let alias = key.toUpperCase();
+					if (alias === key || sourcePlace[alias] !== undefined) {
+						continue;
+					}
+					targetPlace[alias] = sourcePlace[key];
+				}
 			}
 		}
 	}
@@ -563,13 +657,10 @@ Zotero.Cite.getAbbreviation = new function () {
 					if (mode === "fill-gaps" && target[jurisdiction][category][key] !== undefined) {
 						continue;
 					}
+					// Normalized-key aliases are derived in memory by
+					// addNormalizedAliases() after the merge, so authored/
+					// imported data stays clean of mirror keys.
 					target[jurisdiction][category][key] = xdata[jurisdiction][category][key];
-					if (category === "container-title") {
-						let normalizedKey = lookupKey(normalizeKey(key));
-						if (normalizedKey && target[jurisdiction][category][normalizedKey] === undefined) {
-							target[jurisdiction][category][normalizedKey] = xdata[jurisdiction][category][key];
-						}
-					}
 				}
 			}
 		}
@@ -778,9 +869,10 @@ Zotero.Cite.getAbbreviation = new function () {
 			return "default";
 		}
 
-		if (!this.automaticJournalAbbreviations && (!jurisdiction || jurisdiction === "default")) {
-			return;
-		}
+		// Explicit abbreviation entries are always consulted, including for
+		// items with no jurisdiction (e.g. Bluebook T13 periodical names live
+		// under "default"). The automaticJournalAbbreviations pref governs
+		// only the word-by-word auto-abbreviation fallback below.
 
 		// Short circuit if we know we don't handle this kind of abbreviation
 		if(!abbreviationCategories[category] && !abbreviationCategories[category+"-word"]) return;
@@ -884,9 +976,34 @@ Zotero.Cite.getAbbreviation = new function () {
 		return jurisdiction;
 	}
 	
+	// Bumped on every reload so long-lived citeproc engines can detect that
+	// their transform.abbrevs cache is stale (citeproc only ever adds to that
+	// cache — deletions and edits would otherwise persist until app restart).
+	getAbbreviation.generation = 1;
+
 	getAbbreviation.reload = function () {
 		abbreviations = null;
 		abbreviationCategories = null;
+		layerStores = null;
+		getAbbreviation.generation++;
+	};
+
+	/**
+	 * Drop a citeproc engine's cached abbreviation segments if abbreviation
+	 * data has been reloaded since they were populated. Safe to call on any
+	 * engine; no-ops for citeproc-rs (no transform).
+	 */
+	getAbbreviation.flushEngineCache = function (styleEngine) {
+		if (!styleEngine || !styleEngine.transform || !styleEngine.transform.abbrevs) {
+			return;
+		}
+		if (styleEngine._citateAbbrevGeneration === getAbbreviation.generation) {
+			return;
+		}
+		styleEngine._citateAbbrevGeneration = getAbbreviation.generation;
+		styleEngine.transform.abbrevs = {
+			"default": new Zotero.CiteProc.CSL.AbbreviationSegments()
+		};
 	};
 
 	getAbbreviation.lookupDisplayAbbreviation = function (jurisdiction, category, key, humanKey) {
@@ -921,11 +1038,13 @@ Zotero.Cite.getAbbreviation = new function () {
 	
 	getAbbreviation.preloadAbbreviations = function (styleEngine, citation) {
 		init();
-		
+
 		if (!styleEngine || !styleEngine.transform || !citation || !citation.citationItems) {
 			return;
 		}
-		
+
+		getAbbreviation.flushEngineCache(styleEngine);
+
 		let obj = styleEngine.transform.abbrevs;
 		if (!obj.default) {
 			obj.default = new Zotero.CiteProc.CSL.AbbreviationSegments();
@@ -1111,6 +1230,195 @@ Zotero.Cite.getAbbreviation = new function () {
 	getAbbreviation.getLocalJurisMDataPath = function () {
 		return getLocalFile();
 	};
+
+	/**
+	 * The normalized identity form of a long-form key, matching the aliases
+	 * generated at load time. Lets callers detect that "Harvard Law Review"
+	 * and "harvard law review" are the same entry.
+	 */
+	getAbbreviation.normalizeLookupKey = function (key) {
+		return lookupKey(normalizeKey(key || ""));
+	};
+
+	/**
+	 * Ordered layer descriptions ({ layer, label }), highest precedence first.
+	 * Layers are "local", "legacy", and "bundled".
+	 */
+	getAbbreviation.getLayerInfo = function () {
+		init();
+		return layerStores.map(store => ({ layer: store.layer, label: store.label }));
+	};
+
+	/**
+	 * Pristine data for every store of the given layer ("legacy", "bundled",
+	 * "local"), highest precedence first. Callers must not mutate the
+	 * returned xdata.
+	 */
+	getAbbreviation.getLayerData = function (layer) {
+		init();
+		return layerStores
+			.filter(store => store.layer === layer)
+			.map(store => ({ label: store.label, xdata: store.xdata }));
+	};
+
+	/**
+	 * Look up the effective abbreviation for a long form the way the runtime
+	 * would (jurisdiction fallback chain, key fuzzing), but against the
+	 * pristine per-layer stores so the result carries provenance.
+	 *
+	 * @param {String} jurisdiction Item jurisdiction ("us:nc") or "default"
+	 * @param {String} category Abbreviation category ("container-title", ...)
+	 * @param {String} key Long form (raw or normalized)
+	 * @param {String} [humanKey] Alternate human-readable long form
+	 * @param {Object} [options]
+	 * @param {String[]} [options.skipLayers] Layer names to ignore (e.g.
+	 *     ["local"] when the caller overlays unsaved local edits itself)
+	 * @return {Object|null} { value, layer, storeLabel, jurisdiction, matchedKey }
+	 */
+	getAbbreviation.resolve = function (jurisdiction, category, key, humanKey, options = {}) {
+		init();
+		if (!category || (!key && !humanKey)) {
+			return null;
+		}
+		let skipLayers = options.skipLayers || [];
+		let jurisdictions = getJurisdictionList(jurisdiction);
+		for (let candidateKey of [key, humanKey]) {
+			if (!candidateKey) {
+				continue;
+			}
+			let normalizedKey = normalizeKey(candidateKey);
+			let candidates = getLookupKeys(
+				candidateKey,
+				normalizedKey,
+				normalizedKey ? lookupKey(normalizedKey) : ""
+			);
+			for (let seg of jurisdictions) {
+				for (let candidate of candidates) {
+					for (let store of layerStores) {
+						if (skipLayers.includes(store.layer)) {
+							continue;
+						}
+						let jur = store.xdata[seg];
+						let cat = jur && typeof jur === "object" ? jur[category] : null;
+						if (!cat || typeof cat !== "object") {
+							continue;
+						}
+						if (cat[candidate] !== undefined) {
+							return {
+								value: cat[candidate],
+								layer: store.layer,
+								storeLabel: store.label,
+								jurisdiction: seg,
+								matchedKey: candidate
+							};
+						}
+					}
+				}
+			}
+		}
+		return null;
+	};
+
+	/**
+	 * Enumerate every entry in a category across all layers, deduplicated by
+	 * normalized identity, with the highest-precedence layer winning. Each
+	 * entry carries provenance and, when it overrides a lower layer, the
+	 * shadowed entry (so an editor can offer "Revert").
+	 *
+	 * @return {Object[]} { jurisdiction, category, longForm, value, layer,
+	 *     storeLabel, shadows }
+	 */
+	getAbbreviation.getEffectiveEntries = function (category) {
+		init();
+		let out = new Map();
+		// Lowest precedence first so later layers override
+		for (let i = layerStores.length - 1; i >= 0; i--) {
+			let store = layerStores[i];
+			for (let jurisdiction in store.xdata) {
+				let jur = store.xdata[jurisdiction];
+				if (!jur || typeof jur !== "object") {
+					continue;
+				}
+				let cat = jur[category];
+				if (!cat || typeof cat !== "object") {
+					continue;
+				}
+				for (let longForm in cat) {
+					if (typeof cat[longForm] !== "string") {
+						continue;
+					}
+					let identity = jurisdiction.toLowerCase() + "\t"
+						+ (getAbbreviation.normalizeLookupKey(longForm) || longForm.toLowerCase());
+					let existing = out.get(identity);
+					out.set(identity, {
+						jurisdiction,
+						category,
+						longForm,
+						value: cat[longForm],
+						layer: store.layer,
+						storeLabel: store.label,
+						shadows: existing || null
+					});
+				}
+			}
+		}
+		return [...out.values()];
+	};
+
+	/**
+	 * Parse a stored abbreviation value into its Juris-M components:
+	 * "#4!authority:Cal.>>>Cal. Rptr. 2d" =>
+	 * { abbreviation: "Cal. Rptr. 2d", citeForms: ["4"],
+	 *   quashes: [{ field: "authority", trim: "Cal." }], ... }
+	 * A prefix that doesn't match the known grammar is preserved verbatim in
+	 * unrecognizedPrefix so round-tripping never loses data.
+	 */
+	getAbbreviation.parseEntryValue = function (value) {
+		value = value === undefined || value === null ? "" : "" + value;
+		let pos = value.indexOf(">>>");
+		if (pos === -1) {
+			return { abbreviation: value, citeForms: [], quashes: [], unrecognizedPrefix: "", raw: value };
+		}
+		let prefix = value.slice(0, pos);
+		let abbreviation = value.slice(pos + 3);
+		let citeForms = [];
+		let quashes = [];
+		let unrecognizedPrefix = "";
+		let m = prefix.match(/^((?:#[0-9]+)*)(?:!(.*))?$/);
+		if (!m) {
+			unrecognizedPrefix = prefix;
+		}
+		else {
+			citeForms = m[1] ? m[1].split("#").filter(Boolean) : [];
+			if (m[2] !== undefined) {
+				for (let field of m[2].split(",")) {
+					let mm = field.match(/^([-_a-z]+)(?::(.*))?$/);
+					if (!mm) {
+						citeForms = [];
+						quashes = [];
+						unrecognizedPrefix = prefix;
+						break;
+					}
+					quashes.push({ field: mm[1], trim: mm[2] || "" });
+				}
+			}
+		}
+		return { abbreviation, citeForms, quashes, unrecognizedPrefix, raw: value };
+	};
+
+	/**
+	 * Inverse of parseEntryValue().
+	 */
+	getAbbreviation.serializeEntryValue = function ({ abbreviation = "", citeForms = [], quashes = [], unrecognizedPrefix = "" }) {
+		if (unrecognizedPrefix) {
+			return unrecognizedPrefix + ">>>" + abbreviation;
+		}
+		let prefix = citeForms.map(n => "#" + n).join("");
+		if (quashes.length) {
+			prefix += "!" + quashes.map(q => q.field + (q.trim ? ":" + q.trim : "")).join(",");
+		}
+		return prefix ? prefix + ">>>" + abbreviation : abbreviation;
+	};
 	
 	getAbbreviation.mergeJurisMData = function (target, source, mode) {
 		if (!target.xdata) {
@@ -1120,7 +1428,14 @@ Zotero.Cite.getAbbreviation = new function () {
 		return target;
 	};
 	
-	getAbbreviation.saveLocalJurisMData = async function (data) {
+	/**
+	 * @param {Object} data Local abbreviation data ({ xdata, ... })
+	 * @param {Object} [options]
+	 * @param {Boolean} [options.retireLegacyFiles] After a successful save,
+	 *     rename legacy Juris-M data files (whose contents the caller has
+	 *     merged into `data`) to .bak so they stop layering invisibly.
+	 */
+	getAbbreviation.saveLocalJurisMData = async function (data, options = {}) {
 		if (!data.filename) {
 			data.filename = LOCAL_ABBREVIATIONS_FILE;
 		}
@@ -1140,6 +1455,39 @@ Zotero.Cite.getAbbreviation = new function () {
 			getLocalFile(),
 			JSON.stringify(data, null, 2) + "\n"
 		);
+		if (options.retireLegacyFiles) {
+			let candidates = LEGACY_LOCAL_ABBREVIATIONS_FILES.slice();
+			// Only retire a data-dir abbreviations.json that holds Juris-M
+			// xdata; a non-xdata file there is a Zotero-style base list that
+			// still loads directly.
+			let legacyFile = Zotero.File.pathToFile(Zotero.DataDirectory.dir);
+			legacyFile.append("abbreviations.json");
+			if (legacyFile.exists()) {
+				try {
+					let legacyData = JSON.parse(Zotero.File.getContents(legacyFile));
+					if (legacyData.xdata) {
+						candidates.push("abbreviations.json");
+					}
+				}
+				catch (e) {
+					Zotero.debug("Not retiring unparseable legacy abbreviations.json: " + e, 2);
+				}
+			}
+			for (let name of candidates) {
+				let file = Zotero.File.pathToFile(Zotero.DataDirectory.dir);
+				file.append(name);
+				if (!file.exists()) {
+					continue;
+				}
+				try {
+					await IOUtils.move(file.path, file.path + ".bak", { noOverwrite: false });
+					Zotero.debug("Retired legacy abbreviation file " + file.path);
+				}
+				catch (e) {
+					Zotero.logError(e);
+				}
+			}
+		}
 		getAbbreviation.reload();
 	};
 	
@@ -1147,7 +1495,8 @@ Zotero.Cite.getAbbreviation = new function () {
 		let db = new Zotero.DBConnection(path);
 		let imported = makeEmptyJurisMData();
 		let rowsImported = 0;
-		
+		let lists = new Set();
+
 		try {
 			let rows = await db.queryAsync(
 				"SELECT l.list AS listName, j.jurisdiction, c.category, "
@@ -1165,16 +1514,20 @@ Zotero.Cite.getAbbreviation = new function () {
 				let category = row.category;
 				let longForm = row.raw;
 				let abbreviation = row.abbreviation;
-				
+
 				if (!category || !longForm || !abbreviation) {
 					continue;
 				}
-				
+
 				jurisdiction = ("" + jurisdiction).trim() || "default";
 				category = ("" + category).trim();
 				longForm = ("" + longForm).trim();
 				abbreviation = ("" + abbreviation).trim();
-				
+
+				if (row.listName) {
+					lists.add("" + row.listName);
+				}
+
 				if (!imported.xdata[jurisdiction]) {
 					imported.xdata[jurisdiction] = {};
 				}
@@ -1188,15 +1541,18 @@ Zotero.Cite.getAbbreviation = new function () {
 		finally {
 			await db.closeDatabase(true);
 		}
-		
+
 		if (!rowsImported) {
 			throw new Error("No abbreviation rows could be imported from " + path
 				+ ". Expected Juris-M tables: abbreviations, list, jurisdiction, category, strings.");
 		}
-		
+
 		return {
 			data: imported,
-			rowsImported
+			rowsImported,
+			// Juris-M kept per-style lists; when several are present they are
+			// merged here (last one wins on conflicts) and callers should say so
+			lists: [...lists]
 		};
 	};
 	
@@ -1245,6 +1601,236 @@ Zotero.Cite.StyleModules = new function () {
 	
 	this.getDirectoryPath = function () {
 		return Zotero.getStyleModulesDirectory().path;
+	};
+
+	/**
+	 * Statically determine which CSL variables can render for a given item in
+	 * a style's citation layout, following macro calls into a jurisdiction
+	 * module's macros when one is supplied.
+	 *
+	 * Conditions the analysis can't evaluate statically (position, locator,
+	 * disambiguation, is-numeric, ...) are treated as satisfiable, and
+	 * type/variable conditions are evaluated against the passed CSL item. So
+	 * a variable ABSENT from the result really cannot print for this item,
+	 * while a variable present might still be skipped at runtime — the safe
+	 * direction for "this field is not used by the current style" badges.
+	 *
+	 * @param {String} styleXML Independent style XML
+	 * @param {String|false} moduleXML Jurisdiction module XML, if any
+	 * @param {Object} cslItem CSL-JSON item the analysis is relative to
+	 * @return {Map|null} variable -> { short: Boolean } (short means the
+	 *     variable is rendered somewhere with form="short"/short institution
+	 *     parts, i.e. abbreviation lists apply); null if analysis failed
+	 */
+	this.analyzeCiteVariables = function (styleXML, moduleXML, cslItem) {
+		try {
+			let parser = new DOMParser();
+			let styleDoc = parser.parseFromString(styleXML, "application/xml");
+			if (styleDoc.querySelector("parsererror")) {
+				return null;
+			}
+			let macros = {};
+			for (let macro of styleDoc.getElementsByTagName("macro")) {
+				macros[macro.getAttribute("name")] = macro;
+			}
+			if (moduleXML) {
+				let moduleDoc = parser.parseFromString(moduleXML, "application/xml");
+				if (!moduleDoc.querySelector("parsererror")) {
+					// Module macros take precedence over same-named style macros
+					for (let macro of moduleDoc.getElementsByTagName("macro")) {
+						macros[macro.getAttribute("name")] = macro;
+					}
+				}
+			}
+
+			let layout = null;
+			for (let citation of styleDoc.getElementsByTagName("citation")) {
+				let layouts = citation.getElementsByTagName("layout");
+				if (layouts.length) {
+					layout = layouts[0];
+					break;
+				}
+			}
+			if (!layout) {
+				return null;
+			}
+
+			// Cite-time-only variables whose presence we can't know statically
+			const UNKNOWN_VARS = new Set([
+				"locator", "locator-extra", "citation-number", "citation-label",
+				"first-reference-note-number", "year-suffix", "hereinafter"
+			]);
+
+			// Elements that actually render a variable (as opposed to testing one)
+			const RENDER_TAGS = new Set(["text", "names", "number", "date", "label"]);
+
+			let variables = new Map();
+			let visiting = new Set();
+
+			let varState = (name) => {
+				if (UNKNOWN_VARS.has(name)) {
+					return "unknown";
+				}
+				let value = cslItem[name];
+				if (value === undefined || value === null || value === "") {
+					return "absent";
+				}
+				if (Array.isArray(value) && !value.length) {
+					return "absent";
+				}
+				return "present";
+			};
+
+			// Three-valued logic: true / false / "unknown"
+			let combine = (vals, match) => {
+				if (match === "none") {
+					let inner = combine(vals, "any");
+					return inner === "unknown" ? "unknown" : !inner;
+				}
+				if (match === "nand") {
+					let inner = combine(vals, "all");
+					return inner === "unknown" ? "unknown" : !inner;
+				}
+				if (match === "any") {
+					if (vals.includes(true)) return true;
+					if (vals.includes("unknown")) return "unknown";
+					return false;
+				}
+				// "all" (CSL default)
+				if (vals.includes(false)) return false;
+				if (vals.includes("unknown")) return "unknown";
+				return !!vals.length;
+			};
+
+			// Evaluate the condition attributes of an <if>/<else-if>/<condition>
+			let evalConditionEl = (el) => {
+				let match = el.getAttribute("match") || "all";
+				let tests = [];
+				if (el.hasAttribute("type")) {
+					let types = el.getAttribute("type").split(/\s+/).filter(Boolean);
+					tests.push(types.includes(cslItem.type));
+				}
+				if (el.hasAttribute("variable")) {
+					for (let v of el.getAttribute("variable").split(/\s+/).filter(Boolean)) {
+						let state = varState(v);
+						tests.push(state === "unknown" ? "unknown" : state === "present");
+					}
+				}
+				// Anything else (position, disambiguate, is-numeric, locator,
+				// has-subunit, is-uncertain-date, ...) is unknowable here
+				for (let i = 0; i < el.attributes.length; i++) {
+					if (!["match", "type", "variable"].includes(el.attributes[i].name)) {
+						tests.push("unknown");
+					}
+				}
+				if (!tests.length) {
+					return true;
+				}
+				return combine(tests, match);
+			};
+
+			let evalBranch = (branch) => {
+				if (branch.localName === "else") {
+					return true;
+				}
+				let tests = [evalConditionEl(branch)];
+				// CSL-M nested <conditions match="..."><condition .../></conditions>
+				for (let conditions of branch.children) {
+					if (conditions.localName !== "conditions") {
+						continue;
+					}
+					let condVals = [];
+					for (let condition of conditions.children) {
+						if (condition.localName === "condition") {
+							condVals.push(evalConditionEl(condition));
+						}
+					}
+					if (condVals.length) {
+						tests.push(combine(condVals, conditions.getAttribute("match") || "all"));
+					}
+				}
+				return combine(tests, "all");
+			};
+
+			let markVariable = (name, short) => {
+				let entry = variables.get(name);
+				if (!entry) {
+					entry = { short: false };
+					variables.set(name, entry);
+				}
+				if (short) {
+					entry.short = true;
+				}
+			};
+
+			let walk;
+			let walkMacro = (name) => {
+				if (!macros[name] || visiting.has(name)) {
+					return;
+				}
+				visiting.add(name);
+				walk(macros[name]);
+				visiting.delete(name);
+			};
+
+			walk = (node) => {
+				for (let child of node.children) {
+					let tag = child.localName;
+					if (tag === "choose") {
+						for (let branch of child.children) {
+							if (!["if", "else-if", "else"].includes(branch.localName)) {
+								continue;
+							}
+							let verdict = evalBranch(branch);
+							if (verdict === false) {
+								continue;
+							}
+							walk(branch);
+							// A definitely-true branch makes every later
+							// branch (including <else>) unreachable
+							if (verdict === true) {
+								break;
+							}
+						}
+						continue;
+					}
+					if (tag === "conditions" || tag === "condition") {
+						// Condition tests carry variable attributes but render
+						// nothing; they're evaluated in evalBranch()
+						continue;
+					}
+					if (RENDER_TAGS.has(tag) && child.hasAttribute("variable")) {
+						let isShort = child.getAttribute("form") === "short";
+						if (tag === "names") {
+							// Institutions render authority/creator names; short
+							// parts are what abbreviation lists feed
+							for (let institution of child.getElementsByTagName("institution")) {
+								let parts = institution.getAttribute("institution-parts") || "long";
+								if (parts.includes("short") || institution.getAttribute("form") === "short") {
+									isShort = true;
+								}
+							}
+						}
+						for (let v of child.getAttribute("variable").split(/\s+/).filter(Boolean)) {
+							if (varState(v) !== "absent") {
+								markVariable(v, isShort);
+							}
+						}
+					}
+					if (child.hasAttribute && child.hasAttribute("macro")) {
+						walkMacro(child.getAttribute("macro"));
+					}
+					walk(child);
+				}
+			};
+
+			walk(layout);
+			return variables;
+		}
+		catch (e) {
+			Zotero.debug("analyzeCiteVariables failed: " + e, 2);
+			return null;
+		}
 	};
 	
 	function load() {
@@ -1495,9 +2081,18 @@ Zotero.Cite.System.prototype = {
 		}
 
 		var cslItem = Zotero.Utilities.Item.itemToCSLJSON(zoteroItem);
-		
+
 		// TEMP: citeproc-js currently expects the id property to be the item DB id
 		cslItem.id = zoteroItem.id;
+
+		// Surface the Unpublished checkbox on cases as the CSL "status"
+		// variable so styles can render a trailing "(unpub.)" parenthetical.
+		// Suppressible from the Abbreviations dialog.
+		if (Zotero.ItemTypes.getName(zoteroItem.itemTypeID) == 'case'
+				&& String(zoteroItem.getField('unpublished')).trim().toLowerCase() == 'true'
+				&& Zotero.Prefs.get('cite.unpublishedParenthetical')) {
+			cslItem.status = 'unpub.';
+		}
 		
 		if (!Zotero.Prefs.get("export.citePaperJournalArticleURL")) {
 			var itemType = Zotero.ItemTypes.getName(zoteroItem.itemTypeID);

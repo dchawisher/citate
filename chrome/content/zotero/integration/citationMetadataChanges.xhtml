@@ -1,0 +1,110 @@
+<?xml version="1.0"?>
+<!--
+    ***** BEGIN LICENSE BLOCK *****
+
+    Copyright © 2026 Corporation for Digital Scholarship
+                     Vienna, Virginia, USA
+					http://zotero.org
+
+    This file is part of Zotero.
+
+    Zotero is free software: you can redistribute it and/or modify
+    it under the terms of the GNU Affero General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Zotero is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU Affero General Public License for more details.
+
+    You should have received a copy of the GNU Affero General Public License
+    along with Zotero.  If not, see <http://www.gnu.org/licenses/>.
+
+    ***** END LICENSE BLOCK *****
+-->
+<?xml-stylesheet href="chrome://global/skin/" type="text/css"?>
+<?xml-stylesheet href="chrome://zotero/skin/zotero.css" type="text/css"?>
+<?xml-stylesheet href="chrome://zotero/skin/overlay.css" type="text/css"?>
+<?xml-stylesheet href="chrome://zotero-platform/content/overlay.css" type="text/css"?>
+<?xml-stylesheet href="chrome://zotero-platform/content/zotero.css"?>
+<!DOCTYPE window SYSTEM "chrome://zotero/locale/zotero.dtd">
+
+<window
+	xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
+	xmlns:html="http://www.w3.org/1999/xhtml"
+	id="citation-metadata-changes-window"
+	orient="vertical"
+	persist="screenX screenY width height"
+	data-l10n-id="integration-citationMetadataChanges-window"
+	onload="Zotero_CitationMetadataChanges.load();"
+	width="760"
+	height="520"
+	resizable="true">
+<dialog
+	id="citation-metadata-changes-dialog"
+	class="zotero-dialog-window"
+	orient="vertical"
+	buttons="accept,cancel"
+	data-l10n-id="integration-citationMetadataChanges-dialog"
+	data-l10n-attrs="buttonlabelaccept">
+	<script>
+		Services.scriptloader.loadSubScript("chrome://zotero/content/include.js", this);
+		Services.scriptloader.loadSubScript("chrome://zotero/content/customElements.js", this);
+		Services.scriptloader.loadSubScript("chrome://zotero/content/integration/citationMetadataChanges.js", this);
+	</script>
+	<linkset>
+		<html:link rel="localization" href="branding/brand.ftl" />
+		<html:link rel="localization" href="zotero.ftl"/>
+		<html:link rel="localization" href="integration.ftl"/>
+	</linkset>
+
+	<html:style>
+		#citation-metadata-changes-list richlistitem {
+			padding: 6px 8px;
+			border-bottom: var(--material-border-quinary, 1px solid #ddd);
+			align-items: start;
+		}
+		#citation-metadata-changes-list .change-texts {
+			display: flex;
+			flex-direction: column;
+			gap: 2px;
+			margin-inline-start: 6px;
+			min-width: 0;
+		}
+		#citation-metadata-changes-list .change-line {
+			display: flex;
+			gap: 6px;
+			align-items: baseline;
+		}
+		#citation-metadata-changes-list .change-label {
+			flex: 0 0 4.5em;
+			font-weight: 600;
+			opacity: 0.7;
+		}
+		#citation-metadata-changes-list .change-text {
+			white-space: pre-wrap;
+			overflow-wrap: anywhere;
+		}
+		#citation-metadata-changes-list .change-line.old .change-text {
+			opacity: 0.65;
+		}
+		#citation-metadata-changes-description {
+			margin: 8px 8px 4px;
+		}
+		#citation-metadata-changes-toolbar {
+			margin: 0 8px 6px;
+		}
+	</html:style>
+
+	<description id="citation-metadata-changes-description"
+		data-l10n-id="integration-citationMetadataChanges-description"/>
+	<hbox id="citation-metadata-changes-toolbar" pack="start">
+		<button data-l10n-id="integration-citationMetadataChanges-select-all"
+			oncommand="Zotero_CitationMetadataChanges.setAllChecked(true)"/>
+		<button data-l10n-id="integration-citationMetadataChanges-deselect-all"
+			oncommand="Zotero_CitationMetadataChanges.setAllChecked(false)"/>
+	</hbox>
+	<richlistbox id="citation-metadata-changes-list" flex="1"/>
+</dialog>
+</window>

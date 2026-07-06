@@ -15,7 +15,7 @@
 !define GREVersion            2.0
 !define AB_CD                 "en-US"
 
-!define FileMainEXE           "zotero.exe"
+!define FileMainEXE           "citate.exe"
 !define WindowClass           "CitateMessageWindow"
 !define AppRegName            "Citate"
 

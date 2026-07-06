@@ -32,6 +32,10 @@ preferences-note-title = Notes
 preferences-note-open-in-new-window =
     .label = Open notes in new windows instead of tabs
 
+preferences-assessment-hotkeys =
+    .label = Set importance and impact with keyboard shortcuts in the items list
+preferences-assessment-hotkeys-description = With items selected, 1–5 sets importance, ` / = / - sets mixed/good/bad impact, and 0 clears both. Pressing a field’s current value clears it. While enabled, these keys replace the colored-tag shortcuts on 0–5 and Expand/Collapse All on + and -.
+
 preferences-color-scheme = Color Scheme:
 preferences-color-scheme-auto =
     .label = Automatic
@@ -155,6 +159,12 @@ preferences-cite-url-wrapping-description = Citation URLs omit http, https, and 
 preferences-cite-disable-id-citations =
     .label = Never use “id.” in citations
 preferences-cite-disable-id-citations-description = Repeated citations to the same authority are rendered as short-form citations instead of “id.” New documents use this setting; it can be changed per document in Document Preferences.
+preferences-cite-delayed-citation-styling =
+    .label = Underline citations pending refresh
+preferences-cite-delayed-citation-styling-description = Citations inserted without a full document update (macro expansions, delayed updates) are marked with a dashed underline until the next refresh. New documents use this setting; it can be changed per document in Document Preferences.
+preferences-cite-inline-macro-capture =
+    .label = Expand citation macros typed in the document
+preferences-cite-inline-macro-capture-description = Pressing \\ in Word opens an inline entry box for citation macros, and the citation shortcut expands macros typed in the document. Disable to type backslashes normally; macros still work inside the citation dialog. When enabled, this can be changed per document in Document Preferences.
 
 preferences-advanced-enable-local-api =
     .label = Allow other applications on this computer to communicate with { -app-name }

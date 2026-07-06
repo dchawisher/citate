@@ -348,6 +348,9 @@
 					() => {
 						this.syncCitateVisibility();
 						this.render();
+						// The item pane's minimum size depends on whether the
+						// sidenav is showing
+						window.ZoteroPane?.updateLayoutConstraints?.();
 					}
 				);
 				this.syncCitateVisibility();

@@ -1101,7 +1101,8 @@ Zotero.DataObject.prototype._saveData = function (env) {
 	if (!env.options.skipNotifier && this._changedData.deleted !== undefined) {
 		Zotero.Notifier.queue('refresh', 'trash', this.libraryID, {}, env.options.notifierQueue);
 		if (!env.isNew && this._changedData.deleted) {
-			Zotero.Notifier.queue('trash', this._objectType, this.id, {}, env.options.notifierQueue);
+			// Pass notifierData so observers can see e.g. mergedIntoItemID
+			Zotero.Notifier.queue('trash', this._objectType, this.id, env.notifierData, env.options.notifierQueue);
 		}
 	}
 };

@@ -68,6 +68,7 @@ const STUB_COLLECTION_TREE_ROW = {
 	isFeeds: () => false,
 	isFeedsOrFeed: () => false,
 	isRecentlyRead: () => false,
+	isRecentlyMerged: () => false,
 	isWorkspace: () => false,
 	isWorkspaceItems: () => false,
 	isSortable: () => true,
@@ -726,6 +727,7 @@ var ItemTree = class ItemTree extends LibraryTree {
 			if (collectionTreeRow.isSearch()
 				|| collectionTreeRow.isPublications()
 				|| collectionTreeRow.isRecentlyRead()
+				|| collectionTreeRow.isRecentlyMerged()
 				|| collectionTreeRow.isTrash()
 				|| collectionTreeRow.isWorkspace()
 				|| collectionTreeRow.isWorkspaceItems()
@@ -867,6 +869,7 @@ var ItemTree = class ItemTree extends LibraryTree {
 					|| collectionTreeRow.isTrash()
 					|| collectionTreeRow.isUnfiled()
 					|| collectionTreeRow.isRecentlyRead()
+					|| collectionTreeRow.isRecentlyMerged()
 					|| collectionTreeRow.isWorkspace()
 					|| collectionTreeRow.isWorkspaceItems()
 					|| hasQuickSearch) {
@@ -1005,27 +1008,45 @@ var ItemTree = class ItemTree extends LibraryTree {
 						}
 					}
 					else {
-						// If this was a child item and the next item at this
-						// position is a top-level item, move selection one row
-						// up to select a sibling or parent
-						if (ids.length == 1 && previousFirstSelectedRow > 0) {
-							let previousItem = Zotero.Items.get(ids[0]);
-							if (previousItem && !previousItem.isTopLevelItem()) {
-								if (this._rows[previousFirstSelectedRow]
-									&& this.getLevel(previousFirstSelectedRow) == 0) {
-									previousFirstSelectedRow--;
+						// If a selected item was merged away, follow the
+						// selection to the item it was merged into
+						let mergedIntoItemID = false;
+						if (action == 'trash') {
+							for (let o of savedSelection) {
+								let data = extraData[o.id];
+								if (data && data.mergedIntoItemID) {
+									mergedIntoItemID = data.mergedIntoItemID;
+									break;
 								}
 							}
 						}
 
-						if (previousFirstSelectedRow !== undefined && previousFirstSelectedRow in this._rows) {
-							this.selection.select(previousFirstSelectedRow);
+						if (mergedIntoItemID && (await this.selectItem(mergedIntoItemID))) {
 							reselect = true;
 						}
-						// If no item at previous position, select last item in list
-						else if (this._rows.length > 0 && this._rows[this._rows.length - 1]) {
-							this.selection.select(this._rows.length - 1);
-							reselect = true;
+						else {
+							// If this was a child item and the next item at this
+							// position is a top-level item, move selection one row
+							// up to select a sibling or parent
+							if (ids.length == 1 && previousFirstSelectedRow > 0) {
+								let previousItem = Zotero.Items.get(ids[0]);
+								if (previousItem && !previousItem.isTopLevelItem()) {
+									if (this._rows[previousFirstSelectedRow]
+										&& this.getLevel(previousFirstSelectedRow) == 0) {
+										previousFirstSelectedRow--;
+									}
+								}
+							}
+
+							if (previousFirstSelectedRow !== undefined && previousFirstSelectedRow in this._rows) {
+								this.selection.select(previousFirstSelectedRow);
+								reselect = true;
+							}
+							// If no item at previous position, select last item in list
+							else if (this._rows.length > 0 && this._rows[this._rows.length - 1]) {
+								this.selection.select(this._rows.length - 1);
+								reselect = true;
+							}
 						}
 					}
 				}
@@ -1085,6 +1106,9 @@ var ItemTree = class ItemTree extends LibraryTree {
 			else {
 				this.collapseSelectedRows();
 			}
+			return false;
+		}
+		if (this._handleAssessmentHotkey(event)) {
 			return false;
 		}
 		if (!event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && COLORED_TAGS_RE.test(event.code)) {
@@ -1162,6 +1186,88 @@ var ItemTree = class ItemTree extends LibraryTree {
 			this.selection.select(this.selection.focused);
 		}
 	};
+
+	/**
+	 * Keyboard entry for the importance/impact assessment fields on the
+	 * selected items: 1-5 set importance, ` sets mixed impact, = (plus)
+	 * good, - bad, and 0 clears both. Pressing the value a field is already
+	 * set to on every selected item clears that field instead, like the
+	 * item-pane stars. While enabled these keys shadow the colored-tag
+	 * shortcuts on 0-5 and expand/collapse all on +/-. Can be turned off in
+	 * the General pane of the preferences.
+	 *
+	 * @return {Boolean} Whether the event was handled
+	 */
+	_handleAssessmentHotkey(event) {
+		if (!this.collectionTreeRow || Zotero.Prefs.get('citate.itemTree.assessmentHotkeys') === false) {
+			return false;
+		}
+		if (event.ctrlKey || event.metaKey || event.altKey) {
+			return false;
+		}
+		let changes;
+		let digit = /^(?:Digit|Numpad)([0-5])$/.exec(event.code);
+		if (digit && !event.shiftKey) {
+			changes = digit[1] == '0'
+				? { importance: '', impact: '' }
+				: { importance: digit[1] };
+		}
+		// The impact keys mirror the symbols the tree renders: ~ mixed, + good, - bad
+		else if (event.code == 'Backquote') {
+			changes = { impact: 'mixed' };
+		}
+		else if (event.code == 'Equal' || event.code == 'NumpadAdd') {
+			changes = { impact: 'good' };
+		}
+		else if (event.code == 'Minus' || event.code == 'NumpadSubtract') {
+			changes = { impact: 'bad' };
+		}
+		else {
+			return false;
+		}
+		if (!this.collectionTreeRow.editable) {
+			return true;
+		}
+		let items = this.getSelectedItems().filter(item => item.isRegularItem());
+		if (!items.length) {
+			return true;
+		}
+		let resolveFieldID = (item, baseField) => {
+			let fieldID = Zotero.ItemFields.getID(baseField);
+			if (!Zotero.ItemFields.isValidForType(fieldID, item.itemTypeID)) {
+				fieldID = Zotero.ItemFields.getFieldIDFromTypeAndBase(item.itemTypeID, fieldID);
+			}
+			return fieldID || false;
+		};
+		// Pressing the value a field is already set to on every selected item
+		// clears the field instead
+		for (let [baseField, value] of Object.entries(changes)) {
+			if (value && items.every((item) => {
+				let fieldID = resolveFieldID(item, baseField);
+				return !fieldID
+					|| String(item.getField(fieldID)).trim().toLowerCase() == value;
+			})) {
+				changes[baseField] = '';
+			}
+		}
+		// Async operation and we're not waiting for the promise since the
+		// caller needs to return false synchronously to keep the event from
+		// virtualized-table
+		const _promise = Zotero.DB.executeTransaction(async () => {
+			for (let item of items) {
+				for (let [baseField, value] of Object.entries(changes)) {
+					let fieldID = resolveFieldID(item, baseField);
+					if (fieldID) {
+						item.setField(fieldID, value);
+					}
+				}
+				if (item.hasChanged()) {
+					await item.save();
+				}
+			}
+		});
+		return true;
+	}
 	
 	render() {
 		const itemsPaneMessageHTML = this._itemsPaneMessage || this.props.emptyMessage;
@@ -1517,10 +1623,18 @@ var ItemTree = class ItemTree extends LibraryTree {
 		// Set whether rows with empty values should sort at the beginning
 		var emptyFirst = {
 			title: true,
-			
+
 			// Date columns start descending, so put empty rows at end
 			date: true,
 			year: true,
+
+			// Importance starts descending (highest rating first), so put
+			// unrated rows at the end
+			importance: true,
+
+			// Red flag starts descending (flagged first), so put unflagged
+			// rows at the end
+			hasNegativeHistory: true,
 		};
 		
 		// Cache primary values while sorting, since base-field-mapped getField()
@@ -1644,6 +1758,20 @@ var ItemTree = class ItemTree extends LibraryTree {
 					return fieldA - fieldB;
 				}
 
+				if (sortField == 'importance') {
+					return (parseInt(fieldA, 10) || 0) - (parseInt(fieldB, 10) || 0);
+				}
+
+				if (sortField == 'impact') {
+					// Good before mixed before bad; unknown values last
+					const impactOrder = ['good', 'mixed', 'bad'];
+					let impactA = impactOrder.indexOf(String(fieldA).toLowerCase());
+					let impactB = impactOrder.indexOf(String(fieldB).toLowerCase());
+					if (impactA == -1) impactA = impactOrder.length;
+					if (impactB == -1) impactB = impactOrder.length;
+					return impactA - impactB;
+				}
+
 				if (sortField == 'callNumber') {
 					return Zotero.Utilities.Item.compareCallNumbers(fieldA, fieldB);
 				}
@@ -1764,6 +1892,15 @@ var ItemTree = class ItemTree extends LibraryTree {
 				break;
 			case 'itemType':
 				this.collectionTreeRow.setItemTypeFilter(data);
+				break;
+			case 'importance':
+				this.collectionTreeRow.setImportanceFilter(data);
+				break;
+			case 'impact':
+				this.collectionTreeRow.setImpactFilter(data);
+				break;
+			case 'date':
+				this.collectionTreeRow.setDateFilter(data);
 				break;
 			default:
 				throw ('Invalid filter type in setFilter');
@@ -2208,6 +2345,7 @@ var ItemTree = class ItemTree extends LibraryTree {
 					|| collectionTreeRow.isSearch()
 					|| collectionTreeRow.isUnfiled()
 					|| collectionTreeRow.isRecentlyRead()
+					|| collectionTreeRow.isRecentlyMerged()
 					|| collectionTreeRow.isRetracted()
 					|| collectionTreeRow.isDuplicates()
 					|| force) {
@@ -2284,6 +2422,9 @@ var ItemTree = class ItemTree extends LibraryTree {
 		if (this.collectionTreeRow.isRecentlyRead()) {
 			return -1;
 		}
+		if (this.collectionTreeRow.isRecentlyMerged()) {
+			return -1;
+		}
 		sortFields = sortFields || this.getSortFields();
 		const columns = this._getColumns();
 		for (const field of sortFields) {
@@ -2301,6 +2442,10 @@ var ItemTree = class ItemTree extends LibraryTree {
 		}
 		if (this.collectionTreeRow.isRecentlyRead()) {
 			return 'lastRead';
+		}
+		// Most recently merged first (merges bump dateModified)
+		if (this.collectionTreeRow.isRecentlyMerged()) {
+			return 'dateModified';
 		}
 		var column = this._sortedColumn;
 		if (!column) {
@@ -3326,7 +3471,54 @@ var ItemTree = class ItemTree extends LibraryTree {
 			text.appendChild(span);
 		}
 		div.appendChild(text);
+		let assessment = this._renderCompactAssessment(index);
+		if (assessment) {
+			div.appendChild(assessment);
+		}
 		return div;
+	}
+
+	/**
+	 * Importance stars, impact symbol and red flag at the end of a
+	 * compact-layout info line. Compact rows show only the filled stars.
+	 */
+	_renderCompactAssessment(index) {
+		let item = this.getRow(index).ref;
+		if (!(item instanceof Zotero.Item) || !item.isRegularItem()) {
+			return null;
+		}
+		let importance = Math.min(parseInt(item.getField('importance'), 10) || 0, 5);
+		let impact = String(item.getField('impact')).trim().toLowerCase();
+		// Values migrated from Extra may differ in case ("True")
+		let redFlag = String(item.getField('hasNegativeHistory')).trim().toLowerCase() === 'true';
+		const IMPACT_SYMBOLS = { good: '▲', bad: '▼', mixed: '~' };
+		if (importance < 1 && !IMPACT_SYMBOLS[impact] && !redFlag) {
+			return null;
+		}
+		let span = document.createElement('span');
+		span.className = 'compact-info-assessment';
+		if (importance >= 1) {
+			let stars = document.createElement('span');
+			stars.className = 'compact-info-importance';
+			stars.textContent = '★'.repeat(importance);
+			stars.setAttribute('aria-label', `${importance}/5`);
+			span.appendChild(stars);
+		}
+		if (IMPACT_SYMBOLS[impact]) {
+			let symbol = document.createElement('span');
+			symbol.className = `impact-symbol impact-${impact}`;
+			symbol.textContent = IMPACT_SYMBOLS[impact];
+			symbol.setAttribute('aria-label', impact);
+			span.appendChild(symbol);
+		}
+		if (redFlag) {
+			let flag = document.createElement('span');
+			flag.className = 'red-flag-symbol';
+			flag.textContent = '⚑';
+			flag.setAttribute('aria-label', 'red flag');
+			span.appendChild(flag);
+		}
+		return span;
 	}
 
 	_getCompactInfoSegments(index) {
@@ -4134,6 +4326,13 @@ var ItemTree = class ItemTree extends LibraryTree {
 		// Force sort indicator for views with a fixed sort order
 		if (this.collectionTreeRow?.isRecentlyRead()) {
 			let col = this._columns.find(c => c.dataKey === 'lastRead');
+			if (col) {
+				col.sortDirection = -1;
+				this._sortedColumn = col;
+			}
+		}
+		if (this.collectionTreeRow?.isRecentlyMerged()) {
+			let col = this._columns.find(c => c.dataKey === 'dateModified');
 			if (col) {
 				col.sortDirection = -1;
 				this._sortedColumn = col;

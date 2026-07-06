@@ -53,6 +53,13 @@
   <macro name="juris-main">
   </macro>
   <macro name="juris-tail">
+    <!-- Trailing parenthetical for unpublished cases; the "status" variable
+         is set to "unpub." by Citate when the Unpublished box is checked -->
+    <choose>
+      <if type="legal_case">
+        <text variable="status" prefix="(" suffix=")"/>
+      </if>
+    </choose>
   </macro>
   <macro name="juris-pretitle-short">
     <text macro="jurism-pretitle"/>

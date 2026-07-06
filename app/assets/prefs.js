@@ -110,11 +110,11 @@ pref("app.update.auto", true);
 
 // URL user can browse to manually if for some reason all update installation
 // attempts fail.
-pref("app.update.url.manual", "https://www.zotero.org/download");
+pref("app.update.url.manual", "https://github.com/dchawisher/citate/releases/latest");
 
 // A default value for the "More information about this update" link
 // supplied in the "An update is available" page of the update wizard.
-pref("app.update.url.details", "https://www.zotero.org/support/changelog");
+pref("app.update.url.details", "https://github.com/dchawisher/citate/releases");
 
 // Interval: Time between checks for a new version (in seconds)
 //           default=1 day

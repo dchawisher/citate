@@ -5,6 +5,7 @@ import {
 	CITATION_MACRO_SETTING,
 	DEFAULT_CITATION_MACROS,
 	DEFAULT_LOCATOR_TYPES,
+	extractMacroTokens,
 	looksLikeMacroInput,
 	matchMacroInput,
 	normalizeMacroDefinition,
@@ -183,6 +184,10 @@ export const CitateCitationMacros = {
 
 	looksLikeInput(input) {
 		return looksLikeMacroInput(input);
+	},
+
+	extractTokens(text) {
+		return extractMacroTokens(text);
 	},
 
 	async matchInput(input, options = {}) {

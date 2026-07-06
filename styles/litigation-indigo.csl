@@ -10,7 +10,7 @@
     <category citation-format="note"/>
     <category field="law"/>
     <summary>Simple CSL-M litigation style for U.S. litigation materials.</summary>
-    <updated>2026-06-18</updated>
+    <updated>2026-07-05</updated>
     <rights license="http://creativecommons.org/licenses/by-sa/3.0/">This work is licensed under a Creative Commons Attribution-ShareAlike 3.0 License</rights>
   </info>
 
@@ -444,44 +444,54 @@
     </group>
   </macro>
 
+  <!-- Trailing parenthetical for unpublished cases; the "status" variable is
+       set to "unpub." by Citate when the Unpublished box is checked -->
+  <macro name="case-status">
+    <text variable="status" prefix="(" suffix=")"/>
+  </macro>
+
   <macro name="case-full">
-    <choose>
-      <if>
-        <conditions match="all">
-          <condition variable="title"/>
-          <condition variable="call-number DOI" match="any"/>
-        </conditions>
-        <text macro="case-full-vendor-neutral"/>
-      </if>
-      <else-if>
-        <conditions match="all">
-          <condition variable="title"/>
-          <condition match="all" variable="volume container-title"/>
-          <condition match="any" variable="page page-first"/>
-        </conditions>
-        <text macro="case-full-with-tail"/>
-      </else-if>
-      <else-if>
-        <conditions match="all">
-          <condition variable="title"/>
-          <condition variable="collection-number archive archive_location" match="all"/>
-        </conditions>
-        <text macro="case-full-with-tail"/>
-      </else-if>
-      <else-if>
-        <conditions match="all">
-          <condition variable="title"/>
-          <condition variable="number"/>
-        </conditions>
-        <text macro="case-full-with-tail"/>
-      </else-if>
-      <else>
-        <text macro="case-missing-citation-error"/>
-      </else>
-    </choose>
+    <group delimiter=" ">
+      <choose>
+        <if>
+          <conditions match="all">
+            <condition variable="title"/>
+            <condition variable="call-number DOI" match="any"/>
+          </conditions>
+          <text macro="case-full-vendor-neutral"/>
+        </if>
+        <else-if>
+          <conditions match="all">
+            <condition variable="title"/>
+            <condition match="all" variable="volume container-title"/>
+            <condition match="any" variable="page page-first"/>
+          </conditions>
+          <text macro="case-full-with-tail"/>
+        </else-if>
+        <else-if>
+          <conditions match="all">
+            <condition variable="title"/>
+            <condition variable="collection-number archive archive_location" match="all"/>
+          </conditions>
+          <text macro="case-full-with-tail"/>
+        </else-if>
+        <else-if>
+          <conditions match="all">
+            <condition variable="title"/>
+            <condition variable="number"/>
+          </conditions>
+          <text macro="case-full-with-tail"/>
+        </else-if>
+        <else>
+          <text macro="case-missing-citation-error"/>
+        </else>
+      </choose>
+      <text macro="case-status"/>
+    </group>
   </macro>
 
   <macro name="case-bibliography">
+    <group delimiter=" ">
     <choose>
       <if>
         <conditions match="all">
@@ -546,6 +556,8 @@
         <text macro="case-missing-citation-error"/>
       </else>
     </choose>
+    <text macro="case-status"/>
+    </group>
   </macro>
 
   <macro name="case-short">
@@ -648,6 +660,55 @@
     <text variable="title" font-variant="small-caps"/>
   </macro>
 
+  <!-- Session laws carry their citation in the number variable (public law
+       number, e.g. "S.L. 1995-509"); bills compose theirs from genre and
+       number ("S.B. No. 590"). -->
+  <macro name="legal-act-number">
+    <choose>
+      <if type="bill">
+        <group delimiter=" ">
+          <text variable="genre"/>
+          <text term="number" form="short"/>
+          <text variable="number"/>
+        </group>
+      </if>
+      <else>
+        <text variable="number"/>
+      </else>
+    </choose>
+  </macro>
+
+  <!-- First reference announces the short form that later references use:
+       S.L. 1995-509 [S.B. 590], § 3(a) -->
+  <macro name="legal-act-shortform-first">
+    <choose>
+      <if position="first">
+        <choose>
+          <if variable="hereinafter">
+            <text variable="hereinafter" prefix="[" suffix="]"/>
+          </if>
+          <else-if variable="title-short">
+            <text variable="title-short" font-variant="small-caps" prefix="[" suffix="]"/>
+          </else-if>
+        </choose>
+      </if>
+    </choose>
+  </macro>
+
+  <macro name="legal-act-shortform">
+    <choose>
+      <if variable="hereinafter">
+        <text variable="hereinafter"/>
+      </if>
+      <else-if variable="title-short">
+        <text variable="title-short" font-variant="small-caps"/>
+      </else-if>
+      <else>
+        <text macro="legal-act-number"/>
+      </else>
+    </choose>
+  </macro>
+
   <macro name="legal-source">
     <choose>
       <if type="legislation">
@@ -698,6 +759,15 @@
           </group>
         </group>
       </else-if>
+      <!-- Constitutional provisions: small-caps code, section cited as
+           entered (art. I, sec. 1), no section symbol. -->
+      <else-if type="constitution">
+        <group delimiter=" ">
+          <text variable="container-title" form="short" font-variant="small-caps"/>
+          <text variable="section"/>
+          <text macro="pinpoint"/>
+        </group>
+      </else-if>
     </choose>
   </macro>
 
@@ -710,9 +780,25 @@
 
   <macro name="legal-citation-full">
     <choose>
-      <if type="legislation regulation" match="any">
-        <text macro="legal-source"/>
+      <!-- Session laws and bills with a citable number: the citation is the
+           number itself, an announcement of any short form, and the locator.
+           S.L. 1995-509 [S.B. 590], § 3(a) -->
+      <if>
+        <conditions match="all">
+          <condition type="legislation bill" match="any"/>
+          <condition variable="number"/>
+        </conditions>
+        <group delimiter=", ">
+          <group delimiter=" ">
+            <text macro="legal-act-number"/>
+            <text macro="legal-act-shortform-first"/>
+          </group>
+          <text macro="pinpoint"/>
+        </group>
       </if>
+      <else-if type="legislation regulation constitution" match="any">
+        <text macro="legal-source"/>
+      </else-if>
       <else>
         <group delimiter=" ">
           <group delimiter=", ">
@@ -728,9 +814,22 @@
 
   <macro name="legal-citation-short">
     <choose>
-      <if type="legislation regulation" match="any">
-        <text macro="legal-source"/>
+      <!-- Subsequent references to a numbered session law or bill: the short
+           form (hereinafter, then short title, then the number itself) and
+           the locator. S.B. 590, § 8 -->
+      <if>
+        <conditions match="all">
+          <condition type="legislation bill" match="any"/>
+          <condition variable="number"/>
+        </conditions>
+        <group delimiter=", ">
+          <text macro="legal-act-shortform"/>
+          <text macro="pinpoint"/>
+        </group>
       </if>
+      <else-if type="legislation regulation constitution" match="any">
+        <text macro="legal-source"/>
+      </else-if>
       <else>
         <group delimiter=", ">
           <choose>
@@ -749,9 +848,16 @@
 
   <macro name="legal-citation-bibliography">
     <choose>
-      <if type="legislation regulation" match="any">
-        <text macro="legal-source"/>
+      <if>
+        <conditions match="all">
+          <condition type="legislation bill" match="any"/>
+          <condition variable="number"/>
+        </conditions>
+        <text macro="legal-act-number"/>
       </if>
+      <else-if type="legislation regulation constitution" match="any">
+        <text macro="legal-source"/>
+      </else-if>
       <else>
         <group delimiter=" ">
           <group delimiter=", ">
@@ -1100,7 +1206,7 @@
           <text macro="case-title-no-hereinafter"/>
         </group>
       </if>
-      <else-if type="legislation regulation bill legal_commentary" match="any"/>
+      <else-if type="legislation regulation bill constitution legal_commentary" match="any"/>
       <else>
         <text macro="names-primary"/>
       </else>
@@ -1137,7 +1243,7 @@
         </choose>
       </else-if>
       <!-- Code-like citations -->
-      <else-if type="legislation regulation bill" match="any">
+      <else-if type="legislation regulation bill constitution" match="any">
         <choose>
           <if position="near-note far-note ibid ibid-with-locator" match="any">
             <text macro="legal-citation-short"/>
@@ -1246,7 +1352,7 @@
         <text macro="case-bibliography"/>
       </if>
       <!-- Code-like citations -->
-      <else-if type="legislation regulation bill" match="any">
+      <else-if type="legislation regulation bill constitution" match="any">
         <text macro="legal-citation-bibliography"/>
       </else-if>
       <!-- Article-like citations -->
@@ -1292,7 +1398,7 @@
         <text value="1"/>
       </if>
       <!-- Code-like citations -->
-      <else-if type="legislation regulation bill" match="any">
+      <else-if type="legislation regulation bill constitution" match="any">
         <text value="2"/>
       </else-if>
       <!-- Major-text-like citations -->
@@ -1333,7 +1439,7 @@
             <text macro="bibliography-entry"/>
           </group>
         </if>
-        <else-if type="legislation regulation bill" match="any">
+        <else-if type="legislation regulation bill constitution" match="any">
           <text macro="bibliography-entry"/>
         </else-if>
         <else-if variable="author editor translator authority" match="any">

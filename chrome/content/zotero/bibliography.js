@@ -234,6 +234,31 @@ window.Zotero_File_Interface_Bibliography = new function () {
 			document.getElementById("disableIdCitations").addEventListener('command', _ => window.isPristine = false);
 		}
 
+		if (document.getElementById("delayedCitationStyling")) {
+			let delayedCitationStyling = _io.delayedCitationStyling;
+			if (delayedCitationStyling === undefined) {
+				delayedCitationStyling = Zotero.Prefs.get("integration.delayedCitationStyling") !== false;
+			}
+			document.getElementById("delayedCitationStyling").checked = !!delayedCitationStyling;
+			document.getElementById("delayedCitationStyling").addEventListener('command', _ => window.isPristine = false);
+		}
+
+		if (document.getElementById("inlineMacroCapture")) {
+			let globallyDisabled = Zotero.Prefs.get("integration.inlineMacroCapture") === false;
+			let inlineMacroCapture = _io.inlineMacroCapture;
+			if (inlineMacroCapture === undefined) {
+				inlineMacroCapture = !globallyDisabled;
+			}
+			// The global pref overrides the doc pref when off (see
+			// Zotero.Integration.getSession), so don't offer the toggle
+			if (globallyDisabled) {
+				inlineMacroCapture = false;
+				document.getElementById("inlineMacroCapture").disabled = true;
+			}
+			document.getElementById("inlineMacroCapture").checked = !!inlineMacroCapture;
+			document.getElementById("inlineMacroCapture").addEventListener('command', _ => window.isPristine = false);
+		}
+
 		if (_io.showImportExport) {
 			document.querySelector('#exportImport').hidden = false;
 		}
@@ -354,6 +379,8 @@ window.Zotero_File_Interface_Bibliography = new function () {
 		_io.smallCapsStyleName = document.getElementById("smallCapsStyleName").value.trim();
 		_io.urlWrapping = document.getElementById("urlWrapping").value;
 		_io.disableIdCitations = document.getElementById("disableIdCitations").checked;
+		_io.delayedCitationStyling = document.getElementById("delayedCitationStyling").checked;
+		_io.inlineMacroCapture = document.getElementById("inlineMacroCapture").checked;
 	};
 	
 	

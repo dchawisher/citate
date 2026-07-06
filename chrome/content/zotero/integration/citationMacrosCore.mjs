@@ -98,6 +98,54 @@ export function looksLikeMacroInput(input) {
 	return (input || "").trim().startsWith("\\");
 }
 
+// Extracts candidate macro tokens (backslash-prefixed, whitespace-delimited runs)
+// from free-form text, e.g. a Word paragraph. Returns the exact substrings as they
+// appear in the text, minus trailing sentence punctuation, so callers can both
+// match them against definitions and locate them literally in the source document.
+export function extractMacroTokens(text) {
+	let tokens = [];
+	if (!text) {
+		return tokens;
+	}
+	let pattern = /\\[^\s\\]+/g;
+	let match;
+	while ((match = pattern.exec(text))) {
+		let token = trimMacroTokenPunctuation(match[0]);
+		if (token.length > 1) {
+			tokens.push(token);
+		}
+	}
+	return tokens;
+}
+
+function trimMacroTokenPunctuation(token) {
+	for (;;) {
+		let last = token[token.length - 1];
+		if ("\".,;:!?'’”".includes(last)) {
+			token = token.slice(0, -1);
+			continue;
+		}
+		// Only trim unbalanced closers, so parenthetical sublocators like
+		// "21.11(a)(1)" keep their closing bracket
+		if ((last == ")" && countChar(token, "(") < countChar(token, ")"))
+			|| (last == "]" && countChar(token, "[") < countChar(token, "]"))) {
+			token = token.slice(0, -1);
+			continue;
+		}
+		return token;
+	}
+}
+
+function countChar(text, char) {
+	let count = 0;
+	for (let c of text) {
+		if (c == char) {
+			count++;
+		}
+	}
+	return count;
+}
+
 // Matching order: longest trigger wins, ties broken by id
 export function sortMacroDefinitions(definitions) {
 	return [...definitions].sort((a, b) => {

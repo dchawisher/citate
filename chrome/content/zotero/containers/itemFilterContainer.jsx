@@ -57,6 +57,16 @@ const EMPTY_JURISDICTION_SELECTION = {
 	includeMissingFields: true
 };
 
+// Highest rating first, then unrated
+const IMPORTANCE_FILTER_OPTIONS = [5, 4, 3, 2, 1, 'unrated'];
+
+const IMPACT_FILTER_OPTIONS = [
+	{ value: 'good', symbol: '▲', stringKey: 'pane.itemFilter.impact.good' },
+	{ value: 'bad', symbol: '▼', stringKey: 'pane.itemFilter.impact.bad' },
+	{ value: 'mixed', symbol: '~', stringKey: 'pane.itemFilter.impact.mixed' },
+	{ value: 'unset', symbol: '', stringKey: 'pane.itemFilter.impact.unset' }
+];
+
 function getJurisdictionPillLabel(id) {
 	let label = Zotero.Utilities.Item.jurisdictionNameFromID(
 		id,
@@ -67,12 +77,40 @@ function getJurisdictionPillLabel(id) {
 	return parts[parts.length - 1];
 }
 
+// Turn free date text into a sortable YYYY-MM-DD bound, padding missing
+// parts down for start bounds and up for end bounds so "2014" spans the
+// whole year (including year-only "2014-00-00" item dates)
+function parseDateBoundInput(text, isEnd) {
+	text = (text || '').trim();
+	if (!text) {
+		return null;
+	}
+	let parsed = Zotero.Date.strToDate(text);
+	if (!parsed.year) {
+		return null;
+	}
+	let pad = (value, width) => String(value).padStart(width, '0');
+	let month = parsed.month !== undefined && parsed.month !== ''
+		? parseInt(parsed.month, 10) + 1
+		: (isEnd ? 99 : 0);
+	let day = parsed.day
+		? parseInt(parsed.day, 10)
+		: (isEnd ? 99 : 0);
+	return `${pad(parsed.year, 4)}-${pad(month, 2)}-${pad(day, 2)}`;
+}
+
 Zotero.ItemFilter = class ItemFilterContainer extends React.PureComponent {
 	constructor(props) {
 		super(props);
 		this.selectedFamilies = new Set();
 		this.selectedTypes = new Set();
 		this.collapsedFamilies = new Set();
+		// null (any), 1-5 (at least N stars), or 'unrated'
+		this.importanceSelection = null;
+		this.selectedImpacts = new Set();
+		// Raw date-filter text as typed; parsed on commit
+		this.dateStart = '';
+		this.dateEnd = '';
 		this._jurisdictionRef = null;
 		this.state = {
 			loaded: false,
@@ -90,6 +128,12 @@ Zotero.ItemFilter = class ItemFilterContainer extends React.PureComponent {
 
 	async onItemViewChanged({ collectionTreeRow }) {
 		this.collectionTreeRow = collectionTreeRow;
+		if (this.props.mode == 'sort') {
+			// Re-render so the sort section reflects the current sort state
+			this.setState({ loaded: true });
+			this.forceUpdate();
+			return;
+		}
 		let jurisdictionPromise = this._jurisdictionRef
 			? this._jurisdictionRef.onItemViewChanged({ collectionTreeRow })
 			: Promise.resolve();
@@ -99,7 +143,6 @@ Zotero.ItemFilter = class ItemFilterContainer extends React.PureComponent {
 			itemTypeIDs: scope.itemTypeIDs
 		});
 		await jurisdictionPromise;
-		// Re-render so the sort section reflects the current sort state
 		this.forceUpdate();
 	}
 
@@ -128,8 +171,38 @@ Zotero.ItemFilter = class ItemFilterContainer extends React.PureComponent {
 		};
 	}
 
+	getImportanceSelection() {
+		return {
+			min: typeof this.importanceSelection == 'number' ? this.importanceSelection : null,
+			unrated: this.importanceSelection == 'unrated'
+		};
+	}
+
+	getImpactSelection() {
+		return { values: Array.from(this.selectedImpacts) };
+	}
+
+	getDateSelection() {
+		return {
+			start: parseDateBoundInput(this.dateStart, false),
+			end: parseDateBoundInput(this.dateEnd, true)
+		};
+	}
+
 	hasItemTypeSelection() {
 		return !!(this.selectedFamilies.size || this.selectedTypes.size);
+	}
+
+	hasImportanceSelection() {
+		return this.importanceSelection !== null;
+	}
+
+	hasImpactSelection() {
+		return !!this.selectedImpacts.size;
+	}
+
+	hasDateSelection() {
+		return !!(this.dateStart.trim() || this.dateEnd.trim());
 	}
 
 	hasJurisdictionSelection() {
@@ -141,6 +214,11 @@ Zotero.ItemFilter = class ItemFilterContainer extends React.PureComponent {
 	clearSelection() {
 		this.selectedFamilies = new Set();
 		this.selectedTypes = new Set();
+		this.importanceSelection = null;
+		this.selectedImpacts = new Set();
+		this.dateStart = '';
+		this.dateEnd = '';
+		this._lastDateKey = undefined;
 		if (this._jurisdictionRef) {
 			this._jurisdictionRef.clearSelection();
 		}
@@ -207,6 +285,37 @@ Zotero.ItemFilter = class ItemFilterContainer extends React.PureComponent {
 			tooltipLines.push(field + ': ' + labels.join(', '));
 		}
 
+		if (this.hasImportanceSelection()) {
+			let field = Zotero.getString('itemFields.importance');
+			let label = this.importanceSelection == 'unrated'
+				? Zotero.getString('pane.itemFilter.importance.unrated')
+				: '★'.repeat(this.importanceSelection) + (this.importanceSelection < 5 ? '+' : '');
+			fieldLabels.push(field);
+			tooltipLines.push(field + ': ' + label);
+		}
+
+		if (this.hasImpactSelection()) {
+			let labels = IMPACT_FILTER_OPTIONS
+				.filter(option => this.selectedImpacts.has(option.value))
+				.map(option => Zotero.getString(option.stringKey));
+			let field = Zotero.getString('itemFields.impact');
+			fieldLabels.push(field);
+			tooltipLines.push(field + ': ' + labels.join(', '));
+		}
+
+		if (this.hasDateSelection()) {
+			let field = Zotero.getString('itemFields.date');
+			let parts = [];
+			if (this.dateStart.trim()) {
+				parts.push('≥ ' + this.dateStart.trim());
+			}
+			if (this.dateEnd.trim()) {
+				parts.push('≤ ' + this.dateEnd.trim());
+			}
+			fieldLabels.push(field);
+			tooltipLines.push(field + ': ' + parts.join(', '));
+		}
+
 		return { fieldLabels, tooltip: tooltipLines.join('\n') };
 	}
 
@@ -256,6 +365,62 @@ Zotero.ItemFilter = class ItemFilterContainer extends React.PureComponent {
 		this.selectedFamilies = new Set();
 		this.selectedTypes = new Set();
 		this._notifyItemTypeSelection();
+	};
+
+	handleImportanceSelected = (value) => {
+		// Clicking the active option clears the filter
+		this.importanceSelection = this.importanceSelection === value ? null : value;
+		this.forceUpdate();
+		this.props.onFilterChange('importance', this.getImportanceSelection());
+	};
+
+	clearImportance = () => {
+		if (!this.hasImportanceSelection()) {
+			return;
+		}
+		this.handleImportanceSelected(null);
+	};
+
+	handleImpactSelected = (value) => {
+		if (this.selectedImpacts.has(value)) {
+			this.selectedImpacts.delete(value);
+		}
+		else {
+			this.selectedImpacts.add(value);
+		}
+		this.forceUpdate();
+		this.props.onFilterChange('impact', this.getImpactSelection());
+	};
+
+	clearImpacts = () => {
+		if (!this.hasImpactSelection()) {
+			return;
+		}
+		this.selectedImpacts = new Set();
+		this.forceUpdate();
+		this.props.onFilterChange('impact', this.getImpactSelection());
+	};
+
+	// Commit the date filter if the parsed bounds changed (called on blur
+	// and Enter, so typing doesn't re-run the search per keystroke)
+	commitDates = () => {
+		let selection = this.getDateSelection();
+		let key = JSON.stringify(selection);
+		if (key === this._lastDateKey) {
+			return;
+		}
+		this._lastDateKey = key;
+		this.forceUpdate();
+		this.props.onFilterChange('date', selection);
+	};
+
+	clearDates = () => {
+		if (!this.hasDateSelection()) {
+			return;
+		}
+		this.dateStart = '';
+		this.dateEnd = '';
+		this.commitDates();
 	};
 
 	handleJurisdictionSelection = (selection) => {
@@ -366,6 +531,148 @@ Zotero.ItemFilter = class ItemFilterContainer extends React.PureComponent {
 		);
 	}
 
+	renderImportanceSection() {
+		return (
+			<div className="item-filter-section item-filter-section-importance">
+				<div className="item-filter-section-header">
+					<div className="item-filter-section-title">
+						{Zotero.getString('itemFields.importance')}
+					</div>
+					<button
+						type="button"
+						className="item-filter-clear"
+						disabled={!this.hasImportanceSelection()}
+						onClick={this.clearImportance}
+					>
+						{Zotero.getString('pane.jurisdictionFilter.clear')}
+					</button>
+				</div>
+				<div className="item-filter-list" role="listbox">
+					{IMPORTANCE_FILTER_OPTIONS.map((value) => {
+						let selected = this.importanceSelection === value;
+						return (
+							<button
+								type="button"
+								className={`item-filter-row item-filter-importance${selected ? ' selected' : ''}`}
+								role="option"
+								aria-selected={selected ? 'true' : 'false'}
+								key={'importance:' + value}
+								onClick={() => this.handleImportanceSelected(value)}
+							>
+								<span className="item-filter-disclosure-spacer" />
+								{value == 'unrated'
+									? <span className="item-filter-label">
+										{Zotero.getString('pane.itemFilter.importance.unrated')}
+									</span>
+									: <span className="item-filter-label">
+										<span className="item-filter-importance-stars">
+											{'★'.repeat(value)}
+										</span>
+										{value < 5 ? <span className="item-filter-importance-plus">+</span> : null}
+									</span>}
+							</button>
+						);
+					})}
+				</div>
+			</div>
+		);
+	}
+
+	renderImpactSection() {
+		return (
+			<div className="item-filter-section item-filter-section-impact">
+				<div className="item-filter-section-header">
+					<div className="item-filter-section-title">
+						{Zotero.getString('itemFields.impact')}
+					</div>
+					<button
+						type="button"
+						className="item-filter-clear"
+						disabled={!this.hasImpactSelection()}
+						onClick={this.clearImpacts}
+					>
+						{Zotero.getString('pane.jurisdictionFilter.clear')}
+					</button>
+				</div>
+				<div className="item-filter-list" role="listbox" aria-multiselectable="true">
+					{IMPACT_FILTER_OPTIONS.map((option) => {
+						let selected = this.selectedImpacts.has(option.value);
+						return (
+							<button
+								type="button"
+								className={`item-filter-row item-filter-impact${selected ? ' selected' : ''}`}
+								role="option"
+								aria-selected={selected ? 'true' : 'false'}
+								key={'impact:' + option.value}
+								onClick={() => this.handleImpactSelected(option.value)}
+							>
+								<span className="item-filter-disclosure-spacer" />
+								<span className="item-filter-label">
+									{option.symbol
+										? <span className={`impact-symbol impact-${option.value}`}>
+											{option.symbol + ' '}
+										</span>
+										: null}
+									{Zotero.getString(option.stringKey)}
+								</span>
+							</button>
+						);
+					})}
+				</div>
+			</div>
+		);
+	}
+
+	renderDateInput(labelKey, value, onChange) {
+		return (
+			<label className="item-filter-date-label">
+				{Zotero.getString(labelKey)}
+				<input
+					type="text"
+					className="item-filter-date-input"
+					placeholder={Zotero.getString('pane.itemFilter.date.placeholder')}
+					value={value}
+					onChange={(event) => {
+						onChange(event.target.value);
+						this.forceUpdate();
+					}}
+					onBlur={this.commitDates}
+					onKeyDown={(event) => {
+						if (event.key == 'Enter') {
+							this.commitDates();
+						}
+					}}
+				/>
+			</label>
+		);
+	}
+
+	renderDateSection() {
+		return (
+			<div className="item-filter-section item-filter-section-date">
+				<div className="item-filter-section-header">
+					<div className="item-filter-section-title">
+						{Zotero.getString('itemFields.date')}
+					</div>
+					<button
+						type="button"
+						className="item-filter-clear"
+						disabled={!this.hasDateSelection()}
+						onClick={this.clearDates}
+					>
+						{Zotero.getString('pane.jurisdictionFilter.clear')}
+					</button>
+				</div>
+				<div className="item-filter-date-fields">
+					{this.renderDateInput('pane.itemFilter.date.from', this.dateStart,
+						value => this.dateStart = value)}
+					{this.renderDateInput('pane.itemFilter.date.to', this.dateEnd,
+						value => this.dateEnd = value)}
+				</div>
+			</div>
+		);
+	}
+
 	renderSortRow(column) {
 		return (
 			<button
@@ -437,6 +744,14 @@ Zotero.ItemFilter = class ItemFilterContainer extends React.PureComponent {
 	}
 
 	render() {
+		// Sort lives in its own toolbar popup
+		if (this.props.mode == 'sort') {
+			return (
+				<div className="item-filter item-filter-sort-only">
+					{this.renderSortSection()}
+				</div>
+			);
+		}
 		return (
 			<div className="item-filter">
 				<div className="item-filter-section item-filter-section-jurisdiction">
@@ -448,7 +763,11 @@ Zotero.ItemFilter = class ItemFilterContainer extends React.PureComponent {
 					/>
 				</div>
 				{this.renderTypeSection()}
-				{this.renderSortSection()}
+				<div className="item-filter-column item-filter-column-assessment">
+					{this.renderImportanceSection()}
+					{this.renderImpactSection()}
+				</div>
+				{this.renderDateSection()}
 			</div>
 		);
 	}
@@ -472,9 +791,11 @@ Zotero.ItemFilter = class ItemFilterContainer extends React.PureComponent {
 	}
 
 	static propTypes = {
-		onFilterChange: PropTypes.func.isRequired,
-		onSortSelected: PropTypes.func.isRequired,
-		getSortColumns: PropTypes.func.isRequired,
+		// 'filters' (default) or 'sort'
+		mode: PropTypes.string,
+		onFilterChange: PropTypes.func,
+		onSortSelected: PropTypes.func,
+		getSortColumns: PropTypes.func,
 		root: PropTypes.object,
 	};
 };

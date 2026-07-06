@@ -133,7 +133,10 @@ context-pane {
 	--citate-standard-reader-ratio: .75;
 }
 
-.citate-standard-primary-host {
+// Single host for the reading pane in both layouts. The pane never moves in
+// the DOM (a move destroys and rebuilds the custom element); the standard and
+// stacked arrangements are pure CSS, switched by data-citate-stacked-split.
+.citate-reading-host {
 	display: flex;
 	flex: 0 0 calc((100% - var(--citate-standard-splitter-height)) * var(--citate-standard-reader-ratio, .45));
 	min-height: min(180px, 45%);
@@ -182,6 +185,14 @@ context-pane {
 		border: 0;
 		border-radius: 0;
 	}
+}
+
+// The current reading document's attachment/note row, marked by item-details
+attachment-row[data-citate-reading-doc] .attachment-btn,
+.row[data-citate-reading-doc] > .box {
+	background: var(--fill-quinary);
+	box-shadow: inset 2px 0 0 var(--color-accent);
+	border-radius: 5px;
 }
 
 item-pane[data-citate-standard-dragging]::after {
@@ -238,16 +249,22 @@ item-pane.stacked[data-citate-stacked-split] {
 		overflow: hidden;
 	}
 
+	// The container becomes a grid and .zotero-view-item-main dissolves
+	// (display: contents), promoting the header, metadata scroller, splitter,
+	// and reading host to grid items — so the reading pane reaches the right
+	// column without ever being reparented
 	.zotero-view-item-container {
 		display: grid;
 		grid-template-columns:
 			minmax(0, var(--citate-stacked-left-width))
 			var(--citate-stacked-splitter-width)
 			minmax(0, 1fr);
+		grid-template-rows: auto minmax(0, 1fr);
 		align-items: stretch;
 		column-gap: 0;
 		width: 100%;
 		height: 100%;
+		background: var(--material-sidepane);
 	}
 
 	item-pane-sidenav.stacked {
@@ -260,21 +277,21 @@ item-pane.stacked[data-citate-stacked-split] {
 	}
 
 	.zotero-view-item-main {
-		position: relative;
-		grid-column: 1;
-		min-width: 0;
-		min-height: 0;
-		height: 100%;
-		overflow: hidden;
+		display: contents;
 	}
 
 	#zotero-item-pane-header {
+		grid-column: 1;
+		grid-row: 1;
 		box-sizing: border-box;
+		min-width: 0;
 		width: 100%;
 		background: var(--material-sidepane);
 	}
 
 	.zotero-view-item[data-citate-stacked-split] {
+		grid-column: 1;
+		grid-row: 2;
 		min-width: 0;
 		min-height: 0;
 		height: 100%;
@@ -288,51 +305,32 @@ item-pane.stacked[data-citate-stacked-split] {
 		}
 	}
 
-	.citate-stacked-primary-host {
+	.citate-standard-splitter {
+		display: none;
+	}
+
+	.citate-reading-host {
 		grid-column: 3;
-		display: flex;
+		grid-row: 1 / -1;
+		flex: none;
 		flex-direction: column;
-		min-width: 0;
 		min-height: 0;
+		max-height: none;
+		min-width: 0;
 		height: 100%;
-		overflow: hidden;
 
-		&[hidden] {
-			display: none;
-		}
-
-		> [data-citate-reading-primary] {
-			box-sizing: border-box;
-			display: flex;
-			flex: 1 1 auto;
-			flex-direction: column;
-			min-width: 0;
+		// In the stacked split the host always occupies the right column;
+		// emptiness shows the pane's placeholder instead of collapsing
+		&[data-citate-reading-host-empty] {
+			flex-basis: auto;
 			min-height: 0;
-			max-height: 100%;
-			overflow: hidden;
-		}
-
-		> [data-citate-reading-primary] attachment-preview {
-			flex: 1 1 auto;
-			min-height: 0;
-			min-width: 0;
-			max-width: 100%;
-			box-sizing: border-box;
-			height: 100%;
-			--max-height: 100%;
-			max-height: 100%;
-			padding: 0;
-		}
-
-		> [data-citate-reading-primary] attachment-preview #preview {
-			min-height: 0;
-			border: 0;
-			border-radius: 0;
+			max-height: none;
 		}
 	}
 
 	.citate-stacked-splitter {
 		grid-column: 2;
+		grid-row: 1 / -1;
 		width: 100%;
 		min-height: 0;
 		cursor: col-resize;

@@ -76,6 +76,33 @@ Tabular Items / Compact Items radio pair and stored in
   prefixes are omitted; state/federal child jurisdictions still use the
   abbreviated jurisdiction display when available.
 
+## Importance/Impact Assessment Hotkeys
+
+Date: 2026-07-05
+
+With the item tree focused, unmodified keys set the schema-v56 `importance`
+(`1`-`5`, stored as string digits) and `impact` (`good` | `mixed` | `bad`)
+fields on all selected regular items: `1`-`5` set importance, and the impact
+keys mirror the symbols the tree renders (`` ` `` mixed `~`, `=`/`+` good `▲`,
+`-` bad `▼`). `0` clears both fields, and pressing the value a field is
+already set to on every selected item clears that field (the same toggle as
+the item-pane stars). Numpad keys work; shift state is ignored on the symbol
+keys and rejected on digits.
+
+- Implementation: `_handleAssessmentHotkey` in `itemTree.jsx`, called at the
+  top of `handleKeyDown`. Field names resolve per item type through the same
+  base-field fallback the item pane uses; all edits save in one transaction.
+  Read-only views (feeds, non-editable group libraries) swallow the keys
+  without editing.
+- Toggle: `extensions.zotero.citate.itemTree.assessmentHotkeys` (default
+  `true`), exposed as a checkbox under Settings -> General -> Miscellaneous.
+- While enabled, these keys shadow the stock unmodified-key bindings that run
+  later in `handleKeyDown`: colored-tag toggles on `0`-`5` (digits `6`-`9`
+  still reach colored tags) and Expand All/Collapse All on `+`/`-`. Turning
+  the pref off restores them.
+- The hotkeys were originally Ctrl+key, but Ctrl+1-5 collides with the tab
+  switcher, hence unmodified keys.
+
 ## Item Filtering And Sort Dropdown
 
 Date: 2026-07-02
@@ -503,6 +530,46 @@ identity only and intentionally exclude later citation locators. Word
 Table-of-Authorities generation canonicalizes CSL item-type aliases to Zotero
 item types for category mapping. For example, CSL `legislation` maps to Zotero
 `statute`, `legal_case` maps to `case`, and `chapter` maps to `bookSection`.
+
+### Inline Macro Capture In Word (Disabled By Default)
+
+Date: 2026-07-05
+
+Beyond the citation dialog, macros have two in-document trigger surfaces in
+Word, both governed by `extensions.zotero.integration.inlineMacroCapture`
+("Expand citation macros typed in the document" in Cite settings):
+
+- The macro pill: pressing `\` in the document runs the template's
+  `CitateMacroPillTrigger`, which shows a small chromeless entry window
+  (`integration/macroPill.xhtml`) at the caret. The template sends the
+  pseudo-commands `showMacroPill` (caret screen coordinates) and `pillBuffer`
+  (char codes typed before the pill took focus) through the command-line
+  handler to `Zotero.Integration.MacroPill`; these bypass `execCommand` so the
+  pill does not wait on a session. Committing the pill runs the
+  `insertInlineMacro` command, which writes the citation as a delayed
+  single-cluster citeproc pass.
+- Hotkey expansion: the citation keyboard shortcut runs
+  `ZoteroExpandMacrosOrCite`, and the `expandMacros` command converts
+  backslash macro tokens found in the cursor's paragraph into citation fields,
+  falling back to the ordinary citation dialog when there is nothing to
+  expand.
+
+As of 2026-07-05 the pref defaults to `false` and acts as a global kill
+switch; macros remain fully functional inside the citation dialog:
+
+- `Zotero.Integration.MacroPill` ignores `showMacroPill`/`pillBuffer` and does
+  not pre-create its hidden window while the pref is off.
+- `expandMacros` always falls back to `addEditCitation`, so the citation
+  shortcut just opens the dialog.
+- `getSession` force-writes the per-document `inlineMacroCapture` doc pref to
+  `false` while the global pref is off (when on, the doc pref is only seeded
+  if unset). The Word template's `\` handler reads the doc pref from document
+  properties without a round-trip and would otherwise swallow keystrokes
+  waiting for a pill this process will never show; each document self-corrects
+  on the first integration command that touches it.
+- Because the global off-state overrides the doc pref, the Document
+  Preferences advanced checkbox is disabled and unchecked while the global
+  pref is off (`bibliography.js`).
 
 ## Cite-Time Form Overrides
 

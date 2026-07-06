@@ -250,7 +250,41 @@ Zotero.Duplicates.prototype._findDuplicates = async function () {
 		newRows.sort(sortByValue);
 		processRows(newRows);
 	}
-	
+
+	// URL — same document key (per the citateDocumentKeys registry) or same
+	// normalized URL. Surfaces duplicates whose titles no longer match (e.g.
+	// after manual case-name edits); merging is still manual here.
+	var sql = "SELECT itemID, value FROM items JOIN itemData USING (itemID) "
+				+ "JOIN itemDataValues USING (valueID) "
+				+ "WHERE libraryID=? AND fieldID=? AND itemTypeID NOT IN (?, ?) "
+				+ "AND itemID NOT IN (SELECT itemID FROM deletedItems)";
+	var rows = await Zotero.DB.queryAsync(
+		sql,
+		[
+			this._libraryID,
+			Zotero.ItemFields.getID('url'),
+			Zotero.ItemTypes.getID('attachment'),
+			Zotero.ItemTypes.getID('note')
+		]
+	);
+	if (rows.length) {
+		let { getComparableURL } = ChromeUtils.importESModule(
+			"chrome://zotero/content/citateDocumentKeys.mjs"
+		);
+		let newRows = [];
+		for (let i = 0; i < rows.length; i++) {
+			let row = rows[i];
+			let newVal = getComparableURL(row.value);
+			if (!newVal) continue;
+			newRows.push({
+				itemID: row.itemID,
+				value: newVal
+			});
+		}
+		newRows.sort(sortByValue);
+		processRows(newRows);
+	}
+
 	// Get years
 	var dateFields = [Zotero.ItemFields.getID('date')].concat(
 		Zotero.ItemFields.getTypeFieldsFromBase('date')

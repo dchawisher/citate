@@ -1523,6 +1523,77 @@ describe("Item pane", function () {
 			assert.equal(readingPane.readingItem.id, note.id);
 		});
 
+		it("should prefer a PDF over snapshots unless another document was chosen", async function () {
+			let item = await createDataObject('item');
+			let snapshot = await importFileAttachment('test.html', { parentID: item.id });
+			let pdf = await importFileAttachment('test.pdf', { parentID: item.id });
+
+			let itemDetails = ZoteroPane.itemPane._itemDetails;
+			await ZoteroPane.selectItem(item.id);
+			await itemDetails._renderPromise;
+
+			let readingPane = itemDetails.getPane("citate-reading-pane");
+			assert.equal(readingPane.readingItem.id, pdf.id);
+
+			// An explicit selection overrides the PDF preference
+			let attachmentsBox = itemDetails.getPane("attachments");
+			attachmentsBox.open = true;
+			await attachmentsBox._forceRenderAll();
+			attachmentsBox.querySelector(`attachment-row[attachment-id="${snapshot.id}"] .attachment-btn`).click();
+			await waitForCallback(() => readingPane.readingItem.id === snapshot.id);
+
+			let value = JSON.parse(await Zotero.DB.valueQueryAsync(
+				"SELECT value FROM settings WHERE setting=? AND key=?",
+				['citateReadingDocument', `${item.libraryID}/${item.key}`]
+			));
+			assert.deepEqual(value, { type: "snapshot", key: snapshot.key });
+
+			// And the PDF can be selected back the same way
+			attachmentsBox.querySelector(`attachment-row[attachment-id="${pdf.id}"] .attachment-btn`).click();
+			await waitForCallback(() => readingPane.readingItem.id === pdf.id);
+		});
+
+		it("should clean up persisted reading documents when the parent is erased", async function () {
+			let item = await createDataObject('item');
+			let snapshot = await importFileAttachment('test.html', { parentID: item.id });
+			let note = new Zotero.Item('note');
+			note.parentID = item.id;
+			note.setNote('<p>Chosen note</p>');
+			await note.saveTx();
+			let settingKey = `${item.libraryID}/${item.key}`;
+
+			let itemDetails = ZoteroPane.itemPane._itemDetails;
+			await ZoteroPane.selectItem(item.id);
+			await itemDetails._renderPromise;
+
+			let readingPane = itemDetails.getPane("citate-reading-pane");
+			assert.equal(readingPane.readingItem.id, snapshot.id);
+
+			let notesBox = itemDetails.getPane("notes");
+			notesBox.open = true;
+			await notesBox._forceRenderAll();
+			notesBox.querySelector(".row .box").click();
+			await waitForCallback(() => readingPane.readingItem?.id === note.id);
+			assert.ok(await Zotero.DB.valueQueryAsync(
+				"SELECT value FROM settings WHERE setting=? AND key=?",
+				['citateReadingDocument', settingKey]
+			));
+
+			// Erasing the parent removes its settings row (cleanup is async
+			// behind the delete notification, so poll briefly)
+			await item.eraseTx();
+			let value;
+			for (let i = 0; i < 30; i++) {
+				value = await Zotero.DB.valueQueryAsync(
+					"SELECT value FROM settings WHERE setting=? AND key=?",
+					['citateReadingDocument', settingKey]
+				);
+				if (!value) break;
+				await Zotero.Promise.delay(50);
+			}
+			assert.notOk(value);
+		});
+
 		it("should default to a semantic snapshot before generic or debug snapshots", async function () {
 			let item = await createDataObject('item');
 			await Zotero.Attachments.importFromSnapshotContent({

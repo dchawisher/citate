@@ -42,6 +42,8 @@
 				<duplicates-merge-pane id="zotero-duplicates-merge-pane" />
 
 				<annotation-items-pane id="zotero-annotations-pane" />
+
+				<recently-merged-pane id="zotero-recently-merged-pane" />
 			</deck>
 			<item-pane-sidenav id="zotero-view-item-sidenav" no-context-notes="true" class="zotero-view-item-sidenav"/>
 		`);
@@ -50,6 +52,7 @@
 			this._itemDetails = this.querySelector("#zotero-item-details");
 			this._noteEditor = this.querySelector("#zotero-note-editor");
 			this._duplicatesPane = this.querySelector("#zotero-duplicates-merge-pane");
+			this._recentlyMergedPane = this.querySelector("#zotero-recently-merged-pane");
 			this._messagePane = this.querySelector("#zotero-item-message");
 			this._annotationsPane = this.querySelector("#zotero-annotations-pane");
 			this._sidenav = this.querySelector("#zotero-view-item-sidenav");
@@ -58,18 +61,12 @@
 			this._itemDetails.sidenav = this._sidenav;
 
 			this._notifierID = Zotero.Notifier.registerObserver(this, ['item']);
-			this._itemPaneSidenavPrefObserverID = Zotero.Prefs.registerObserver(
-				'citate.itemPaneSidenav.enabled',
-				() => this.syncCitateSidenavVisibility()
-			);
-			this.syncCitateSidenavVisibility();
 
 			this._translationTarget = null;
 		}
 
 		destroy() {
 			Zotero.Notifier.unregisterObserver(this._notifierID);
-			Zotero.Prefs.unregisterObserver(this._itemPaneSidenavPrefObserverID);
 		}
 
 		get data() {
@@ -106,15 +103,21 @@
 		}
 
 		get mode() {
-			return ["message", "item", "note", "duplicates"][this._deck.selectedIndex];
+			return ["message", "item", "note", "duplicates", "annotations", "recentlyMerged"][this._deck.selectedIndex];
 		}
 
 		/**
 		 * Set mode of item pane
-		 * @param {"message" | "item" | "note" | "duplicates"} type view type
+		 * @param {"message" | "item" | "note" | "duplicates" | "annotations" | "recentlyMerged"} type view type
 		 */
 		set mode(type) {
 			this.setAttribute("view-type", type);
+			// Leaving the single-item view (multiple selection, collection in
+			// trash, standalone note, …) navigates away from whatever the
+			// reading pane displays, so revert an expanded condensed preview
+			if (type != "item") {
+				this._itemDetails?.collapseCitateReadingPreview();
+			}
 		}
 
 		get collapsed() {
@@ -123,17 +126,6 @@
 
 		set collapsed(val) {
 			setPaneCollapsed(this, val);
-		}
-
-		syncCitateSidenavVisibility({ updateLayoutConstraints = true } = {}) {
-			let enabled = this._sidenav.syncCitateVisibility?.()
-				?? Zotero.Prefs.get('citate.itemPaneSidenav.enabled') !== false;
-			this.toggleAttribute('data-citate-sidenav-hidden', !enabled);
-			this._sidenav.hidden = !enabled;
-			this._sidenav.toggleAttribute('aria-hidden', !enabled);
-			if (updateLayoutConstraints) {
-				window.ZoteroPane?.updateLayoutConstraints?.();
-			}
 		}
 
 		render() {
@@ -146,10 +138,16 @@
 			// Single item selected
 			if (this.data.length == 1) {
 				let item = this.data[0];
-				
+
 				// If a collection or search is selected, it must be in the trash.
 				if (item instanceof Zotero.Collection || item instanceof Zotero.Search) {
 					renderStatus = this.renderMessage();
+				}
+				// In the Recently Merged view, show the merge-management pane
+				else if (this.collectionTreeRow?.isRecentlyMerged()
+						&& item instanceof Zotero.Item
+						&& item.isRegularItem()) {
+					renderStatus = this.renderRecentlyMergedPane(item);
 				}
 				else if (item.isNote()) {
 					renderStatus = this.renderNoteEditor(item);
@@ -178,6 +176,12 @@
 			let annotationsViewer = document.getElementById("zotero-annotations-pane");
 			annotationsViewer.items = annotations;
 			annotationsViewer.render();
+			return true;
+		}
+
+		renderRecentlyMergedPane(item) {
+			this.mode = "recentlyMerged";
+			this._recentlyMergedPane.setItem(item);
 			return true;
 		}
 
@@ -576,7 +580,8 @@
 				item: "_itemDetails",
 				note: "_noteEditor",
 				duplicates: "_duplicatesPane",
-				annotations: "_annotationsPane"
+				annotations: "_annotationsPane",
+				recentlyMerged: "_recentlyMergedPane"
 			};
 			return this[map[mode]];
 		}
@@ -658,6 +663,14 @@
 				}
 				case "annotations": {
 					this._deck.selectedIndex = 4;
+					break;
+				}
+				case "recentlyMerged": {
+					this._deck.selectedIndex = 5;
+					this.removeAttribute("collapsed");
+					if (this.previousElementSibling.localName === "splitter") {
+						this.previousElementSibling.setAttribute("state", "open");
+					}
 					break;
 				}
 			}

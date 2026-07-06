@@ -372,9 +372,9 @@ Section "-Application" APP_IDX
     ${RegCleanUninstall}
     ${UpdateProtocolHandlers}
 
-    ReadRegStr $0 HKLM "Software\zotero.org\Citate" "CurrentVersion"
+    ReadRegStr $0 HKLM "Software\Citate\Citate" "CurrentVersion"
     ${If} "$0" != "${GREVersion}"
-      WriteRegStr HKLM "Software\zotero.org\Citate" "CurrentVersion" "${GREVersion}"
+      WriteRegStr HKLM "Software\Citate\Citate" "CurrentVersion" "${GREVersion}"
     ${EndIf}
   ${EndIf}
 

@@ -249,8 +249,10 @@ Zotero.JurisdictionFilter = class JurisdictionFilterContainer extends React.Pure
 			if (this.collapsedRows.has(row.key)) {
 				return;
 			}
-			childRows.forEach(appendJurisdiction);
+			// A jurisdiction's own courts come before its sub-jurisdictions
+			// (e.g. Fourth Circuit's Court of Appeals above D. Maryland)
 			rows.push(...courtRows);
+			childRows.forEach(appendJurisdiction);
 		};
 		
 		for (let group of [

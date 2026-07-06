@@ -58,7 +58,10 @@ Zotero.CollectionTreeRow.prototype.__defineGetter__('id', function () {
 		
 		case 'recentlyRead':
 			return 'Y' + this.ref.libraryID;
-		
+
+		case 'recentlyMerged':
+			return 'M' + this.ref.libraryID;
+
 		case 'retracted':
 			return 'R' + this.ref.libraryID;
 		
@@ -120,6 +123,10 @@ Zotero.CollectionTreeRow.prototype.isUnfiled = function () {
 
 Zotero.CollectionTreeRow.prototype.isRecentlyRead = function () {
 	return this.type == 'recentlyRead';
+}
+
+Zotero.CollectionTreeRow.prototype.isRecentlyMerged = function () {
+	return this.type == 'recentlyMerged';
 }
 
 Zotero.CollectionTreeRow.prototype.isRetracted = function () {
@@ -373,6 +380,15 @@ Zotero.CollectionTreeRow.prototype.getSearchResults = async function (asTempTabl
 		if (this.hasItemTypeFilter()) {
 			results = await this._applyItemTypeFilter(results);
 		}
+		if (this.hasImportanceFilter()) {
+			results = await this._applyImportanceFilter(results);
+		}
+		if (this.hasImpactFilter()) {
+			results = await this._applyImpactFilter(results);
+		}
+		if (this.hasDateFilter()) {
+			results = await this._applyDateFilter(results);
+		}
 	}
 
 	if(asTempTable) {
@@ -429,8 +445,25 @@ Zotero.CollectionTreeRow.prototype.hasItemTypeFilter = function () {
 	return !!(filter && filter.itemTypeIDs && filter.itemTypeIDs.size);
 };
 
+Zotero.CollectionTreeRow.prototype.hasImportanceFilter = function () {
+	let filter = this.importanceFilter;
+	return !!(filter && (filter.min || filter.unrated));
+};
+
+Zotero.CollectionTreeRow.prototype.hasImpactFilter = function () {
+	let filter = this.impactFilter;
+	return !!(filter && filter.values && filter.values.size);
+};
+
+Zotero.CollectionTreeRow.prototype.hasDateFilter = function () {
+	let filter = this.dateFilter;
+	return !!(filter && (filter.start || filter.end));
+};
+
 Zotero.CollectionTreeRow.prototype.hasItemFilters = function () {
-	return this.hasJurisdictionFilter() || this.hasItemTypeFilter();
+	return this.hasJurisdictionFilter() || this.hasItemTypeFilter()
+		|| this.hasImportanceFilter() || this.hasImpactFilter()
+		|| this.hasDateFilter();
 };
 
 Zotero.CollectionTreeRow.prototype.getItemFilterKey = function () {
@@ -439,7 +472,16 @@ Zotero.CollectionTreeRow.prototype.getItemFilterKey = function () {
 		: [];
 	return JSON.stringify({
 		jurisdiction: this.getJurisdictionFilterKey(),
-		itemTypeIDs
+		itemTypeIDs,
+		importance: this.importanceFilter
+			? [this.importanceFilter.min || 0, !!this.importanceFilter.unrated]
+			: null,
+		impact: this.impactFilter
+			? Array.from(this.impactFilter.values).sort()
+			: [],
+		date: this.dateFilter
+			? [this.dateFilter.start || '', this.dateFilter.end || '']
+			: null
 	});
 };
 
@@ -458,6 +500,118 @@ Zotero.CollectionTreeRow.prototype._applyItemTypeFilter = async function (ids) {
 		let sql = `SELECT I.itemID ${this._getJurisdictionFilterSubjectJoinSQL(tmpTable)} `
 			+ `WHERE JFS.itemTypeID IN (${itemTypeIDs.map(() => '?').join(', ')})`;
 		return await Zotero.DB.columnQueryAsync(sql, itemTypeIDs);
+	}
+	finally {
+		await Zotero.DB.queryAsync(`DROP TABLE IF EXISTS ${tmpTable}`, false, { noCache: true });
+	}
+};
+
+Zotero.CollectionTreeRow.prototype._applyImportanceFilter = async function (ids) {
+	if (!ids.length) {
+		return [];
+	}
+
+	let { min, unrated } = this.importanceFilter;
+	let field = this._getFieldSupportSubquery('importance');
+	let tmpTable = await Zotero.Search.idsToTempTable(ids);
+	try {
+		let sql = `SELECT I.itemID ${this._getJurisdictionFilterSubjectJoinSQL(tmpTable)} WHERE `;
+		let params = [];
+		if (unrated) {
+			// Items that could have an importance but don't
+			sql += `JFS.itemTypeID IN (${field.sql}) AND NOT EXISTS (`
+				+ "SELECT 1 FROM itemData ID WHERE ID.itemID=JFS.itemID AND ID.fieldID=?)";
+			params.push(field.fieldID, field.fieldID);
+		}
+		else {
+			// Ratings are stored as text; matching the literal digits avoids
+			// SQLite's TEXT-vs-INTEGER comparison pitfalls and skips any
+			// nonstandard imported values
+			let values = [];
+			for (let i = Math.min(Math.max(min, 1), 5); i <= 5; i++) {
+				values.push(String(i));
+			}
+			sql += "EXISTS (SELECT 1 FROM itemData ID JOIN itemDataValues IDV USING (valueID) "
+				+ `WHERE ID.itemID=JFS.itemID AND ID.fieldID=? AND IDV.value IN (${values.map(() => '?').join(', ')}))`;
+			params.push(field.fieldID, ...values);
+		}
+		return await Zotero.DB.columnQueryAsync(sql, params);
+	}
+	finally {
+		await Zotero.DB.queryAsync(`DROP TABLE IF EXISTS ${tmpTable}`, false, { noCache: true });
+	}
+};
+
+Zotero.CollectionTreeRow.prototype._applyImpactFilter = async function (ids) {
+	if (!ids.length) {
+		return [];
+	}
+
+	let values = Array.from(this.impactFilter.values);
+	if (!values.length) {
+		return ids;
+	}
+
+	let field = this._getFieldSupportSubquery('impact');
+	let matchValues = values.filter(value => value != 'unset');
+	let includeUnset = values.includes('unset');
+	let tmpTable = await Zotero.Search.idsToTempTable(ids);
+	try {
+		let clauses = [];
+		let params = [];
+		if (matchValues.length) {
+			clauses.push("EXISTS (SELECT 1 FROM itemData ID JOIN itemDataValues IDV USING (valueID) "
+				+ `WHERE ID.itemID=JFS.itemID AND ID.fieldID=? AND LOWER(IDV.value) IN (${matchValues.map(() => '?').join(', ')}))`);
+			params.push(field.fieldID, ...matchValues);
+		}
+		if (includeUnset) {
+			clauses.push(`(JFS.itemTypeID IN (${field.sql}) AND NOT EXISTS (`
+				+ "SELECT 1 FROM itemData ID WHERE ID.itemID=JFS.itemID AND ID.fieldID=?))");
+			params.push(field.fieldID, field.fieldID);
+		}
+		let sql = `SELECT I.itemID ${this._getJurisdictionFilterSubjectJoinSQL(tmpTable)} `
+			+ `WHERE (${clauses.join(' OR ')})`;
+		return await Zotero.DB.columnQueryAsync(sql, params);
+	}
+	finally {
+		await Zotero.DB.queryAsync(`DROP TABLE IF EXISTS ${tmpTable}`, false, { noCache: true });
+	}
+};
+
+Zotero.CollectionTreeRow.prototype._applyDateFilter = async function (ids) {
+	if (!ids.length) {
+		return [];
+	}
+
+	let { start, end } = this.dateFilter;
+	if (!start && !end) {
+		return ids;
+	}
+
+	// The base date field plus every type-specific field mapped to it
+	// (dateDecided, dateEnacted...). Multipart date values begin with the
+	// sortable YYYY-MM-DD part.
+	let fieldIDs = [
+		Zotero.ItemFields.getID('date'),
+		...(Zotero.ItemFields.getTypeFieldsFromBase('date') || [])
+	];
+	let tmpTable = await Zotero.Search.idsToTempTable(ids);
+	try {
+		let conditions = [];
+		let params = [...fieldIDs];
+		if (start) {
+			conditions.push("SUBSTR(IDV.value, 1, 10) >= ?");
+			params.push(start);
+		}
+		if (end) {
+			conditions.push("SUBSTR(IDV.value, 1, 10) <= ?");
+			params.push(end);
+		}
+		let sql = `SELECT I.itemID ${this._getJurisdictionFilterSubjectJoinSQL(tmpTable)} `
+			+ "WHERE EXISTS (SELECT 1 FROM itemData ID JOIN itemDataValues IDV USING (valueID) "
+			+ `WHERE ID.itemID=JFS.itemID AND ID.fieldID IN (${fieldIDs.map(() => '?').join(', ')}) `
+			+ `AND ${conditions.join(' AND ')})`;
+		return await Zotero.DB.columnQueryAsync(sql, params);
 	}
 	finally {
 		await Zotero.DB.queryAsync(`DROP TABLE IF EXISTS ${tmpTable}`, false, { noCache: true });
@@ -634,6 +788,16 @@ Zotero.CollectionTreeRow.prototype.getSearchObject = async function () {
 	// Create/load the inner search
 	if (this.isRecentlyRead()) {
 		let ids = await Zotero.Items.getLastRead(this.ref.libraryID);
+		let tmpTable = await Zotero.Search.idsToTempTable(ids, { idColumn: 'id' });
+		s = new Zotero.Search();
+		s.libraryID = this.ref.libraryID;
+		s.addCondition('tempTable', 'is', tmpTable);
+		this.onUnload = async function () {
+			await Zotero.DB.queryAsync(`DROP TABLE IF EXISTS ${tmpTable}`, false, { noCache: true });
+		};
+	}
+	else if (this.isRecentlyMerged()) {
+		let ids = await Zotero.Items.getRecentlyMergedMasters(this.ref.libraryID);
 		let tmpTable = await Zotero.Search.idsToTempTable(ids, { idColumn: 'id' });
 		s = new Zotero.Search();
 		s.libraryID = this.ref.libraryID;
@@ -870,6 +1034,29 @@ Zotero.CollectionTreeRow.prototype.setItemTypeFilter = function (filter) {
 	Zotero.CollectionTreeCache.clear();
 	this.itemTypeFilter = {
 		itemTypeIDs: new Set(filter?.itemTypeIDs || [])
+	};
+}
+
+Zotero.CollectionTreeRow.prototype.setImportanceFilter = function (filter) {
+	Zotero.CollectionTreeCache.clear();
+	this.importanceFilter = {
+		min: filter?.min || null,
+		unrated: !!filter?.unrated
+	};
+}
+
+Zotero.CollectionTreeRow.prototype.setImpactFilter = function (filter) {
+	Zotero.CollectionTreeCache.clear();
+	this.impactFilter = {
+		values: new Set(filter?.values || [])
+	};
+}
+
+Zotero.CollectionTreeRow.prototype.setDateFilter = function (filter) {
+	Zotero.CollectionTreeCache.clear();
+	this.dateFilter = {
+		start: filter?.start || null,
+		end: filter?.end || null
 	};
 }
 

@@ -236,10 +236,10 @@ Zotero.Translate.ItemSaver.prototype = {
 		if (!newAttachment) {
 			return false;
 		}
-		let { replaceMatchingWestlawSnapshots } = ChromeUtils.importESModule(
-			"chrome://zotero/content/citateAutoMerge.mjs"
+		let { replaceMatchingSnapshots } = ChromeUtils.importESModule(
+			"chrome://zotero/content/citateSnapshotMerge.mjs"
 		);
-		await replaceMatchingWestlawSnapshots(parentItemID, newAttachment);
+		await replaceMatchingSnapshots(parentItemID, newAttachment);
 		return newAttachment;
 	},
 	

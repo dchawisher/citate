@@ -627,10 +627,10 @@ find "$BUILD_DIR" -name .DS_Store -exec rm -f {} \;
 
 # Mac
 if [ $BUILD_MAC == 1 ]; then
-	echo 'Building Zotero.app'
+	echo 'Building Citate.app'
 		
 	# Set up directory structure
-	APPDIR="$STAGE_DIR/Zotero.app"
+	APPDIR="$STAGE_DIR/Citate.app"
 	rm -rf "$APPDIR"
 	mkdir "$APPDIR"
 	chmod 755 "$APPDIR"
@@ -782,10 +782,10 @@ if [ $BUILD_MAC == 1 ]; then
 	if [ $PACKAGE == 1 ]; then
 		if [ $MAC_NATIVE == 1 ]; then
 			echo "Creating Mac installer"
-			dmg="$DIST_DIR/Zotero-$VERSION.dmg"
-			"$CALLDIR/mac/pkg-dmg" --source "$STAGE_DIR/Zotero.app" \
+			dmg="$DIST_DIR/Citate-$VERSION.dmg"
+			"$CALLDIR/mac/pkg-dmg" --source "$STAGE_DIR/Citate.app" \
 				--target "$dmg" \
-				--sourcefile --volname Zotero --copy "$CALLDIR/mac/DSStore:/.DS_Store" \
+				--sourcefile --volname Citate --copy "$CALLDIR/mac/DSStore:/.DS_Store" \
 				--symlink /Applications:"/Drag Here to Install" > /dev/null
 			
 			if [ "$UPDATE_CHANNEL" != "test" ]; then
@@ -803,8 +803,8 @@ if [ $BUILD_MAC == 1 ]; then
 			echo
 		else
 			echo 'Not building on Mac; creating Mac distribution as a zip file'
-			rm -f "$DIST_DIR/Zotero_mac.zip"
-			cd "$STAGE_DIR" && zip -rqX "$DIST_DIR/Zotero-${VERSION}_mac.zip" Zotero.app
+			rm -f "$DIST_DIR/Citate_mac.zip"
+			cd "$STAGE_DIR" && zip -rqX "$DIST_DIR/Citate-${VERSION}_mac.zip" Citate.app
 		fi
 	fi
 fi
@@ -813,7 +813,7 @@ fi
 if [ $BUILD_WIN == 1 ]; then
 	echo "Building Windows common"
 	
-	COMMON_APPDIR="$STAGE_DIR/Zotero_common"
+	COMMON_APPDIR="$STAGE_DIR/Citate_common"
 	mkdir "$COMMON_APPDIR"
 	
 	# Package non-arch-specific components
@@ -836,12 +836,12 @@ if [ $BUILD_WIN == 1 ]; then
 		archs=(win-x64 win-arm64 win32);
 	fi
 	for arch in "${archs[@]}"; do
-		echo "Building Zotero_$arch"
+		echo "Building Citate_$arch"
 		
 		runtime_path="${WIN_RUNTIME_PATH_PREFIX}$arch"
 		
 		# Set up directory
-		APPDIR="$STAGE_DIR/Zotero_$arch"
+		APPDIR="$STAGE_DIR/Citate_$arch"
 		mkdir "$APPDIR"
 		
 		# Copy relevant assets from Firefox
@@ -850,10 +850,10 @@ if [ $BUILD_WIN == 1 ]; then
 		# Firefox ARM64 builds for use with the EME DRM plugins
 		cp -R "$runtime_path"/!(application.ini|browser|crashreporter*|default-browser-agent.exe|defaultagent*|defaults|devtools-files|firefox*|i686|maintenanceservice*|minidump-analyzer.exe|pingsender.exe|private_browsing*|precomplete|removed-files|uninstall|update*) "$APPDIR"
 
-		# Copy zotero.exe, which is built directly from Firefox source and then modified by
+		# Copy citate.exe, which is built directly from Firefox source and then modified by
 		# ResourceHacker to add icons
 		check_lfs_file "$CALLDIR/win/zotero.exe.tar.xz"
-		tar xf "$CALLDIR/win/zotero.exe.tar.xz" --to-stdout zotero_$arch.exe > "$APPDIR/zotero.exe"
+		tar xf "$CALLDIR/win/zotero.exe.tar.xz" --to-stdout zotero_$arch.exe > "$APPDIR/citate.exe"
 		
 		# Use our own updater, because Mozilla's requires updates signed by Mozilla
 		check_lfs_file "$CALLDIR/win/updater.exe.tar.xz"
@@ -864,7 +864,7 @@ if [ $BUILD_WIN == 1 ]; then
 			# FileVersion is limited to four integers, so it won't be properly updated for non-release
 			# builds (e.g., we'll show 5.0.97.0 for 5.0.97-beta.37). ProductVersion will be the full
 			# version string.
-			rcedit "`cygpath -w \"$APPDIR/zotero.exe\"`" \
+			rcedit "`cygpath -w \"$APPDIR/citate.exe\"`" \
 				--set-file-version "$VERSION_NUMERIC" \
 				--set-product-version "$VERSION"
 			rcedit "`cygpath -w \"$APPDIR/updater.exe\"`" \
@@ -920,7 +920,7 @@ if [ $BUILD_WIN == 1 ]; then
 		find "$APPDIR" \( -name '*.exe' -or -name '*.dll' \) -exec chmod 755 {} \;
 		
 		if [[ $PACKAGE -eq 1 ]] && [[ $SIGN -eq 1 ]]; then
-			"$CALLDIR/win/codesign" "$APPDIR/zotero.exe" "$SIGNATURE_DESC"
+			"$CALLDIR/win/codesign" "$APPDIR/citate.exe" "$SIGNATURE_DESC"
 			sleep $SIGNTOOL_DELAY
 			"$CALLDIR/win/codesign" "$APPDIR/updater.exe" "$SIGNATURE_DESC Updater"
 			sleep $SIGNTOOL_DELAY
@@ -960,11 +960,11 @@ if [ $BUILD_WIN == 1 ]; then
 				fi
 				
 				if [ "$arch" = "win32" ]; then
-					INSTALLER_PATH="$DIST_DIR/Zotero-${VERSION}_win32_setup.exe"
+					INSTALLER_PATH="$DIST_DIR/Citate-${VERSION}_win32_setup.exe"
 				elif [ "$arch" = "win-x64" ]; then
-					INSTALLER_PATH="$DIST_DIR/Zotero-${VERSION}_x64_setup.exe"
+					INSTALLER_PATH="$DIST_DIR/Citate-${VERSION}_x64_setup.exe"
 				elif [ "$arch" = "win-arm64" ]; then
-					INSTALLER_PATH="$DIST_DIR/Zotero-${VERSION}_arm64_setup.exe"
+					INSTALLER_PATH="$DIST_DIR/Citate-${VERSION}_arm64_setup.exe"
 				fi
 				
 				# Stage installer
@@ -1007,7 +1007,7 @@ if [ $BUILD_WIN == 1 ]; then
 				echo 'Not building on Windows; only building zip file'
 			fi
 			cd "$STAGE_DIR"
-			zip -rqX "$DIST_DIR/Zotero-${VERSION}_$arch.zip" Zotero_$arch
+			zip -rqX "$DIST_DIR/Citate-${VERSION}_$arch.zip" Citate_$arch
 		fi
 	done
 	
@@ -1027,8 +1027,8 @@ if [ $BUILD_LINUX == 1 ]; then
 		runtime_path="${LINUX_RUNTIME_PATH_PREFIX}${arch}"
 		
 		# Set up directory
-		echo 'Building Zotero_linux-'$arch
-		APPDIR="$STAGE_DIR/Zotero_linux-$arch"
+		echo 'Building Citate_linux-'$arch
+		APPDIR="$STAGE_DIR/Citate_linux-$arch"
 		rm -rf "$APPDIR"
 		mkdir "$APPDIR"
 		
@@ -1077,9 +1077,9 @@ if [ $BUILD_LINUX == 1 ]; then
 		
 		if [ $PACKAGE == 1 ]; then
 			# Create tar
-			rm -f "$DIST_DIR/Zotero-${VERSION}_linux-$arch.tar.xz"
+			rm -f "$DIST_DIR/Citate-${VERSION}_linux-$arch.tar.xz"
 			cd "$STAGE_DIR"
-			tar -cJf "$DIST_DIR/Zotero-${VERSION}_linux-$arch.tar.xz" "Zotero_linux-$arch"
+			tar -cJf "$DIST_DIR/Citate-${VERSION}_linux-$arch.tar.xz" "Citate_linux-$arch"
 		fi
 	done
 fi

@@ -189,6 +189,72 @@ Zotero.Items = function () {
 	};
 
 
+	/**
+	 * Get the surviving (master) items of merges performed in a library
+	 * within the last `days` days.
+	 *
+	 * A merge is recorded as a dc:replaces relation from the surviving item
+	 * to the merged-away item, which sits in the trash; "recent" is measured
+	 * by the trash date of the merged-away item. Restoring a merged-away item
+	 * from the trash removes the relation, which also removes the master from
+	 * this list.
+	 *
+	 * @param {Integer} libraryID
+	 * @param {Integer} [days=7]
+	 * @return {Promise<Integer[]>} Item IDs of surviving (master) items
+	 */
+	this.getRecentlyMergedMasters = async function (libraryID, days = 7) {
+		let cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+		let sql = "SELECT DISTINCT IR.itemID FROM itemRelations IR "
+			+ "JOIN relationPredicates RP ON (RP.predicateID=IR.predicateID) "
+			+ "JOIN items I ON (I.itemID=IR.itemID) "
+			+ "WHERE RP.predicate=? AND I.libraryID=? "
+			+ "AND I.itemTypeID NOT IN (?, ?) "
+			+ "AND IR.itemID NOT IN (SELECT itemID FROM deletedItems) "
+			+ "AND EXISTS (SELECT 1 FROM items SI "
+			+ "JOIN deletedItems D ON (D.itemID=SI.itemID) "
+			+ "WHERE SI.libraryID=I.libraryID "
+			+ "AND D.dateDeleted>=? "
+			// Suffix match instead of LIKE: Sqlite.sys.mjs rejects any LIKE
+			// clause whose pattern isn't a bound parameter, and this pattern
+			// is computed per row ('/items/' is 7 characters)
+			+ "AND SUBSTR(IR.object, -(LENGTH(SI.key) + 7)) = '/items/' || SI.key)";
+		return Zotero.DB.columnQueryAsync(sql, [
+			Zotero.Relations.replacedItemPredicate,
+			libraryID,
+			Zotero.ItemTypes.getID('attachment'),
+			Zotero.ItemTypes.getID('note'),
+			Zotero.Date.dateToSQL(cutoff, true)
+		]);
+	};
+
+
+	/**
+	 * Get the trashed items that a master item replaced in merges
+	 * (dc:replaces relations resolving to items in this library's trash).
+	 *
+	 * @param {Zotero.Item} item
+	 * @return {Promise<Zotero.Item[]>} Trashed source items, most recently merged first
+	 */
+	this.getMergedSourceItems = async function (item) {
+		let uris = item.getRelationsByPredicate(Zotero.Relations.replacedItemPredicate);
+		let sources = [];
+		for (let uri of uris) {
+			try {
+				let source = await Zotero.URI.getURIItem(uri);
+				if (source && source.deleted && source.libraryID == item.libraryID) {
+					sources.push(source);
+				}
+			}
+			catch (e) {
+				Zotero.logError(e);
+			}
+		}
+		sources.sort((a, b) => (a.dateModified < b.dateModified ? 1 : -1));
+		return sources;
+	};
+
+
 	//
 	// Bulk data loading functions
 	//

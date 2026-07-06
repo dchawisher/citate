@@ -528,6 +528,8 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 					Zotero.Prefs.getVirtualCollectionState('unfiled');
 			this._virtualCollectionLibraries.recentlyRead =
 				Zotero.Prefs.getVirtualCollectionState('recentlyRead');
+			this._virtualCollectionLibraries.recentlyMerged =
+				Zotero.Prefs.getVirtualCollectionState('recentlyMerged');
 			this._virtualCollectionLibraries.retracted =
 				Zotero.Prefs.getVirtualCollectionState('retracted');
 			this._virtualCollectionLibraries.publications = Zotero.Prefs.getVirtualCollectionState('publications');
@@ -1304,6 +1306,7 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 			duplicates: 'D',
 			unfiled: 'U',
 			recentlyRead: 'Y',
+			recentlyMerged: 'M',
 			retracted: 'R',
 			publications: 'P'
 		};
@@ -1469,6 +1472,10 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 			
 			case 'recentlyRead':
 				icon = 'recent';
+				break;
+
+			case 'recentlyMerged':
+				icon = 'duplicates';
 				break;
 
 			case 'workspaceItems':
@@ -3038,6 +3045,7 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 			var showUnfiled = this.props.hideSources.indexOf('unfiled') == -1
 				&& this._virtualCollectionLibraries.unfiled?.[libraryID] !== false;
 			var showRecentlyRead = this._virtualCollectionLibraries.recentlyRead?.[libraryID] !== false;
+			var showRecentlyMerged = this._virtualCollectionLibraries.recentlyMerged?.[libraryID] !== false;
 			var showRetracted = this.props.hideSources.indexOf('retracted') == -1
 				&& this._virtualCollectionLibraries.retracted?.[libraryID] !== false
 				&& Zotero.Retractions.libraryHasRetractedItems(libraryID);
@@ -3051,6 +3059,7 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 			var showDuplicates = false;
 			var showUnfiled = false;
 			var showRecentlyRead = false;
+			var showRecentlyMerged = false;
 			var showRetracted = false;
 			var showPublications = false;
 			var showTrash = false;
@@ -3159,6 +3168,23 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 				new Zotero.CollectionTreeRow(this, 'duplicates', d, level + 1));
 			newRows++;
 		}
+
+		// Recently merged items — only shown while there are merges within
+		// the window (see Zotero.Items.getRecentlyMergedMasters)
+		if (showRecentlyMerged && this._isFilterEmpty()
+				&& (await Zotero.Items.getRecentlyMergedMasters(libraryID)).length) {
+			rows.splice(row + 1 + newRows, 0,
+				new Zotero.CollectionTreeRow(this,
+					'recentlyMerged',
+					{
+						libraryID,
+						name: Zotero.getString('recently-merged'),
+					},
+					level + 1
+				)
+			);
+			newRows++;
+		}
 		
 		// Unfiled items
 		if (showUnfiled && this._isFilterEmpty()) {
@@ -3253,7 +3279,8 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 				// before collections in the tree
 				while (startRow < this._rows.length
 						&& this.getLevel(startRow) == level
-						&& this.getRow(startRow).isRecentlyRead()) {
+						&& (this.getRow(startRow).isRecentlyRead()
+							|| this.getRow(startRow).isRecentlyMerged())) {
 					startRow++;
 				}
 				loop:
@@ -3326,7 +3353,7 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 					beforeRow = i;
 
 					// Skip forward to first collection
-					if (treeRow.isRecentlyRead()) {
+					if (treeRow.isRecentlyRead() || treeRow.isRecentlyMerged()) {
 						continue;
 					}
 					// If we've reached something other than collections, stop

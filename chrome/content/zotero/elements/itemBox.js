@@ -42,17 +42,44 @@
 		);
 	}
 
+	// Row labels carry both a literal (immediate render, l10n fallback) and a
+	// labelL10nID resolved by Fluent. Placeholders and tooltips stay literal:
+	// they're set as element properties that Fluent can't reach reliably.
 	const CITATE_EDITION_DATE_ROW = {
 		type: 'compound',
 		labelField: 'edition',
 		fields: ['edition', 'date'],
 		labelText: 'Edition',
+		labelL10nID: 'citate-info-row-edition',
 		placeholders: {
 			edition: 'Ed.',
 			date: 'Date'
 		},
 		classList: ['citate-edition-date-field']
 	};
+
+	const CITATE_PUBLICATION_ROW = {
+		type: 'compound',
+		labelField: ['publicationTitle', 'code'],
+		fields: [['volume', 'codeNumber'], ['publicationTitle', 'code'], 'issue', 'pages'],
+		labelText: 'Publication',
+		labelL10nID: 'citate-info-row-publication',
+		classList: ['citate-article-publication-field']
+	};
+
+	// Shared by bookSection, dictionaryEntry, and encyclopediaArticle: a work
+	// contained in a larger publication
+	const CITATE_CONTAINED_WORK_LAYOUT = [
+		{ type: 'field', field: 'title' },
+		{ type: 'field', field: 'shortTitle' },
+		{ type: 'creators' },
+		CITATE_EDITION_DATE_ROW,
+		{ type: 'separator' },
+		CITATE_PUBLICATION_ROW,
+		{ type: 'field', field: 'DOI' },
+		{ type: 'field', field: 'url' },
+		{ type: 'otherFields' }
+	];
 
 	const CITATE_INFO_LAYOUTS = {
 		case: [
@@ -75,14 +102,20 @@
 				fields: ['yearAsVolume', 'archive', 'archiveLocation'],
 				classList: ['citate-citation-field']
 			},
-			{ type: 'field', field: 'callNumber' },
+			{
+				type: 'field',
+				field: 'callNumber',
+				labelText: 'PD Citation',
+				labelL10nID: 'citate-info-row-pd-citation'
+			},
 			{ type: 'field', field: 'docketNumber' },
 			{
-				type: 'extraCheckboxes',
+				type: 'fieldCheckboxes',
 				labelText: 'Status',
+				labelL10nID: 'citate-info-row-status',
 				checkboxes: [
-					{ extraField: 'Unpublished', labelText: 'Unpublished' },
-					{ extraField: 'hasNegativeHistory', labelText: 'Red flag' }
+					{ field: 'unpublished', labelText: 'Unpublished', l10nID: 'citate-info-checkbox-unpublished' },
+					{ field: 'hasNegativeHistory', labelText: 'Red Flag', l10nID: 'citate-info-checkbox-red-flag' }
 				]
 			},
 			{ type: 'separator' },
@@ -90,7 +123,8 @@
 				type: 'compound',
 				labelField: 'documentName',
 				fields: ['documentName', 'documentNumber'],
-				labelText: 'Document'
+				labelText: 'Document',
+				labelL10nID: 'citate-info-row-document'
 			},
 			{ type: 'field', field: 'filingDate' },
 			{ type: 'otherFields' }
@@ -108,6 +142,14 @@
 				classList: ['citate-code-field']
 			},
 			{ type: 'field', field: 'number' },
+			{
+				type: 'fieldCheckboxes',
+				labelText: 'Status',
+				labelL10nID: 'citate-info-row-status',
+				checkboxes: [
+					{ field: 'hasNegativeHistory', labelText: 'Red Flag', l10nID: 'citate-info-checkbox-red-flag' }
+				]
+			},
 			{ type: 'otherFields' }
 		],
 		article: [
@@ -116,13 +158,7 @@
 			{ type: 'creators' },
 			{ type: 'field', field: 'date' },
 			{ type: 'separator' },
-			{
-				type: 'compound',
-				labelField: ['publicationTitle', 'code'],
-				fields: [['volume', 'codeNumber'], ['publicationTitle', 'code'], 'issue', 'pages'],
-				labelText: 'Publication',
-				classList: ['citate-article-publication-field']
-			},
+			CITATE_PUBLICATION_ROW,
 			{ type: 'field', field: 'DOI' },
 			{ type: 'field', field: 'url' },
 			{ type: 'otherFields' }
@@ -133,63 +169,15 @@
 			{ type: 'creators' },
 			CITATE_EDITION_DATE_ROW,
 			{ type: 'field', field: 'volume' },
-			{ type: 'field', field: 'publicationTitle', labelText: 'Source' },
+			{ type: 'field', field: 'publicationTitle', labelText: 'Source', labelL10nID: 'citate-info-row-source' },
 			{ type: 'field', field: 'number' },
 			{ type: 'field', field: 'authority' },
 			{ type: 'field', field: 'url' },
 			{ type: 'otherFields' }
 		],
-		bookSection: [
-			{ type: 'field', field: 'title' },
-			{ type: 'field', field: 'shortTitle' },
-			{ type: 'creators' },
-			CITATE_EDITION_DATE_ROW,
-			{ type: 'separator' },
-			{
-				type: 'compound',
-				labelField: ['publicationTitle', 'code'],
-				fields: [['volume', 'codeNumber'], ['publicationTitle', 'code'], 'issue', 'pages'],
-				labelText: 'Publication',
-				classList: ['citate-article-publication-field']
-			},
-			{ type: 'field', field: 'DOI' },
-			{ type: 'field', field: 'url' },
-			{ type: 'otherFields' }
-		],
-		dictionaryEntry: [
-			{ type: 'field', field: 'title' },
-			{ type: 'field', field: 'shortTitle' },
-			{ type: 'creators' },
-			CITATE_EDITION_DATE_ROW,
-			{ type: 'separator' },
-			{
-				type: 'compound',
-				labelField: ['publicationTitle', 'code'],
-				fields: [['volume', 'codeNumber'], ['publicationTitle', 'code'], 'issue', 'pages'],
-				labelText: 'Publication',
-				classList: ['citate-article-publication-field']
-			},
-			{ type: 'field', field: 'DOI' },
-			{ type: 'field', field: 'url' },
-			{ type: 'otherFields' }
-		],
-		encyclopediaArticle: [
-			{ type: 'field', field: 'title' },
-			{ type: 'field', field: 'shortTitle' },
-			{ type: 'creators' },
-			CITATE_EDITION_DATE_ROW,
-			{ type: 'separator' },
-			{
-				type: 'compound',
-				labelField: ['publicationTitle', 'code'],
-				fields: [['volume', 'codeNumber'], ['publicationTitle', 'code'], 'issue', 'pages'],
-				labelText: 'Publication',
-				classList: ['citate-article-publication-field']
-			},
-			{ type: 'field', field: 'DOI' },
-			{ type: 'field', field: 'url' },
-			{ type: 'otherFields' }
-		],
+		bookSection: CITATE_CONTAINED_WORK_LAYOUT,
+		dictionaryEntry: CITATE_CONTAINED_WORK_LAYOUT,
+		encyclopediaArticle: CITATE_CONTAINED_WORK_LAYOUT,
 		majorText: [
 			{ type: 'field', field: 'title' },
 			{ type: 'field', field: 'shortTitle' },
@@ -197,7 +185,7 @@
 			{ type: 'field', field: 'edition' },
 			{ type: 'field', field: 'date' },
 			{ type: 'field', field: 'volume' },
-			{ type: 'field', field: 'publicationTitle', labelText: 'Source' },
+			{ type: 'field', field: 'publicationTitle', labelText: 'Source', labelL10nID: 'citate-info-row-source' },
 			{ type: 'field', field: 'number' },
 			{ type: 'field', field: 'authority' },
 			{ type: 'field', field: 'url' },
@@ -213,6 +201,7 @@
 				labelField: 'bookTitle',
 				fields: ['volume', 'bookTitle', 'section'],
 				labelText: 'Source',
+				labelL10nID: 'citate-info-row-source',
 				classList: ['citate-code-field']
 			},
 			{ type: 'otherFields' }
@@ -234,7 +223,7 @@
 			{ type: 'field', field: 'shortTitle' },
 			{ type: 'creators' },
 			{ type: 'field', field: 'date' },
-			{ type: 'field', field: 'publicationTitle', labelText: 'Program/Series' },
+			{ type: 'field', field: 'publicationTitle', labelText: 'Program/Series', labelL10nID: 'citate-info-row-program-series' },
 			{ type: 'field', field: 'number' },
 			{ type: 'field', field: 'medium' },
 			{ type: 'field', field: 'publisher' },
@@ -248,7 +237,7 @@
 			{ type: 'field', field: 'shortTitle' },
 			{ type: 'creators' },
 			{ type: 'field', field: 'date' },
-			{ type: 'field', field: 'publicationTitle', labelText: 'Website' },
+			{ type: 'field', field: 'publicationTitle', labelText: 'Website', labelL10nID: 'citate-info-row-website' },
 			{ type: 'field', field: 'type' },
 			{ type: 'field', field: 'url' },
 			{ type: 'field', field: 'accessDate' },
@@ -260,7 +249,7 @@
 			{ type: 'creators' },
 			{ type: 'field', field: 'date' },
 			{ type: 'field', field: 'type' },
-			{ type: 'field', field: 'publicationTitle', labelText: 'Source' },
+			{ type: 'field', field: 'publicationTitle', labelText: 'Source', labelL10nID: 'citate-info-row-source' },
 			{ type: 'field', field: 'number' },
 			{ type: 'field', field: 'publisher' },
 			{ type: 'field', field: 'place' },
@@ -1095,11 +1084,22 @@
 			this._citateCreatorAnchor = null;
 			this._citateCreatorsInOtherFields = true;
 			let useNextRowAsCreatorAnchor = false;
+			let assessmentRendered = false;
 
 			let setCreatorAnchor = (row) => {
 				if (useNextRowAsCreatorAnchor && row) {
 					this._citateCreatorAnchor = row;
 					useNextRowAsCreatorAnchor = false;
+				}
+			};
+
+			// The importance/impact row closes the first info section: it
+			// renders once, above the first separator (or above "Other
+			// fields" in single-section layouts)
+			let renderAssessmentRow = () => {
+				if (!assessmentRendered) {
+					assessmentRendered = true;
+					this.addCitateAssessmentRow(orderedFields);
 				}
 			};
 
@@ -1113,6 +1113,7 @@
 						orderedFields.add(fieldName);
 						setCreatorAnchor(this.addFieldRow(fieldName, {
 							labelText: row.labelText,
+							labelL10nID: row.labelL10nID,
 							classList: row.classList || []
 						}));
 						break;
@@ -1131,6 +1132,7 @@
 						}
 						setCreatorAnchor(this.addCompoundFieldRow(labelField || fieldNames[0], fieldNames, {
 							labelText: row.labelText,
+							labelL10nID: row.labelL10nID,
 							placeholders: row.placeholders || {},
 							classList: row.classList || []
 						}));
@@ -1142,26 +1144,42 @@
 						break;
 
 					case 'separator':
+						renderAssessmentRow();
 						setCreatorAnchor(this.addSeparatorRow({
 							classList: row.classList || []
 						}));
 						break;
 
-					case 'extraCheckboxes':
-						setCreatorAnchor(this.addExtraCheckboxesRow(row.checkboxes, {
+					case 'fieldCheckboxes': {
+						let anyCheckboxValid = false;
+						for (let checkboxConfig of row.checkboxes) {
+							let checkboxField = this.resolveCitateFieldName(checkboxConfig.field);
+							if (checkboxField) {
+								orderedFields.add(checkboxField);
+								anyCheckboxValid = true;
+							}
+						}
+						// A family layout can include checkboxes whose fields
+						// only exist for some of its item types; skip the row
+						// entirely when none apply
+						if (!anyCheckboxValid) {
+							break;
+						}
+						setCreatorAnchor(this.addFieldCheckboxesRow(row.checkboxes, {
 							labelText: row.labelText,
+							labelL10nID: row.labelL10nID,
 							classList: row.classList || []
 						}));
 						break;
+					}
 
 					case 'otherFields':
+						renderAssessmentRow();
 						let otherFieldsRow = this.addSeparatorRow({
 							label: row.label || 'Other fields',
+							labelL10nID: 'citate-info-other-fields',
 							collapsed: this._citateOtherFieldsCollapsed,
-							onToggle: () => {
-								this._citateOtherFieldsCollapsed = !this._citateOtherFieldsCollapsed;
-								this._forceRenderAll();
-							},
+							onToggle: () => this._toggleCitateOtherFieldRows(),
 							classList: row.classList || []
 						});
 						setCreatorAnchor(otherFieldsRow);
@@ -1225,30 +1243,56 @@
 			return firstRow;
 		}
 
-		addExtraCheckboxesRow(checkboxes, { labelText, classList = [] } = {}) {
+		// The rows already exist with the .citate-other-field-row class, so
+		// expanding/collapsing is just a visibility flip - never a full rebuild,
+		// which would be slow and drop focus
+		_toggleCitateOtherFieldRows() {
+			this._citateOtherFieldsCollapsed = !this._citateOtherFieldsCollapsed;
+			for (let row of this._infoTable.querySelectorAll('.citate-other-field-row')) {
+				row.hidden = this._citateOtherFieldsCollapsed;
+			}
+			let toggle = this._infoTable.querySelector('.citate-other-fields-toggle');
+			if (toggle) {
+				toggle.setAttribute('aria-expanded', !this._citateOtherFieldsCollapsed);
+			}
+		}
+
+		addFieldCheckboxesRow(checkboxes, { labelText, labelL10nID, classList = [] } = {}) {
 			let rowLabel = document.createElement("div");
 			rowLabel.className = "meta-label";
-			rowLabel.setAttribute('fieldname', 'extra');
+			rowLabel.setAttribute('fieldname', this.resolveCitateFieldName(checkboxes[0]?.field) || '');
 
 			let label = this.createLabelElement({
 				text: labelText || 'Status',
-				id: `itembox-extra-status-label`,
+				id: `itembox-field-checkboxes-label`,
 			});
+			if (labelL10nID) {
+				label.dataset.l10nId = labelL10nID;
+			}
 			rowLabel.appendChild(label);
 
 			let rowData = document.createElement('div');
-			rowData.className = "meta-data citate-extra-checkboxes";
+			rowData.className = "meta-data citate-field-checkboxes";
 
 			for (let checkboxConfig of checkboxes) {
-				let trueValue = checkboxConfig.trueValue || 'true';
+				let fieldName = this.resolveCitateFieldName(checkboxConfig.field);
+				if (!fieldName) {
+					continue;
+				}
+				let trueValue = (checkboxConfig.trueValue || 'true').toLowerCase();
 				let checkbox = document.createXULElement("checkbox");
 				checkbox.setAttribute('native', 'true');
-				checkbox.setAttribute('label', checkboxConfig.labelText || checkboxConfig.extraField);
+				checkbox.setAttribute('label', checkboxConfig.labelText || fieldName);
+				if (checkboxConfig.l10nID) {
+					checkbox.dataset.l10nId = checkboxConfig.l10nID;
+				}
 				checkbox.setAttribute('aria-describedby', label.id);
-				checkbox.checked = this.getCitateExtraValue(checkboxConfig.extraField) === trueValue;
+				// Values migrated from Extra may differ in case ("True")
+				checkbox.checked = String(this.item.getField(fieldName))
+					.trim().toLowerCase() === trueValue;
 				checkbox.disabled = !this.editable;
 				checkbox.addEventListener('command', async () => {
-					this.setCitateExtraValue(checkboxConfig.extraField, checkbox.checked ? trueValue : false);
+					this.item.setField(fieldName, checkbox.checked ? trueValue : '');
 					if (this.saveOnEdit) {
 						await this.item.saveTx();
 					}
@@ -1262,52 +1306,175 @@
 			return row;
 		}
 
-		getCitateExtraValue(extraField) {
-			let normalizedField = this.normalizeCitateExtraKey(extraField);
-			let lines = (this.item.getField('extra') || '').split(/\n/g);
-			for (let line of lines) {
-				let [field, value] = this.getCitateExtraLineParts(line);
-				if (field && this.normalizeCitateExtraKey(field) === normalizedField) {
-					return value;
-				}
+		// importance/impact exist on every regular item type; they share a
+		// single row (stars, then an inline impact dropdown)
+		addCitateAssessmentRow(orderedFields) {
+			let importanceField = this.resolveCitateFieldName('importance');
+			let impactField = this.resolveCitateFieldName('impact');
+			if (importanceField) {
+				orderedFields.add(importanceField);
 			}
-			return '';
-		}
+			if (impactField) {
+				orderedFields.add(impactField);
+			}
+			if (!importanceField && !impactField) {
+				return null;
+			}
 
-		setCitateExtraValue(extraField, value) {
-			let normalizedField = this.normalizeCitateExtraKey(extraField);
-			let extra = this.item.getField('extra') || '';
-			let lines = extra ? extra.split(/\n/g) : [];
-			lines = lines.filter((line) => {
-				let [field] = this.getCitateExtraLineParts(line);
-				if (field && this.normalizeCitateExtraKey(field) === normalizedField) {
-					return false;
-				}
-				return true;
+			let importance = importanceField ? parseInt(this.item.getField(importanceField), 10) : 0;
+			if (!(importance >= 1 && importance <= 5)) {
+				importance = 0;
+			}
+			let impactRaw = impactField ? String(this.item.getField(impactField) || '').trim() : '';
+			if (!importance && !impactRaw && this.hideEmptyFields) {
+				return null;
+			}
+
+			let labelField = importanceField || impactField;
+			let rowLabel = document.createElement("div");
+			rowLabel.className = "meta-label";
+			rowLabel.setAttribute('fieldname', labelField);
+
+			let label = this.createLabelElement({
+				text: Zotero.ItemFields.getLocalizedString(labelField),
+				id: `itembox-field-${labelField}-label`,
 			});
-			if (value !== false) {
-				lines.unshift(`${extraField}: ${value}`);
+			rowLabel.appendChild(label);
+
+			let rowData = document.createElement('div');
+			rowData.className = "meta-data citate-assessment";
+
+			if (importanceField) {
+				rowData.appendChild(this.createCitateImportanceControl(importanceField, importance, label.id));
 			}
-			this.item.setField('extra', lines.join('\n'));
-		}
-
-		getCitateExtraLineParts(line) {
-			let parts = line.match(/^([a-z][a-z -_]+):(.+)/i);
-			if (!parts) {
-				return [null, null];
+			if (impactField) {
+				rowData.appendChild(this.createCitateImpactControl(impactField, impactRaw));
 			}
-			return [parts[1].trim(), parts[2].trim()];
+
+			return this.addDynamicRow(rowLabel, rowData);
 		}
 
-		normalizeCitateExtraKey(key) {
-			return key
-				.trim()
-				.replace(/([a-z])([A-Z])/g, '$1-$2')
-				.toLowerCase()
-				.replace(/[\s-_]/g, '-');
+		createCitateImportanceControl(fieldName, value, labelID) {
+			let control = document.createElement('span');
+			control.className = 'citate-importance';
+			if (this.editable) {
+				control.classList.add('citate-importance-editable');
+			}
+			control.setAttribute('role', 'radiogroup');
+			if (labelID) {
+				control.setAttribute('aria-labelledby', labelID);
+			}
+
+			for (let starValue = 1; starValue <= 5; starValue++) {
+				let star = document.createElement('span');
+				star.className = 'citate-importance-star';
+				star.classList.toggle('filled', starValue <= value);
+				star.textContent = '★';
+				star.setAttribute('role', 'radio');
+				star.setAttribute('aria-checked', starValue == value);
+				star.setAttribute('aria-label', starValue);
+				if (this.editable) {
+					star.setAttribute('tabindex', '0');
+					let commit = async () => {
+						// Clicking the current rating clears it
+						this.item.setField(fieldName, starValue == value ? '' : String(starValue));
+						if (this.saveOnEdit) {
+							await this.item.saveTx();
+						}
+						this._forceRenderAll();
+					};
+					star.addEventListener('click', commit);
+					star.addEventListener('keydown', (event) => {
+						if (event.key == 'Enter' || event.key == ' ') {
+							event.preventDefault();
+							commit();
+						}
+					});
+				}
+				control.appendChild(star);
+			}
+			return control;
 		}
 
-		addFieldRow(fieldName, { labelText, classList = [], hidden = false } = {}) {
+		// Inline dropdown that reads as plain text: shows the current value
+		// (e.g. "▲ Good"), or an "Impact" hint when unset
+		createCitateImpactControl(fieldName, rawValue) {
+			const IMPACT_OPTIONS = [
+				{ value: 'good', symbol: '▲' },
+				{ value: 'bad', symbol: '▼' },
+				{ value: 'mixed', symbol: '~' },
+				{ value: '' }
+			];
+			let value = rawValue.toLowerCase();
+			let current = IMPACT_OPTIONS.find(option => option.value && option.value === value);
+
+			let control = document.createElement('span');
+			control.className = 'citate-impact-control';
+			control.setAttribute('fieldname', fieldName);
+			if (current) {
+				let symbol = document.createElement('span');
+				symbol.className = `impact-symbol impact-${current.value}`;
+				symbol.textContent = current.symbol;
+				control.append(symbol, ' ' + Zotero.getString('pane.itemFilter.impact.' + current.value));
+			}
+			// Preserve nonstandard values (e.g. imported data) rather than dropping them
+			else if (rawValue) {
+				control.textContent = rawValue;
+			}
+			else {
+				control.classList.add('empty');
+				control.textContent = Zotero.ItemFields.getLocalizedString(fieldName);
+			}
+
+			if (!this.editable) {
+				// No affordance to show in view mode when unset
+				if (!rawValue) {
+					control.hidden = true;
+				}
+				return control;
+			}
+
+			control.setAttribute('role', 'button');
+			control.setAttribute('aria-haspopup', 'listbox');
+			control.setAttribute('aria-label', Zotero.ItemFields.getLocalizedString(fieldName));
+			control.setAttribute('tabindex', '0');
+
+			let openMenu = () => {
+				let menupopup = document.createXULElement('menupopup');
+				for (let option of IMPACT_OPTIONS) {
+					let menuitem = document.createXULElement('menuitem');
+					let optionLabel = Zotero.getString(
+						'pane.itemFilter.impact.' + (option.value || 'unset')
+					);
+					menuitem.setAttribute('label', option.symbol ? `${option.symbol} ${optionLabel}` : optionLabel);
+					menuitem.setAttribute('type', 'checkbox');
+					menuitem.setAttribute('checked', option.value === (current?.value || ''));
+					menuitem.addEventListener('command', async () => {
+						this.item.setField(fieldName, option.value);
+						if (this.saveOnEdit) {
+							await this.item.saveTx();
+						}
+						this._forceRenderAll();
+					});
+					menupopup.appendChild(menuitem);
+				}
+				this.querySelector('#info-box > popupset').append(menupopup);
+				menupopup.addEventListener('popuphidden', () => {
+					menupopup.remove();
+				});
+				menupopup.openPopup(control, 'after_start', 0, 0, false, false);
+			};
+			control.addEventListener('click', openMenu);
+			control.addEventListener('keydown', (event) => {
+				if (event.key == 'Enter' || event.key == ' ') {
+					event.preventDefault();
+					openMenu();
+				}
+			});
+			return control;
+		}
+
+		addFieldRow(fieldName, { labelText, labelL10nID, classList = [], hidden = false } = {}) {
 			fieldName = this.resolveCitateFieldName(fieldName);
 			if (!fieldName) {
 				return null;
@@ -1367,6 +1534,9 @@
 					text: labelText || Zotero.ItemFields.getLocalizedString(fieldName),
 					id: `itembox-field-${fieldName}-label`,
 				});
+				if (labelL10nID) {
+					label.dataset.l10nId = labelL10nID;
+				}
 				rowLabel.appendChild(label);
 				valueElement.setAttribute('aria-labelledby', label.id);
 			}
@@ -1537,7 +1707,7 @@
 			return row;
 		}
 
-		addCompoundFieldRow(labelField, fieldNames, { labelText, placeholders = {}, classList = [] } = {}) {
+		addCompoundFieldRow(labelField, fieldNames, { labelText, labelL10nID, placeholders = {}, classList = [] } = {}) {
 			labelField = this.resolveCitateFieldName(labelField);
 			fieldNames = fieldNames
 				.map(fieldName => this.resolveCitateFieldName(fieldName))
@@ -1552,10 +1722,14 @@
 			rowLabel.className = "meta-label";
 			rowLabel.setAttribute('fieldname', labelField);
 
+			let rowLabelText = labelText || Zotero.ItemFields.getLocalizedString(labelField);
 			let label = this.createLabelElement({
-				text: labelText || Zotero.ItemFields.getLocalizedString(labelField),
+				text: rowLabelText,
 				id: `itembox-field-${labelField}-compound-label`,
 			});
+			if (labelL10nID) {
+				label.dataset.l10nId = labelL10nID;
+			}
 			rowLabel.appendChild(label);
 
 			let rowData = document.createElement('div');
@@ -1570,13 +1744,15 @@
 				);
 				valueElement.classList.add('citate-compound-field-part');
 				valueElement.classList.add(`citate-compound-field-${fieldName}`);
-				valueElement.setAttribute('aria-labelledby', label.id);
 				valueElement.noWrap = true;
 				valueElement.placeholder = placeholders[fieldName] || this.getCompoundFieldPlaceholder(fieldName);
 				let tooltipText = this.getCompoundFieldTooltip(fieldName);
 				if (tooltipText) {
 					valueElement.tooltipText = tooltipText;
 				}
+				// Each part gets its own accessible name; a shared
+				// aria-labelledby would announce every input as e.g. "Reporter"
+				valueElement.ariaLabel = `${rowLabelText}: ${tooltipText || Zotero.ItemFields.getLocalizedString(fieldName)}`;
 				valueElement.addEventListener('input', () => this.sizeCompoundField(valueElement));
 				valueElement.addEventListener('blur', () => this.sizeCompoundField(valueElement));
 				rowData.appendChild(valueElement);
@@ -1639,7 +1815,7 @@
 			valueElement.style.flexBasis = valueElement.style.maxWidth;
 		}
 
-		addSeparatorRow({ label, collapsed = true, onToggle, classList = [] } = {}) {
+		addSeparatorRow({ label, labelL10nID, collapsed = true, onToggle, classList = [] } = {}) {
 			let rowLabel = document.createElement("div");
 			rowLabel.className = "meta-label";
 			let rowData = document.createElement('div');
@@ -1650,6 +1826,9 @@
 				button.type = "button";
 				button.className = "citate-other-fields-toggle";
 				button.textContent = label;
+				if (labelL10nID) {
+					button.dataset.l10nId = labelL10nID;
+				}
 				button.setAttribute("aria-expanded", !collapsed);
 				button.addEventListener("click", onToggle);
 				rowLabel.appendChild(button);

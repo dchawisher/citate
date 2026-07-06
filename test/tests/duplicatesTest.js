@@ -82,6 +82,33 @@ describe("Duplicate Items", function () {
 			assert.isTrue(collection2.hasItem(item1.id));
 		});
 
+		it("should surface items sharing a document URL even when titles differ", async function () {
+			var item1 = await createDataObject('item', { title: 'Corrected Case Name' });
+			item1.setField(
+				'url',
+				'https://1.next.westlaw.com/Document/IURLPASS/View/FullText.html'
+			);
+			await item1.saveTx();
+			var item2 = await createDataObject('item', { title: 'Freshly Imported Case Name' });
+			item2.setField(
+				'url',
+				'https://1.next.westlaw.com/Document/IURLPASS/View/FullText.html?transitionType=Default'
+			);
+			await item2.saveTx();
+
+			var userLibraryID = Zotero.Libraries.userLibraryID;
+			var selected = await cv.selectByID('D' + userLibraryID);
+			assert.ok(selected);
+			await waitForItemsLoad(win);
+
+			var iv = zp.itemsView;
+			assert.notStrictEqual(iv.getRowIndexByID(item1.id), false);
+			assert.notStrictEqual(iv.getRowIndexByID(item2.id), false);
+
+			// Clean up so these don't pollute other duplicate sets
+			await Zotero.Items.trashTx([item1.id, item2.id]);
+		});
+
 		it("should not create a relation to self if related items are merged", async function () {
 			// Create 3 items related to each other
 			// item1 <-> item2, item2 <-> item3

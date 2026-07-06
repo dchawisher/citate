@@ -16,17 +16,18 @@ Caching of snippets for partial search
 
 Dedupe of macro cites.
 
-Citation macro expansion from the main Word editing surface: detect completed `\...` macro tokens typed directly in Word, send the macro text to Citate through the Word integration, reuse the citation macro engine to insert the embedded source/citation field, and remove the typed token. Start with conversion on trailing space/Enter rather than globally hijacking the `\` key.
-
-
 Collection-associated snapshots??
 
-Improve abbreviations filter (ask me about this)
+Abbreviations filter overhaul (July 2026): back-end fixed (explicit entries no longer gated by automaticJournalAbbreviations; normalized-key aliases for all categories; engine abbrevs cache flushed on edit so deletions apply; layered resolve with provenance) and dialog rebuilt (plain-language lists, per-item document view with style-usage badges — "not printed by current style" etc., bundled/local provenance with Revert, structured court-suppression control replacing raw !authority>>> markers). NEEDS USER TESTING in app + Word. Deferred: FTL localization of the dialog; per-style abbreviation lists (citeproc listname param is available if ever wanted).
 
 Eventually nice to have: Juris-M-style collapsing for consecutive citations to related statute/regulation sources. Juris-M appears to do this through related-item/`seeAlso` parallel-citation machinery plus CSL-M `parallel-*` style markers, not by automatically merging adjacent unrelated items. For Citate, investigate restoring related items into citeproc `seeAlso`, adding safe parallel markers to legislation/regulation source groups, and deciding whether related sections should render as comma-separated parallels or as a compact `§§ 90-21.11–21.12` range.
 History prompt for red flag?
 published/unpublished indicator?
 IN PROGRESS:
+Citation macro expansion from the main Word editing surface. Two flows, sharing the fast delayed-write pipeline:
+    * Ctrl+Shift+Z smart hotkey — expands unexpanded `\...` tokens in the current paragraph (headless `expandMacros` command + `convertTokensToFields` in the winword C++ plugin); otherwise opens the add/edit citation dialog.
+    * Inline macro pill — typing `\` in Word (via session-only keybinding) shows a Citate-spawned chromeless monospace pill at the caret (macroPill.xhtml, pre-created hidden for latency); Space/Enter commits (`insertInlineMacro` command inserts the citation at the cursor), Esc/click-away cancels, second `\` types a literal backslash. VBA buffers keystrokes typed before the pill takes focus (PeekMessage drain + AllowSetForegroundWindow) and forwards them — time-limited, no persistent VBA state. Gated by `inlineMacroCapture` (global cite setting + doc pref, default on; VBA reads it from ZOTERO_PREF_* doc properties). Template deployed; needs app restart + user testing. Mac port later: same app-side pipeline; needs Mac template trigger + pipe protocol payload extension.
+
 Workspaces storage v2: move workspaces from a JSON tree in `settings` into dedicated SQLite tables beside collections, with explicit workspace nodes, ordering, and collection references.
 
 Snapshot indentation for rules etc. is not quite correct. (debug: rule 8)

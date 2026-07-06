@@ -138,6 +138,12 @@ integration-prefs-urlWrapping-minimal =
 integration-prefs-urlWrapping-aggressive =
     .label = Aggressive
 integration-prefs-urlWrapping-description = Citation URLs omit http, https, and www. Minimal adds break points after slashes and underscores; aggressive adds break points between every character.
+integration-prefs-delayedCitationStyling =
+    .label = Underline citations pending refresh
+integration-prefs-delayedCitationStyling-description = Citations inserted without a full document update (macro expansions, delayed updates) are marked with a dashed underline until the next refresh.
+integration-prefs-inlineMacroCapture =
+    .label = Expand citation macros typed in the document
+integration-prefs-inlineMacroCapture-description = Pressing \\ in Word opens an inline entry box for citation macros. Disable to type backslashes normally. Unavailable while disabled in the { -app-name } settings.
 integration-prefs-tableOfAuthorities =
     .label = Generate table of authorities entries
 integration-prefs-abbreviations =
@@ -246,3 +252,15 @@ first-run-guidance-citationDialog = Type a title, author, and/or year to search 
     After you’ve made your selection, click the bubble or select it via the keyboard and press ↓/Space to show citation options such as page number, prefix, and suffix.
     
     You can also add a page number or other locator by including it with your search terms (e.g., “history { $locator }”) or by typing it after the bubble and pressing { return-or-enter }.
+
+integration-citationMetadataChanges-window =
+    .title = { -app-name } - Review Changed Citations
+integration-citationMetadataChanges-dialog =
+    .buttonlabelaccept = Update Checked Citations
+integration-citationMetadataChanges-description = The library data behind the following citations has changed since they were last written into the document. Checked citations will be updated. Unchecked citations will be left as they are and flagged again on the next refresh.
+integration-citationMetadataChanges-select-all =
+    .label = Select All
+integration-citationMetadataChanges-deselect-all =
+    .label = Deselect All
+integration-citationMetadataChanges-old = Current
+integration-citationMetadataChanges-new = Updated

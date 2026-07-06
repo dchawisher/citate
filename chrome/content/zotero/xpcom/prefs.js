@@ -520,6 +520,7 @@ Zotero.Prefs = new function () {
 			duplicates: 'duplicateLibraries',
 			unfiled: 'unfiledLibraries',
 			recentlyRead: 'recentlyReadLibraries',
+			recentlyMerged: 'recentlyMergedLibraries',
 			retracted: 'retractedLibraries',
 			publications: 'publications'
 		};
@@ -555,6 +556,7 @@ Zotero.Prefs = new function () {
 			duplicates: 'duplicateLibraries',
 			unfiled: 'unfiledLibraries',
 			recentlyRead: 'recentlyReadLibraries',
+			recentlyMerged: 'recentlyMergedLibraries',
 			retracted: 'retractedLibraries',
 			publications: 'publications'
 		};

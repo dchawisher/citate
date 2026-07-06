@@ -1,5 +1,5 @@
 {
-	"version": 55,
+	"version": 57,
 	"itemTypes": [
 		{
 			"itemType": "annotation",
@@ -64,6 +64,12 @@
 				{
 					"field": "websiteTitle",
 					"baseField": "publicationTitle"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
 				},
 				{
 					"field": "extra"
@@ -180,6 +186,12 @@
 					"field": "originalDate"
 				},
 				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
+				},
+				{
 					"field": "extra"
 				}
 			],
@@ -288,6 +300,12 @@
 					"baseField": "publicationTitle"
 				},
 				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
+				},
+				{
 					"field": "extra"
 				}
 			],
@@ -350,6 +368,12 @@
 				},
 				{
 					"field": "rights"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
 				},
 				{
 					"field": "extra"
@@ -464,6 +488,12 @@
 				},
 				{
 					"field": "medium"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
 				},
 				{
 					"field": "extra"
@@ -589,6 +619,12 @@
 				},
 				{
 					"field": "volumeTitle"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
 				},
 				{
 					"field": "extra"
@@ -725,6 +761,18 @@
 					"field": "callNumber"
 				},
 				{
+					"field": "unpublished"
+				},
+				{
+					"field": "hasNegativeHistory"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
+				},
+				{
 					"field": "extra"
 				}
 			],
@@ -810,6 +858,12 @@
 				},
 				{
 					"field": "shortTitle"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
 				},
 				{
 					"field": "extra"
@@ -917,6 +971,12 @@
 					"field": "institution"
 				},
 				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
+				},
+				{
 					"field": "extra"
 				}
 			],
@@ -1005,6 +1065,12 @@
 				},
 				{
 					"field": "rights"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
 				},
 				{
 					"field": "extra"
@@ -1097,6 +1163,12 @@
 					"field": "rights"
 				},
 				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
+				},
+				{
 					"field": "extra"
 				}
 			],
@@ -1177,6 +1249,12 @@
 					"field": "versionNumber"
 				},
 				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
+				},
+				{
 					"field": "extra"
 				}
 			],
@@ -1232,6 +1310,12 @@
 				},
 				{
 					"field": "rights"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
 				},
 				{
 					"field": "extra"
@@ -1330,6 +1414,12 @@
 					"field": "rights"
 				},
 				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
+				},
+				{
 					"field": "extra"
 				}
 			],
@@ -1416,6 +1506,12 @@
 					"field": "rights"
 				},
 				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
+				},
+				{
 					"field": "extra"
 				}
 			],
@@ -1490,6 +1586,12 @@
 				},
 				{
 					"field": "rights"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
 				},
 				{
 					"field": "extra"
@@ -1597,6 +1699,12 @@
 					"field": "volume"
 				},
 				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
+				},
+				{
 					"field": "extra"
 				}
 			],
@@ -1646,6 +1754,12 @@
 				},
 				{
 					"field": "rights"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
 				},
 				{
 					"field": "extra"
@@ -1718,6 +1832,12 @@
 				},
 				{
 					"field": "rights"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
 				},
 				{
 					"field": "extra"
@@ -1839,6 +1959,12 @@
 					"field": "jurisdiction"
 				},
 				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
+				},
+				{
 					"field": "extra"
 				}
 			],
@@ -1912,6 +2038,12 @@
 				},
 				{
 					"field": "rights"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
 				},
 				{
 					"field": "extra"
@@ -2000,6 +2132,12 @@
 					"field": "rights"
 				},
 				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
+				},
+				{
 					"field": "extra"
 				}
 			],
@@ -2080,6 +2218,12 @@
 				},
 				{
 					"field": "rights"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
 				},
 				{
 					"field": "extra"
@@ -2164,6 +2308,12 @@
 				},
 				{
 					"field": "rights"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
 				},
 				{
 					"field": "extra"
@@ -2262,6 +2412,12 @@
 				},
 				{
 					"field": "newsCaseDate"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
 				},
 				{
 					"field": "extra"
@@ -2375,6 +2531,12 @@
 					"field": "publicationDate"
 				},
 				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
+				},
+				{
 					"field": "extra"
 				}
 			],
@@ -2446,6 +2608,12 @@
 				},
 				{
 					"field": "rights"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
 				},
 				{
 					"field": "extra"
@@ -2552,6 +2720,12 @@
 					"field": "rights"
 				},
 				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
+				},
+				{
 					"field": "extra"
 				}
 			],
@@ -2632,6 +2806,12 @@
 				},
 				{
 					"field": "archive"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
 				},
 				{
 					"field": "extra"
@@ -2722,6 +2902,12 @@
 				},
 				{
 					"field": "rights"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
 				},
 				{
 					"field": "extra"
@@ -2862,6 +3048,12 @@
 					"field": "publisher"
 				},
 				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
+				},
+				{
 					"field": "extra"
 				}
 			],
@@ -2973,6 +3165,12 @@
 					"field": "jurisdiction"
 				},
 				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
+				},
+				{
 					"field": "extra"
 				}
 			],
@@ -3077,6 +3275,15 @@
 					"field": "publicationDate"
 				},
 				{
+					"field": "hasNegativeHistory"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
+				},
+				{
 					"field": "extra"
 				}
 			],
@@ -3165,6 +3372,12 @@
 					"field": "rights"
 				},
 				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
+				},
+				{
 					"field": "extra"
 				}
 			],
@@ -3244,6 +3457,12 @@
 				},
 				{
 					"field": "rights"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
 				},
 				{
 					"field": "extra"
@@ -3362,6 +3581,12 @@
 					"baseField": "publicationTitle"
 				},
 				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
+				},
+				{
 					"field": "extra"
 				}
 			],
@@ -3450,6 +3675,12 @@
 					"field": "rights"
 				},
 				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
+				},
+				{
 					"field": "extra"
 				}
 			],
@@ -3517,6 +3748,12 @@
 				},
 				{
 					"field": "rights"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
 				},
 				{
 					"field": "extra"
@@ -3600,6 +3837,12 @@
 				},
 				{
 					"field": "rights"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
 				},
 				{
 					"field": "extra"
@@ -3702,6 +3945,12 @@
 					"field": "rights"
 				},
 				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
+				},
+				{
 					"field": "extra"
 				}
 			],
@@ -3802,6 +4051,15 @@
 					"field": "rights"
 				},
 				{
+					"field": "hasNegativeHistory"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
+				},
+				{
 					"field": "extra"
 				}
 			],
@@ -3893,6 +4151,12 @@
 					"field": "rights"
 				},
 				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
+				},
+				{
 					"field": "extra"
 				},
 				{
@@ -3915,6 +4179,113 @@
 				},
 				{
 					"creatorType": "reviewedAuthor"
+				}
+			]
+		},
+		{
+			"itemType": "constitutionalProvision",
+			"fields": [
+				{
+					"field": "nameOfAct",
+					"baseField": "title"
+				},
+				{
+					"field": "abstractNote"
+				},
+				{
+					"field": "code"
+				},
+				{
+					"field": "codeNumber"
+				},
+				{
+					"field": "publicLawNumber",
+					"baseField": "number"
+				},
+				{
+					"field": "dateEnacted",
+					"baseField": "date"
+				},
+				{
+					"field": "pages"
+				},
+				{
+					"field": "section"
+				},
+				{
+					"field": "session"
+				},
+				{
+					"field": "history"
+				},
+				{
+					"field": "DOI"
+				},
+				{
+					"field": "citationKey"
+				},
+				{
+					"field": "url"
+				},
+				{
+					"field": "accessDate"
+				},
+				{
+					"field": "shortTitle"
+				},
+				{
+					"field": "language"
+				},
+				{
+					"field": "rights"
+				},
+				{
+					"field": "gazetteFlag"
+				},
+				{
+					"field": "jurisdiction"
+				},
+				{
+					"field": "dateAmended"
+				},
+				{
+					"field": "originalDate"
+				},
+				{
+					"field": "reign"
+				},
+				{
+					"field": "regnalYear"
+				},
+				{
+					"field": "publisher"
+				},
+				{
+					"field": "publicationDate"
+				},
+				{
+					"field": "hasNegativeHistory"
+				},
+				{
+					"field": "importance"
+				},
+				{
+					"field": "impact"
+				},
+				{
+					"field": "extra"
+				}
+			],
+			"creatorTypes": [
+				{
+					"creatorType": "author",
+					"primary": true
+				},
+				{
+					"creatorType": "contributor"
+				},
+				{
+					"creatorType": "translator"
 				}
 			]
 		}
@@ -4009,6 +4380,9 @@
 			],
 			"legal_case": [
 				"case"
+			],
+			"constitution": [
+				"constitutionalProvision"
 			],
 			"legislation": [
 				"statute"
@@ -4356,6 +4730,7 @@
 				"case": "Case",
 				"computerProgram": "Software",
 				"conferencePaper": "Conference Paper",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "Dictionary Entry",
 				"document": "Document",
@@ -4439,8 +4814,11 @@
 				"format": "Format",
 				"forumTitle": "Forum/Listserv Title",
 				"genre": "Genre",
+				"hasNegativeHistory": "Red Flag",
 				"history": "History",
 				"identifier": "Identifier",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Institution",
 				"interviewMedium": "Medium",
 				"ISBN": "ISBN",
@@ -4512,6 +4890,7 @@
 				"title": "Title",
 				"type": "Type",
 				"university": "University",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Version",
 				"videoRecordingFormat": "Format",
@@ -4605,6 +4984,7 @@
 				"case": "قضية",
 				"computerProgram": "البرنامج",
 				"conferencePaper": "ورقة عمل في مؤتمر",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "مجموعة البيانات",
 				"dictionaryEntry": "كلمة في المعجم",
 				"document": "مستند",
@@ -4688,8 +5068,11 @@
 				"format": "الصيغة",
 				"forumTitle": "عنوان المنتدى",
 				"genre": "النوع الأدبي",
+				"hasNegativeHistory": "Red Flag",
 				"history": "التاريخ",
 				"identifier": "المعرف",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "المؤسسة",
 				"interviewMedium": "وسيط المقابلة",
 				"ISBN": "ISBN",
@@ -4761,6 +5144,7 @@
 				"title": "العنوان",
 				"type": "النوع",
 				"university": "الجامعة",
+				"unpublished": "Unpublished",
 				"url": "عنوان الموقع",
 				"versionNumber": "الإصدارة",
 				"videoRecordingFormat": "صيغة التسجيل المرئي",
@@ -4854,6 +5238,7 @@
 				"case": "Съдебно решение",
 				"computerProgram": "Software",
 				"conferencePaper": "Публикация от конференция",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "Определение в речник",
 				"document": "Документ",
@@ -4937,8 +5322,11 @@
 				"format": "Формат",
 				"forumTitle": "Заглавия на форум/listserv",
 				"genre": "Жанр",
+				"hasNegativeHistory": "Red Flag",
 				"history": "История",
 				"identifier": "Identifier",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Институция",
 				"interviewMedium": "Медия",
 				"ISBN": "ISBN",
@@ -5010,6 +5398,7 @@
 				"title": "Заглавие",
 				"type": "Вид",
 				"university": "Университет",
+				"unpublished": "Unpublished",
 				"url": "Адрес",
 				"versionNumber": "Version",
 				"videoRecordingFormat": "Формат",
@@ -5103,6 +5492,7 @@
 				"case": "Afer",
 				"computerProgram": "Meziant",
 				"conferencePaper": "Pennad koñferañs",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "Pennger geriadur",
 				"document": "Teuliad",
@@ -5186,8 +5576,11 @@
 				"format": "Stumm",
 				"forumTitle": "Titl ar forom/Listserv",
 				"genre": "Doare",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Istor",
 				"identifier": "Anaouder",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Ensavadur",
 				"interviewMedium": "Media",
 				"ISBN": "ISBN",
@@ -5259,6 +5652,7 @@
 				"title": "Titl",
 				"type": "Doare",
 				"university": "Skol-veur",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Stumm",
 				"videoRecordingFormat": "Stumm",
@@ -5352,6 +5746,7 @@
 				"case": "Cas",
 				"computerProgram": "Programari",
 				"conferencePaper": "Text d'una conferència",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Conjunt de dades",
 				"dictionaryEntry": "Entrada de diccionari",
 				"document": "Document",
@@ -5435,8 +5830,11 @@
 				"format": "Format",
 				"forumTitle": "Títol de fòrum/llista",
 				"genre": "Gènere",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Història",
 				"identifier": "Identificador",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Institució",
 				"interviewMedium": "Mitjà",
 				"ISBN": "ISBN",
@@ -5508,6 +5906,7 @@
 				"title": "Títol",
 				"type": "Tipus",
 				"university": "Universitat",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Versió",
 				"videoRecordingFormat": "Format",
@@ -5601,6 +6000,7 @@
 				"case": "Případ",
 				"computerProgram": "Software",
 				"conferencePaper": "Konferenční příspěvek",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "Záznam ve slovníku",
 				"document": "Dokument",
@@ -5684,8 +6084,11 @@
 				"format": "Formát",
 				"forumTitle": "Název fóra",
 				"genre": "Žánr",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Historie",
 				"identifier": "Identifikátor",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Instituce",
 				"interviewMedium": "Médium",
 				"ISBN": "ISBN",
@@ -5757,6 +6160,7 @@
 				"title": "Název",
 				"type": "Typ",
 				"university": "Univerzita",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Verze",
 				"videoRecordingFormat": "Formát",
@@ -5850,6 +6254,7 @@
 				"case": "Retssag/Dom",
 				"computerProgram": "Software",
 				"conferencePaper": "Konferencebidrag",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "Ordbogsopslag",
 				"document": "Dokument",
@@ -5933,8 +6338,11 @@
 				"format": "Format",
 				"forumTitle": "Titel på Forum/Listserv",
 				"genre": "Genre",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Historie",
 				"identifier": "Identifier",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Institution",
 				"interviewMedium": "Medium",
 				"ISBN": "ISBN",
@@ -6006,6 +6414,7 @@
 				"title": "Titel",
 				"type": "Type",
 				"university": "Universitet",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Version",
 				"videoRecordingFormat": "Format",
@@ -6099,6 +6508,7 @@
 				"case": "Gerichtsentscheidung",
 				"computerProgram": "Software",
 				"conferencePaper": "Konferenz-Paper",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Datensatz",
 				"dictionaryEntry": "Wörterbucheintrag",
 				"document": "Dokument",
@@ -6182,8 +6592,11 @@
 				"format": "Format",
 				"forumTitle": "Titel des Forums/Listservs",
 				"genre": "Genre",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Geschichte",
 				"identifier": "Identifier",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Institution",
 				"interviewMedium": "Medium",
 				"ISBN": "ISBN",
@@ -6255,6 +6668,7 @@
 				"title": "Titel",
 				"type": "Art",
 				"university": "Universität",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Version",
 				"videoRecordingFormat": "Format",
@@ -6348,6 +6762,7 @@
 				"case": "Υπόθεση",
 				"computerProgram": "Λογισμικό",
 				"conferencePaper": "Άρθρο Συνεδρίου",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "Εισαγωγή λεξικού",
 				"document": "Έγγραφο",
@@ -6431,8 +6846,11 @@
 				"format": "Μορφή",
 				"forumTitle": "Forum/Listserv Title",
 				"genre": "Είδος",
+				"hasNegativeHistory": "Red Flag",
 				"history": "History",
 				"identifier": "Identifier",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Ίδρυμα",
 				"interviewMedium": "Μέσο",
 				"ISBN": "ISBN",
@@ -6504,6 +6922,7 @@
 				"title": "Τίτλος",
 				"type": "Τύπος",
 				"university": "Πανεπιστήμιο",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Έκδοση",
 				"videoRecordingFormat": "Μορφή",
@@ -6597,6 +7016,7 @@
 				"case": "Case",
 				"computerProgram": "Software",
 				"conferencePaper": "Conference Paper",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "Dictionary Entry",
 				"document": "Document",
@@ -6680,8 +7100,11 @@
 				"format": "Format",
 				"forumTitle": "Forum/Listserv Title",
 				"genre": "Genre",
+				"hasNegativeHistory": "Red Flag",
 				"history": "History",
 				"identifier": "Identifier",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Institution",
 				"interviewMedium": "Medium",
 				"ISBN": "ISBN",
@@ -6753,6 +7176,7 @@
 				"title": "Title",
 				"type": "Type",
 				"university": "University",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Version",
 				"videoRecordingFormat": "Format",
@@ -6846,6 +7270,7 @@
 				"case": "Case",
 				"computerProgram": "Software",
 				"conferencePaper": "Conference Paper",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "Dictionary Entry",
 				"document": "Document",
@@ -6929,8 +7354,11 @@
 				"format": "Format",
 				"forumTitle": "Forum/Listserv Title",
 				"genre": "Genre",
+				"hasNegativeHistory": "Red Flag",
 				"history": "History",
 				"identifier": "Identifier",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Institution",
 				"interviewMedium": "Medium",
 				"ISBN": "ISBN",
@@ -7002,6 +7430,7 @@
 				"title": "Title",
 				"type": "Type",
 				"university": "University",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Version",
 				"videoRecordingFormat": "Format",
@@ -7095,6 +7524,7 @@
 				"case": "Caso",
 				"computerProgram": "Software",
 				"conferencePaper": "Artículo en conferencia",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Conjunto de datos",
 				"dictionaryEntry": "Entrada de diccionario",
 				"document": "Documento",
@@ -7178,8 +7608,11 @@
 				"format": "Formato",
 				"forumTitle": "Título de foro o lista de correo",
 				"genre": "Género",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Historia",
 				"identifier": "Identificador",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Institución",
 				"interviewMedium": "Medio",
 				"ISBN": "ISBN",
@@ -7251,6 +7684,7 @@
 				"title": "Título",
 				"type": "Tipo",
 				"university": "Universidad",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Versión",
 				"videoRecordingFormat": "Formato",
@@ -7344,6 +7778,7 @@
 				"case": "Kaasus",
 				"computerProgram": "Tarkvara",
 				"conferencePaper": "Ettekanne",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Andmestik",
 				"dictionaryEntry": "Kirje sõnaraamatus",
 				"document": "Dokument",
@@ -7427,8 +7862,11 @@
 				"format": "Formaat",
 				"forumTitle": "Foorumi/Listi pealkir",
 				"genre": "Žanr",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Ajalugu",
 				"identifier": "Identifikaator",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Asutus",
 				"interviewMedium": "Kandja",
 				"ISBN": "ISBN",
@@ -7500,6 +7938,7 @@
 				"title": "Pealkiri",
 				"type": "Tüüp",
 				"university": "Ülikool",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Versioon",
 				"videoRecordingFormat": "Formaat",
@@ -7593,6 +8032,7 @@
 				"case": "Kasu legala",
 				"computerProgram": "Softwarea",
 				"conferencePaper": "Kongresu artikulua",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Datu-multzoa",
 				"dictionaryEntry": "Hiztegi-sarrera",
 				"document": "Dokumentua",
@@ -7676,8 +8116,11 @@
 				"format": "Formatua",
 				"forumTitle": "Forum/Listserv izenburua",
 				"genre": "Generoa",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Historia",
 				"identifier": "Identifikatzailea",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Instituzioa",
 				"interviewMedium": "Komunikabidea",
 				"ISBN": "ISBN",
@@ -7749,6 +8192,7 @@
 				"title": "Izenburua",
 				"type": "Mota",
 				"university": "Unibertsitatea",
+				"unpublished": "Unpublished",
 				"url": "URLa",
 				"versionNumber": "Bertsioa",
 				"videoRecordingFormat": "Formatua",
@@ -7842,6 +8286,7 @@
 				"case": "پرونده",
 				"computerProgram": "Software",
 				"conferencePaper": "مقاله کنفرانس",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "مدخل لغتنامه",
 				"document": "سند",
@@ -7925,8 +8370,11 @@
 				"format": "فرمت",
 				"forumTitle": "عنوان انجمن گفتگو",
 				"genre": "ژانر",
+				"hasNegativeHistory": "Red Flag",
 				"history": "تاریخچه",
 				"identifier": "Identifier",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "موسسه",
 				"interviewMedium": "رسانه",
 				"ISBN": "ISBN",
@@ -7998,6 +8446,7 @@
 				"title": "عنوان",
 				"type": "نوع",
 				"university": "دانشگاه",
+				"unpublished": "Unpublished",
 				"url": "نشانی وب",
 				"versionNumber": "نگارش",
 				"videoRecordingFormat": "قالب",
@@ -8091,6 +8540,7 @@
 				"case": "Oikeusjuttu",
 				"computerProgram": "Ohjelmisto",
 				"conferencePaper": "Konferenssiartikkeli",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Tietoaineisto",
 				"dictionaryEntry": "Sanakirjan hakusana",
 				"document": "Asiakirja",
@@ -8174,8 +8624,11 @@
 				"format": "Muoto",
 				"forumTitle": "Foorumin/listan nimi",
 				"genre": "Genre",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Historia",
 				"identifier": "Tunniste",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Laitos",
 				"interviewMedium": "Tallennusväline",
 				"ISBN": "ISBN",
@@ -8247,6 +8700,7 @@
 				"title": "Otsake",
 				"type": "Tyyppi",
 				"university": "Yliopisto",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Versio",
 				"videoRecordingFormat": "Muoto",
@@ -8340,6 +8794,7 @@
 				"case": "Affaire",
 				"computerProgram": "Logiciel",
 				"conferencePaper": "Article de colloque",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Jeu de données",
 				"dictionaryEntry": "Entrée de dictionnaire",
 				"document": "Document",
@@ -8423,8 +8878,11 @@
 				"format": "Format",
 				"forumTitle": "Titre du forum/listserv",
 				"genre": "Genre",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Histoire",
 				"identifier": "Identifiant",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Institution",
 				"interviewMedium": "Média",
 				"ISBN": "ISBN",
@@ -8496,6 +8954,7 @@
 				"title": "Titre",
 				"type": "Type",
 				"university": "Université",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Version",
 				"videoRecordingFormat": "Format",
@@ -8589,6 +9048,7 @@
 				"case": "Caso",
 				"computerProgram": "Software",
 				"conferencePaper": "Publicación de congreso",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Conxunto de datos",
 				"dictionaryEntry": "Entrada de dicionario",
 				"document": "Documento",
@@ -8672,8 +9132,11 @@
 				"format": "Formato",
 				"forumTitle": "Título do foro/Listserv",
 				"genre": "Xénero",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Historia",
 				"identifier": "Identificador",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Institución",
 				"interviewMedium": "Medio",
 				"ISBN": "ISBN",
@@ -8745,6 +9208,7 @@
 				"title": "Título",
 				"type": "Tipo",
 				"university": "Universidade",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Versión",
 				"videoRecordingFormat": "Formato",
@@ -8838,6 +9302,7 @@
 				"case": "תיק",
 				"computerProgram": "תוכנה",
 				"conferencePaper": "מסמך ועידה",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "ערך במילון",
 				"document": "מסמך",
@@ -8921,8 +9386,11 @@
 				"format": "עיצוב",
 				"forumTitle": "Forum/Listserv Title",
 				"genre": "סוגה",
+				"hasNegativeHistory": "Red Flag",
 				"history": "היסטוריה",
 				"identifier": "Identifier",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "מוסד",
 				"interviewMedium": "אמצעי",
 				"ISBN": "ISBN",
@@ -8994,6 +9462,7 @@
 				"title": "כותרת",
 				"type": "סוג",
 				"university": "אוניברסיטה",
+				"unpublished": "Unpublished",
 				"url": "כתובת",
 				"versionNumber": "גרסה",
 				"videoRecordingFormat": "עיצוב",
@@ -9087,6 +9556,7 @@
 				"case": "Slučaj",
 				"computerProgram": "Software",
 				"conferencePaper": "Konferencijski rad",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "Stavka u rječniku",
 				"document": "Dokument",
@@ -9170,8 +9640,11 @@
 				"format": "Format",
 				"forumTitle": "Naslov foruma/Listserva",
 				"genre": "Žanr",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Povijest",
 				"identifier": "Identifikator",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Institucija",
 				"interviewMedium": "Medij",
 				"ISBN": "ISBN",
@@ -9243,6 +9716,7 @@
 				"title": "Naslov",
 				"type": "Vrsta",
 				"university": "Sveučilište",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Verzija",
 				"videoRecordingFormat": "Format",
@@ -9336,6 +9810,7 @@
 				"case": "Eset",
 				"computerProgram": "Szoftver",
 				"conferencePaper": "Dolgozat",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "Szótár szócikk",
 				"document": "Dokumentum",
@@ -9419,8 +9894,11 @@
 				"format": "Formátum",
 				"forumTitle": "Fórum/listserv címe",
 				"genre": "Típus",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Történet",
 				"identifier": "Identifier",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Intézmény",
 				"interviewMedium": "Médium",
 				"ISBN": "ISBN",
@@ -9492,6 +9970,7 @@
 				"title": "Cím",
 				"type": "Típus",
 				"university": "Egyetem",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Verzió",
 				"videoRecordingFormat": "Formátum",
@@ -9585,6 +10064,7 @@
 				"case": "Kasus",
 				"computerProgram": "Perangkat Lunak",
 				"conferencePaper": "Dokumen Konferensi",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "Entri Kamus",
 				"document": "Dokumen",
@@ -9668,8 +10148,11 @@
 				"format": "Format",
 				"forumTitle": "Judul Forum/Listserv",
 				"genre": "Genre",
+				"hasNegativeHistory": "Red Flag",
 				"history": "RIwayat",
 				"identifier": "Identifier",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Institusi",
 				"interviewMedium": "Media",
 				"ISBN": "ISBN",
@@ -9741,6 +10224,7 @@
 				"title": "Judul",
 				"type": "Jenis",
 				"university": "Universitas",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Versi",
 				"videoRecordingFormat": "Format",
@@ -9834,6 +10318,7 @@
 				"case": "Mál",
 				"computerProgram": "Software",
 				"conferencePaper": "Ráðstefnugrein",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "Færsla í orðabók",
 				"document": "Skjal",
@@ -9917,8 +10402,11 @@
 				"format": "Hljóðupptökusnið",
 				"forumTitle": "Titill samskiptasvæðis/Listserv",
 				"genre": "Tegund",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Saga",
 				"identifier": "Identifier",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Stofnun",
 				"interviewMedium": "Miðill",
 				"ISBN": "ISBN",
@@ -9990,6 +10478,7 @@
 				"title": "Titill",
 				"type": "Tegund korts",
 				"university": "Háskóli",
+				"unpublished": "Unpublished",
 				"url": "Slóð",
 				"versionNumber": "Útgáfa",
 				"videoRecordingFormat": "Upptökusnið",
@@ -10083,6 +10572,7 @@
 				"case": "Sentenza",
 				"computerProgram": "Software",
 				"conferencePaper": "Atto di convegno",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "Voce di dizionario",
 				"document": "Documento",
@@ -10166,8 +10656,11 @@
 				"format": "Formato",
 				"forumTitle": "Nome del forum o listserv",
 				"genre": "Genere",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Cronologia",
 				"identifier": "Identificatore",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Istituzione",
 				"interviewMedium": "Formato",
 				"ISBN": "ISBN",
@@ -10239,6 +10732,7 @@
 				"title": "Titolo",
 				"type": "Tipo",
 				"university": "Università",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Versione",
 				"videoRecordingFormat": "Formato",
@@ -10332,6 +10826,7 @@
 				"case": "訴訟",
 				"computerProgram": "ソフトウェア",
 				"conferencePaper": "学会発表",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "データセット",
 				"dictionaryEntry": "辞書項目",
 				"document": "文書",
@@ -10415,8 +10910,11 @@
 				"format": "フォーマット",
 				"forumTitle": "掲示板 / リストサーブの名称",
 				"genre": "ジャンル",
+				"hasNegativeHistory": "Red Flag",
 				"history": "歴史",
 				"identifier": "識別子",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "機関",
 				"interviewMedium": "メディア",
 				"ISBN": "ISBN",
@@ -10488,6 +10986,7 @@
 				"title": "題名",
 				"type": "種類",
 				"university": "大学名",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "バージョン",
 				"videoRecordingFormat": "フォーマット",
@@ -10581,6 +11080,7 @@
 				"case": "ករណី/រឿងក្តី",
 				"computerProgram": "Software",
 				"conferencePaper": "ឯកសារសន្និសីទ",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "វចនានុក្រម",
 				"document": "ឯកសារ",
@@ -10664,8 +11164,11 @@
 				"format": "ទម្រង់",
 				"forumTitle": "ចំណងជើងវេទិកា",
 				"genre": "អត្តសញ្ញាណពិសេស",
+				"hasNegativeHistory": "Red Flag",
 				"history": "ប្រវត្តិសាស្ត្រ",
 				"identifier": "Identifier",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "ស្ថាប័ន",
 				"interviewMedium": "សារព័ត៌មាន",
 				"ISBN": "ISBN",
@@ -10737,6 +11240,7 @@
 				"title": "ចំណងជើង",
 				"type": "ប្រភេទ",
 				"university": "សាកលវិទ្យាល័យ",
+				"unpublished": "Unpublished",
 				"url": "គេហទំព័រ",
 				"versionNumber": "កំណែថ្មី",
 				"videoRecordingFormat": "ទម្រង់",
@@ -10830,6 +11334,7 @@
 				"case": "소송",
 				"computerProgram": "소프트웨어",
 				"conferencePaper": "회의문",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "데이터셋",
 				"dictionaryEntry": "사전 항목",
 				"document": "문서",
@@ -10913,8 +11418,11 @@
 				"format": "형식",
 				"forumTitle": "토론/Listserv 제목",
 				"genre": "장르",
+				"hasNegativeHistory": "Red Flag",
 				"history": "역사",
 				"identifier": "식별자",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "학회",
 				"interviewMedium": "매체",
 				"ISBN": "ISBN",
@@ -10986,6 +11494,7 @@
 				"title": "제목",
 				"type": "형식",
 				"university": "대학",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "버전",
 				"videoRecordingFormat": "형식",
@@ -11079,6 +11588,7 @@
 				"case": "Byla",
 				"computerProgram": "Programinė įranga",
 				"conferencePaper": "Pranešimas konferencijoje",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Duomenų rinkinys",
 				"dictionaryEntry": "Žodyno įrašas",
 				"document": "Dokumentas",
@@ -11162,8 +11672,11 @@
 				"format": "Formatas",
 				"forumTitle": "Forumo pavadinimas",
 				"genre": "Žanras",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Istorija",
 				"identifier": "Identifikatorius",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Įstaiga",
 				"interviewMedium": "Laikmena",
 				"ISBN": "ISBN",
@@ -11235,6 +11748,7 @@
 				"title": "Pavadinimas",
 				"type": "Tipas",
 				"university": "Universitetas",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Versija",
 				"videoRecordingFormat": "Formatas",
@@ -11328,6 +11842,7 @@
 				"case": "Case",
 				"computerProgram": "Software",
 				"conferencePaper": "Conference Paper",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "Dictionary Entry",
 				"document": "Document",
@@ -11411,8 +11926,11 @@
 				"format": "Format",
 				"forumTitle": "Forum/Listserv Title",
 				"genre": "Genre",
+				"hasNegativeHistory": "Red Flag",
 				"history": "History",
 				"identifier": "Identifier",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Institution",
 				"interviewMedium": "Medium",
 				"ISBN": "ISBN",
@@ -11484,6 +12002,7 @@
 				"title": "Title",
 				"type": "Type",
 				"university": "University",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Version",
 				"videoRecordingFormat": "Format",
@@ -11577,6 +12096,7 @@
 				"case": "Sak",
 				"computerProgram": "Programvare",
 				"conferencePaper": "Konferanseinnlegg",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Datasett",
 				"dictionaryEntry": "Oppslag i ordbok",
 				"document": "Dokument",
@@ -11660,8 +12180,11 @@
 				"format": "Format",
 				"forumTitle": "Forum-/listserv-tittel",
 				"genre": "Sjanger",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Historie",
 				"identifier": "Identifikator",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Institusjon",
 				"interviewMedium": "Medium",
 				"ISBN": "ISBN",
@@ -11733,6 +12256,7 @@
 				"title": "Tittel",
 				"type": "Type",
 				"university": "Universitet",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Versjon",
 				"videoRecordingFormat": "Format",
@@ -11826,6 +12350,7 @@
 				"case": "Rechtszaak",
 				"computerProgram": "Software",
 				"conferencePaper": "Conferentiebijdrage",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Gegevensset",
 				"dictionaryEntry": "Lemma",
 				"document": "Document",
@@ -11909,8 +12434,11 @@
 				"format": "Formaat",
 				"forumTitle": "Naam forum",
 				"genre": "Genre",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Geschiedenis",
 				"identifier": "Identifier",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "(Onderzoeks)instituut",
 				"interviewMedium": "Medium",
 				"ISBN": "ISBN",
@@ -11982,6 +12510,7 @@
 				"title": "Titel",
 				"type": "Type",
 				"university": "Universiteit",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Versie",
 				"videoRecordingFormat": "Formaat",
@@ -12075,6 +12604,7 @@
 				"case": "Sak",
 				"computerProgram": "Software",
 				"conferencePaper": "Konferanseinnlegg",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "Ordbokoppslag",
 				"document": "Dokument",
@@ -12158,8 +12688,11 @@
 				"format": "Format",
 				"forumTitle": "Forum-/listserv-tittel",
 				"genre": "Sjanger",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Historie",
 				"identifier": "Identifier",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Institusjon",
 				"interviewMedium": "Middels",
 				"ISBN": "ISBN",
@@ -12231,6 +12764,7 @@
 				"title": "Tittel",
 				"type": "Type",
 				"university": "Universitet",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Versjon",
 				"videoRecordingFormat": "Format",
@@ -12324,6 +12858,7 @@
 				"case": "Sprawa sądowa",
 				"computerProgram": "Oprogramowanie",
 				"conferencePaper": "Materiał konferencyjny",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Zestaw danych",
 				"dictionaryEntry": "Hasło słownikowe",
 				"document": "Dokument",
@@ -12407,8 +12942,11 @@
 				"format": "Format",
 				"forumTitle": "Nazwa Forum/Listserv",
 				"genre": "Rodzaj",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Historia",
 				"identifier": "Identyfikator",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Instytucja",
 				"interviewMedium": "Nośnik",
 				"ISBN": "ISBN",
@@ -12480,6 +13018,7 @@
 				"title": "Tytuł",
 				"type": "Typ",
 				"university": "Uniwersytet",
+				"unpublished": "Unpublished",
 				"url": "Adres URL",
 				"versionNumber": "Wersja",
 				"videoRecordingFormat": "Format",
@@ -12573,6 +13112,7 @@
 				"case": "Caso",
 				"computerProgram": "Programa",
 				"conferencePaper": "Conferência",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Base de dados",
 				"dictionaryEntry": "Verbete de dicionário",
 				"document": "Documento",
@@ -12656,8 +13196,11 @@
 				"format": "Formato",
 				"forumTitle": "Título do fórum",
 				"genre": "Gênero",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Histórico",
 				"identifier": "Identificador",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Instituição",
 				"interviewMedium": "Suporte",
 				"ISBN": "ISBN",
@@ -12729,6 +13272,7 @@
 				"title": "Título",
 				"type": "Tipo",
 				"university": "Universidade",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Versão",
 				"videoRecordingFormat": "Formato",
@@ -12822,6 +13366,7 @@
 				"case": "Caso",
 				"computerProgram": "Programa de Computador",
 				"conferencePaper": "Artigo em Conferência",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Base de dados",
 				"dictionaryEntry": "Verbete de Dicionário",
 				"document": "Documento",
@@ -12905,8 +13450,11 @@
 				"format": "Formato",
 				"forumTitle": "Título do Fórum/Lista de Correio Electrónico",
 				"genre": "Género",
+				"hasNegativeHistory": "Red Flag",
 				"history": "História",
 				"identifier": "Identificador",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Instituição",
 				"interviewMedium": "Suporte",
 				"ISBN": "ISBN",
@@ -12978,6 +13526,7 @@
 				"title": "Título",
 				"type": "Tipo",
 				"university": "Universidade",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Versão",
 				"videoRecordingFormat": "Formato",
@@ -13071,6 +13620,7 @@
 				"case": "Proces",
 				"computerProgram": "Software",
 				"conferencePaper": "Conferință",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "Articol de dicționar",
 				"document": "Document",
@@ -13154,8 +13704,11 @@
 				"format": "Format",
 				"forumTitle": "Titlu forum",
 				"genre": "Gen",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Istorie",
 				"identifier": "Identificator",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Instituție",
 				"interviewMedium": "Mediu",
 				"ISBN": "ISBN",
@@ -13227,6 +13780,7 @@
 				"title": "Titlu",
 				"type": "Tip",
 				"university": "Universitate",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Versiune",
 				"videoRecordingFormat": "Formatare",
@@ -13320,6 +13874,7 @@
 				"case": "Дело",
 				"computerProgram": "Компьютерная программа",
 				"conferencePaper": "Документ конференции",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Набор данных",
 				"dictionaryEntry": "Словарная статья",
 				"document": "Документ",
@@ -13403,8 +13958,11 @@
 				"format": "Формат",
 				"forumTitle": "Форум/Listserv",
 				"genre": "Жанр",
+				"hasNegativeHistory": "Red Flag",
 				"history": "История",
 				"identifier": "Идентификатор",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Учреждение",
 				"interviewMedium": "Носитель",
 				"ISBN": "ISBN",
@@ -13476,6 +14034,7 @@
 				"title": "Название",
 				"type": "Тип",
 				"university": "Университет",
+				"unpublished": "Unpublished",
 				"url": "URL-адрес",
 				"versionNumber": "Версия",
 				"videoRecordingFormat": "Формат",
@@ -13569,6 +14128,7 @@
 				"case": "Prípad (súdny)",
 				"computerProgram": "Počítačový program",
 				"conferencePaper": "Príspevok na konferenciu",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "Heslo v slovníku",
 				"document": "Dokument",
@@ -13652,8 +14212,11 @@
 				"format": "Formát",
 				"forumTitle": "Názov fóra/disk. sk.",
 				"genre": "Žáner",
+				"hasNegativeHistory": "Red Flag",
 				"history": "História",
 				"identifier": "Identifier",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Inštitúcia",
 				"interviewMedium": "Médium",
 				"ISBN": "ISBN",
@@ -13725,6 +14288,7 @@
 				"title": "Názov",
 				"type": "Druh rukopisu",
 				"university": "Univerzita",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Verzia",
 				"videoRecordingFormat": "Formát",
@@ -13818,6 +14382,7 @@
 				"case": "Primer",
 				"computerProgram": "Programje",
 				"conferencePaper": "Konferenčni članek",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Nabor podatkov",
 				"dictionaryEntry": "Slovarski vnos",
 				"document": "Dokument",
@@ -13901,8 +14466,11 @@
 				"format": "Oblika",
 				"forumTitle": "Naslov foruma",
 				"genre": "Žanr",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Zgodovina",
 				"identifier": "Identifikator",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Ustanova",
 				"interviewMedium": "Medij",
 				"ISBN": "ISBN",
@@ -13974,6 +14542,7 @@
 				"title": "Naslov",
 				"type": "Vrsta",
 				"university": "Univerza",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Različica",
 				"videoRecordingFormat": "Zapis",
@@ -14067,6 +14636,7 @@
 				"case": "Случај",
 				"computerProgram": "Софтвер",
 				"conferencePaper": "Папир са конференције",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Сет података",
 				"dictionaryEntry": "Унос из речника",
 				"document": "Документ",
@@ -14150,8 +14720,11 @@
 				"format": "Формат",
 				"forumTitle": "Наслов форума или listserv-а",
 				"genre": "Жанр",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Историја",
 				"identifier": "Идентификатор",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Институција",
 				"interviewMedium": "Медијум",
 				"ISBN": "ISBN",
@@ -14223,6 +14796,7 @@
 				"title": "Наслов",
 				"type": "Врста",
 				"university": "Универзитет",
+				"unpublished": "Unpublished",
 				"url": "УРЛ",
 				"versionNumber": "Верзија",
 				"videoRecordingFormat": "Формат",
@@ -14316,6 +14890,7 @@
 				"case": "Rättsfall",
 				"computerProgram": "Programvara",
 				"conferencePaper": "Konferensartikel",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "Uppslag i ordbok",
 				"document": "Dokument",
@@ -14399,8 +14974,11 @@
 				"format": "Format",
 				"forumTitle": "Titel på forum/listserver",
 				"genre": "Genre",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Historia",
 				"identifier": "Identifier",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Institution",
 				"interviewMedium": "Media",
 				"ISBN": "ISBN",
@@ -14472,6 +15050,7 @@
 				"title": "Titel",
 				"type": "Typ",
 				"university": "Lärosäte",
+				"unpublished": "Unpublished",
 				"url": "Webbadress",
 				"versionNumber": "Version",
 				"videoRecordingFormat": "Format",
@@ -14565,6 +15144,7 @@
 				"case": "வழக்கு",
 				"computerProgram": "மென்பொருள்",
 				"conferencePaper": "மாநாட்டு தாள்",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "தரவுத்தொகுப்பு",
 				"dictionaryEntry": "அகராதி பதிவுகுறிப்பு",
 				"document": "ஆவணம்",
@@ -14648,8 +15228,11 @@
 				"format": "வடிவம்",
 				"forumTitle": "மன்றம்/பட்டியல் தலைப்பு",
 				"genre": "வகை",
+				"hasNegativeHistory": "Red Flag",
 				"history": "வரலாறு",
 				"identifier": "அடையாளங்காட்டி",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "நிறுவனம்",
 				"interviewMedium": "சராசரி",
 				"ISBN": "ISBN",
@@ -14721,6 +15304,7 @@
 				"title": "தலைப்பு",
 				"type": "வகை",
 				"university": "பல்கலைக்கழகம்",
+				"unpublished": "Unpublished",
 				"url": "முகவரி",
 				"versionNumber": "பதிப்பு",
 				"videoRecordingFormat": "வடிவம்",
@@ -14814,6 +15398,7 @@
 				"case": "เหตุการณ์/คดี",
 				"computerProgram": "Software",
 				"conferencePaper": "เอกสารประชุมวิชาการ",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "พจนานุกรม",
 				"document": "เอกสาร",
@@ -14897,8 +15482,11 @@
 				"format": "รูปแบบ",
 				"forumTitle": "ชื่อฟอรั่ม",
 				"genre": "ประเภท",
+				"hasNegativeHistory": "Red Flag",
 				"history": "ประวัติ",
 				"identifier": "Identifier",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "สถาบัน",
 				"interviewMedium": "สื่อ",
 				"ISBN": "ISBN",
@@ -14970,6 +15558,7 @@
 				"title": "ชื่อเรื่อง",
 				"type": "ประเภท",
 				"university": "มหาวิทยาลัย",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "รุ่น",
 				"videoRecordingFormat": "รูปแบบ",
@@ -15063,6 +15652,7 @@
 				"case": "Dava",
 				"computerProgram": "Yazılım",
 				"conferencePaper": "Konferans Bildirisi",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Veri kümesi",
 				"dictionaryEntry": "Sözlük Girdisi",
 				"document": "Doküman",
@@ -15146,8 +15736,11 @@
 				"format": "Biçim",
 				"forumTitle": "Forum/Liste Başlığı",
 				"genre": "Çeşit",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Tarihçe",
 				"identifier": "Tanımlayıcı",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Kurum",
 				"interviewMedium": "Ortam",
 				"ISBN": "ISBN",
@@ -15219,6 +15812,7 @@
 				"title": "Başlık",
 				"type": "Tür",
 				"university": "Üniversite",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Sürüm",
 				"videoRecordingFormat": "Biçim",
@@ -15312,6 +15906,7 @@
 				"case": "Справа",
 				"computerProgram": "Software",
 				"conferencePaper": "Документ конференції",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "Стаття зі словника",
 				"document": "Документ",
@@ -15395,8 +15990,11 @@
 				"format": "Формат",
 				"forumTitle": "Форум/Listserv",
 				"genre": "Жанр",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Історія",
 				"identifier": "Identifier",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Заклад",
 				"interviewMedium": "Засіб",
 				"ISBN": "ISBN",
@@ -15468,6 +16066,7 @@
 				"title": "Назва",
 				"type": "Тип",
 				"university": "Університет",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Версія",
 				"videoRecordingFormat": "Формат",
@@ -15561,6 +16160,7 @@
 				"case": "Vụ việc",
 				"computerProgram": "Software",
 				"conferencePaper": "Báo cáo Hội thảo",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "Dataset",
 				"dictionaryEntry": "Mục từ trong Từ điển",
 				"document": "Tài liệu",
@@ -15644,8 +16244,11 @@
 				"format": "Định dạng",
 				"forumTitle": "Tên của Diễn đàn/Danh sách Thư điện tử",
 				"genre": "Thể loại",
+				"hasNegativeHistory": "Red Flag",
 				"history": "Lịch sử",
 				"identifier": "Identifier",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "Tổ chức/Cơ quan",
 				"interviewMedium": "Phương tiện",
 				"ISBN": "ISBN",
@@ -15717,6 +16320,7 @@
 				"title": "Nhan đề",
 				"type": "Kiểu",
 				"university": "Trường Đại Học",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "Phiên bản",
 				"videoRecordingFormat": "Định dạng",
@@ -15810,6 +16414,7 @@
 				"case": "司法案例",
 				"computerProgram": "软件",
 				"conferencePaper": "会议论文",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "数据集",
 				"dictionaryEntry": "词条",
 				"document": "文档",
@@ -15893,8 +16498,11 @@
 				"format": "格式",
 				"forumTitle": "论坛/列表服务标题",
 				"genre": "分类",
+				"hasNegativeHistory": "Red Flag",
 				"history": "历史",
 				"identifier": "识别符",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "机构组织",
 				"interviewMedium": "采访媒体",
 				"ISBN": "ISBN",
@@ -15966,6 +16574,7 @@
 				"title": "标题",
 				"type": "类型",
 				"university": "大学",
+				"unpublished": "Unpublished",
 				"url": "网址",
 				"versionNumber": "版本",
 				"videoRecordingFormat": "视频格式",
@@ -16059,6 +16668,7 @@
 				"case": "案例",
 				"computerProgram": "軟體",
 				"conferencePaper": "會議論文",
+				"constitutionalProvision": "Constitutional Provision",
 				"dataset": "資料集",
 				"dictionaryEntry": "字典條目",
 				"document": "文件",
@@ -16142,8 +16752,11 @@
 				"format": "格式",
 				"forumTitle": "論壇/郵寄服務標題",
 				"genre": "流派",
+				"hasNegativeHistory": "Red Flag",
 				"history": "歷史",
 				"identifier": "辨識符號",
+				"impact": "Impact",
+				"importance": "Importance",
 				"institution": "機構",
 				"interviewMedium": "媒介",
 				"ISBN": "ISBN",
@@ -16215,6 +16828,7 @@
 				"title": "標題",
 				"type": "類型",
 				"university": "大學",
+				"unpublished": "Unpublished",
 				"url": "URL",
 				"versionNumber": "版本",
 				"videoRecordingFormat": "格式",

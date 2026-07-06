@@ -1,13 +1,19 @@
 import { Zotero } from "chrome://zotero/content/zotero.mjs";
+import { getDocumentKey, getComparableURL } from "chrome://zotero/content/citateDocumentKeys.mjs";
+import {
+	isCitateDebugAttachment,
+	setCitateReadingDocument,
+	supersedeAttachment
+} from "chrome://zotero/content/citateSnapshotMerge.mjs";
 
 export function mergeItems(item, otherItems) {
 	Zotero.debug("Merging items");
-	
+
 	return Zotero.DB.executeTransaction(async function () {
 		var toSave = {};
 		toSave[item.id] = item;
 
-		var earliestDateAdded = item.dateAdded;
+		var latestDateAdded = item.dateAdded;
 
 		let remapAttachmentKeys = await mergePDFAttachments(item, otherItems);
 		await mergeWebAttachments(item, otherItems);
@@ -18,9 +24,10 @@ export function mergeItems(item, otherItems) {
 				throw new Error('Items being merged must be in the same library');
 			}
 
-			// Use the earliest date added of all the items
-			if (otherItem.dateAdded < earliestDateAdded) {
-				earliestDateAdded = otherItem.dateAdded;
+			// Use the latest date added of all the items, so the merged item
+			// sorts where the most recent import would have
+			if (otherItem.dateAdded > latestDateAdded) {
+				latestDateAdded = otherItem.dateAdded;
 			}
 
 			// Move notes to master
@@ -66,14 +73,25 @@ export function mergeItems(item, otherItems) {
 			toSave[otherItem.id] = otherItem;
 		}
 
-		item.setField('dateAdded', earliestDateAdded);
+		item.setField('dateAdded', latestDateAdded);
+
+		// Merging into a trashed item shouldn't leave the result in the trash
+		if (item.deleted) {
+			item.deleted = false;
+		}
 
 		// Hack to remove master item from duplicates view without recalculating duplicates
 		// Pass force = true so observers will be notified before this transaction is committed
 		await Zotero.Notifier.trigger('removeDuplicatesMaster', 'item', item.id, null, true);
 
-		for (let item of Object.values(toSave)) {
-			await item.save();
+		let mergedItemIDs = new Set(otherItems.map(otherItem => otherItem.id));
+		for (let toSaveItem of Object.values(toSave)) {
+			// Let the item tree follow the selection to the master when the
+			// selected item is merged away
+			let options = mergedItemIDs.has(toSaveItem.id)
+				? { notifierData: { mergedIntoItemID: item.id } }
+				: {};
+			await toSaveItem.save(options);
 		}
 	});
 }
@@ -102,6 +120,11 @@ async function mergePDFAttachments(item, otherItems) {
 			await moveEmbeddedNote(fromAttachment, toAttachment);
 			await moveRelations(fromAttachment, toAttachment);
 
+			// Trash on the master so restoring from the trash puts the
+			// attachment back on the merged item
+			if (fromAttachment.parentItemID != item.id) {
+				fromAttachment.parentItemID = item.id;
+			}
 			fromAttachment.deleted = true;
 			await fromAttachment.save();
 
@@ -214,17 +237,20 @@ async function mergePDFAttachments(item, otherItems) {
 async function mergeWebAttachments(item, otherItems) {
 	Zotero.DB.requireTransaction();
 
+	await mergeDebugAttachments(item, otherItems);
+
 	let masterAttachments = (await Zotero.Items.getAsync(item.getAttachments()))
-		.filter(attachment => attachment.isWebAttachment());
-	let masterAttachmentFilesExist = await Promise.all(masterAttachments.map(
-		attachment => attachment.attachmentLinkMode === Zotero.Attachments.LINK_MODE_LINKED_URL
-			|| attachment.fileExists()
-	));
+		.filter(attachment => attachment.isWebAttachment()
+			&& !isCitateDebugAttachment(attachment));
+	let masterAttachmentFilesExist = await Promise.all(
+		masterAttachments.map(attachmentFileExists)
+	);
 	masterAttachments = masterAttachments.filter((_, i) => masterAttachmentFilesExist[i]);
 
 	for (let otherItem of otherItems) {
 		for (let otherAttachment of await Zotero.Items.getAsync(otherItem.getAttachments(true))) {
-			if (!otherAttachment.isWebAttachment()) {
+			if (!otherAttachment.isWebAttachment()
+					|| isCitateDebugAttachment(otherAttachment)) {
 				continue;
 			}
 
@@ -235,32 +261,128 @@ async function mergeWebAttachments(item, otherItems) {
 				continue;
 			}
 
-			// If we can find an attachment with the same title *and* URL, use it.
-			let masterAttachment = (
-				masterAttachments.find(attachment => attachment.getField('title') == otherAttachment.getField('title')
-					&& attachment.getField('url') == otherAttachment.getField('url')
-					&& attachment.attachmentLinkMode === otherAttachment.attachmentLinkMode)
-				|| masterAttachments.find(attachment => attachment.getField('title') == otherAttachment.getField('title')
-					&& attachment.attachmentLinkMode === otherAttachment.attachmentLinkMode)
-			);
+			let masterAttachment = findMatchingWebAttachment(masterAttachments, otherAttachment);
 
 			if (!masterAttachment) {
 				Zotero.debug(`No match for web attachment ${otherAttachment.key} in master item - moving`);
 				otherAttachment.parentItemID = item.id;
 				await otherAttachment.save();
+				// An incoming snapshot of a registry-known document becomes
+				// the reading document even without an older copy to replace
+				if (getDocumentKey(otherAttachment.getField('url'))) {
+					await setCitateReadingDocument(item, otherAttachment);
+				}
 				continue;
 			}
 
-			otherAttachment.deleted = true;
-			await moveRelations(otherAttachment, masterAttachment);
-			await otherAttachment.save();
+			// Two copies of the same document: keep the most recent one whose
+			// file is still there, archive/move the older one's annotations
+			// and notes, and trash it parented to the master so restoring
+			// from the trash puts it back on the merged item
+			let winner, loser;
+			if (await attachmentFileExists(otherAttachment)
+					&& otherAttachment.dateAdded >= masterAttachment.dateAdded) {
+				winner = otherAttachment;
+				loser = masterAttachment;
+			}
+			else {
+				winner = masterAttachment;
+				loser = otherAttachment;
+			}
 
-			masterAttachment.addRelation(Zotero.Relations.replacedItemPredicate,
-				Zotero.URI.getItemURI(otherAttachment));
-			await masterAttachment.save();
+			Zotero.debug(`Web attachment ${winner.key} supersedes ${loser.key} - merging`);
+
+			if (winner.parentItemID != item.id) {
+				winner.parentItemID = item.id;
+				await winner.save();
+			}
+			await moveRelations(loser, winner);
+			await supersedeAttachment(loser, winner);
+			await setCitateReadingDocument(item, winner);
 
 			// Don't match with this attachment again
 			masterAttachments = masterAttachments.filter(a => a !== masterAttachment);
+		}
+	}
+}
+
+function findMatchingWebAttachment(masterAttachments, otherAttachment) {
+	// A shared document key is the strongest signal
+	let key = getDocumentKey(otherAttachment.getField('url'));
+	if (key) {
+		let match = masterAttachments.find(
+			attachment => getDocumentKey(attachment.getField('url')) == key
+		);
+		if (match) {
+			return match;
+		}
+	}
+
+	// Otherwise look for an attachment with the same title *and* URL,
+	// falling back to title only
+	return masterAttachments.find(attachment => attachment.getField('title') == otherAttachment.getField('title')
+			&& attachment.getField('url') == otherAttachment.getField('url')
+			&& attachment.attachmentLinkMode === otherAttachment.attachmentLinkMode)
+		|| masterAttachments.find(attachment => attachment.getField('title') == otherAttachment.getField('title')
+			&& attachment.attachmentLinkMode === otherAttachment.attachmentLinkMode);
+}
+
+function attachmentFileExists(attachment) {
+	return attachment.attachmentLinkMode === Zotero.Attachments.LINK_MODE_LINKED_URL
+		|| attachment.fileExists();
+}
+
+/**
+ * Debug sidecars ("[Citate Debug] …") accumulate one per save. Keep only the
+ * most recent per source page across the merged items; trash the rest on the
+ * master.
+ */
+async function mergeDebugAttachments(item, otherItems) {
+	Zotero.DB.requireTransaction();
+
+	let groups = new Map();
+	for (let mergedItem of [item, ...otherItems]) {
+		for (let attachment of await Zotero.Items.getAsync(mergedItem.getAttachments(true))) {
+			if (!attachment.isWebAttachment() || !isCitateDebugAttachment(attachment)) {
+				continue;
+			}
+
+			// Already-trashed sidecars just move to the master
+			if (attachment.deleted) {
+				if (attachment.parentItemID != item.id) {
+					attachment.parentItemID = item.id;
+					await attachment.save();
+				}
+				continue;
+			}
+
+			let key = getComparableURL(attachment.getField('url'))
+				|| attachment.getField('title');
+			if (!groups.has(key)) {
+				groups.set(key, []);
+			}
+			groups.get(key).push(attachment);
+		}
+	}
+
+	for (let group of groups.values()) {
+		group.sort((a, b) => {
+			if (a.dateAdded != b.dateAdded) {
+				return a.dateAdded < b.dateAdded ? 1 : -1;
+			}
+			return b.id - a.id;
+		});
+		let [newest, ...rest] = group;
+		if (newest.parentItemID != item.id) {
+			newest.parentItemID = item.id;
+			await newest.save();
+		}
+		for (let old of rest) {
+			if (old.parentItemID != item.id) {
+				old.parentItemID = item.id;
+			}
+			old.deleted = true;
+			await old.save();
 		}
 	}
 }
