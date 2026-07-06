@@ -92,9 +92,9 @@ for build in "${build_list[@]}"; do
 	fi
 
 	if [[ $build == "mac" ]]; then
-		app_ini="$STAGE_DIR/Citate.app/Contents/Resources/application.ini"
+		app_ini="$STAGE_DIR/Citate.app/Contents/Resources/app/application.ini"
 	else
-		app_ini="$STAGE_DIR/Citate_$build/application.ini"
+		app_ini="$STAGE_DIR/Citate_$build/app/application.ini"
 	fi
 	if [ ! -f "$app_ini" ]; then
 		echo "$app_ini not found -- staged build for $build is missing" >&2

@@ -80,6 +80,7 @@ def main():
             '--exclude', '#*',
             '--exclude', 'package.json',
             '--exclude', 'package-lock.json',
+            '--exclude', 'node_modules',
             '.' + os.sep,
             tmp_src_dir + os.sep
         ])

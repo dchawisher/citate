@@ -18,14 +18,17 @@ private.
 
 ## Release steps (Windows x64)
 
-1. **Set the version.** Edit `version` at the repo root: remove the `.SOURCE` suffix
-   (e.g. `9.1.0.SOURCE` → `9.1.0`). Commit.
+1. **Set the version.** Make sure `version` at the repo root contains the release
+   version with the `.SOURCE` suffix (e.g. `9.1.0.SOURCE`) — `prepare_build` strips the
+   suffix for release-channel builds; don't strip it by hand. Commit.
 
 2. **Build the packaged app + installer** (from a Windows-native shell, repo root):
 
    ```sh
    npm run build
-   app/build.sh -d build -p w -a x64 -c release
+   build_dir=$(mktemp -d)
+   app/scripts/prepare_build -s "$PWD/build" -o "$build_dir" -c release
+   app/build.sh -d "$build_dir" -p w -a x64 -c release
    ```
 
    The channel **must** be `release` — it becomes `%CHANNEL%` in the update URL, so a
@@ -72,8 +75,8 @@ private.
 6. **Publish the update manifest.** Commit `updates/` and push to `main`. Existing
    installs pick it up on their next update check (daily, or Help → Check for Updates).
 
-7. **Reopen development.** Bump `version` to the next number with the `.SOURCE` suffix
-   (e.g. `9.1.1.SOURCE`) and commit.
+7. **Reopen development.** Bump `version` to the next number, keeping the `.SOURCE`
+   suffix (e.g. `9.1.1.SOURCE`), and commit.
 
 ## How auto-update works
 

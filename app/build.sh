@@ -824,10 +824,12 @@ if [ $BUILD_WIN == 1 ]; then
 		perl -pi -e "s/\{\{VERSION}}/$VERSION/" "$BUILD_DIR/win_installer/defines.nsi"
 		mkdir "$COMMON_APPDIR/uninstall"
 		
-		# Compress 7zSD.sfx
-		upx --best -o "`cygpath -w \"$BUILD_DIR/7zSD.sfx\"`" \
-			"`cygpath -w \"$CALLDIR/win/installer/7zstub/firefox/7zSD.sfx\"`" > /dev/null
-	
+		# Compress 7zSD.sfx (installer stub is only used by the NSIS step, which
+		# requires a Windows-native build)
+		if [ $WIN_NATIVE -eq 1 ]; then
+			upx --best -o "`cygpath -w \"$BUILD_DIR/7zSD.sfx\"`" \
+				"`cygpath -w \"$CALLDIR/win/installer/7zstub/firefox/7zSD.sfx\"`" > /dev/null
+		fi
 	fi
 	
 	if [[ -n $arch ]]; then
