@@ -812,23 +812,57 @@ fi
 # Windows
 if [ $BUILD_WIN == 1 ]; then
 	echo "Building Windows common"
-	
+
 	COMMON_APPDIR="$STAGE_DIR/Citate_common"
 	mkdir "$COMMON_APPDIR"
-	
+
+	function winpath {
+		if [ $WIN_NATIVE -eq 1 ]; then cygpath -w "$1"; else echo "$1"; fi
+	}
+
+	# Locate NSIS: Windows-native NSIS under Cygwin/MozillaBuild, or a POSIX
+	# makensis for cross-building the installer from Linux/macOS (as Mozilla CI
+	# does). The installer scripts target Unicode NSIS, which is the default on
+	# Windows installs configured for this build; POSIX makensis needs it set
+	# explicitly. Plugin DLLs are expected in win/Plugins (see
+	# win/download-nsis-plugins).
+	MAKENSIS=()
+	if [ $WIN_NATIVE -eq 1 ]; then
+		MAKENSIS=("`cygpath -u \"${NSIS_DIR}makensis.exe\"`")
+	elif command -v makensis > /dev/null 2>&1; then
+		MAKENSIS=(makensis "-XUnicode true")
+	fi
+
+	function run_makensis {
+		local script="$1"
+		local defs=()
+		if [ "$arch" = "win-x64" ]; then
+			defs=(-DHAVE_64BIT_BUILD)
+		elif [ "$arch" = "win-arm64" ]; then
+			defs=(-DHAVE_64BIT_BUILD -D_ARM64_)
+		fi
+		(cd "$BUILD_DIR/win_installer" && "${MAKENSIS[@]}" -V1 "${defs[@]}" "$script")
+	}
+
 	# Package non-arch-specific components
 	if [ $PACKAGE -eq 1 ]; then
 		# Copy installer files
 		cp -r "$CALLDIR/win/installer" "$BUILD_DIR/win_installer"
+		# NSIS plugin DLLs, picked up via `!addplugindir ./` in the .nsi scripts
+		if [ -d "$CALLDIR/win/Plugins" ]; then
+			cp "$CALLDIR/win/Plugins/"*.dll "$BUILD_DIR/win_installer/" 2>/dev/null || true
+		fi
 
 		perl -pi -e "s/\{\{VERSION}}/$VERSION/" "$BUILD_DIR/win_installer/defines.nsi"
 		mkdir "$COMMON_APPDIR/uninstall"
-		
-		# Compress 7zSD.sfx (installer stub is only used by the NSIS step, which
-		# requires a Windows-native build)
-		if [ $WIN_NATIVE -eq 1 ]; then
-			upx --best -o "`cygpath -w \"$BUILD_DIR/7zSD.sfx\"`" \
-				"`cygpath -w \"$CALLDIR/win/installer/7zstub/firefox/7zSD.sfx\"`" > /dev/null
+
+		# Compress 7zSD.sfx installer stub (used when assembling the final setup .exe)
+		UPX=$(command -v upx || command -v upx-ucl || true)
+		if [ -n "$UPX" ]; then
+			"$UPX" --best -o "$(winpath "$BUILD_DIR/7zSD.sfx")" \
+				"$(winpath "$CALLDIR/win/installer/7zstub/firefox/7zSD.sfx")" > /dev/null
+		else
+			cp "$CALLDIR/win/installer/7zstub/firefox/7zSD.sfx" "$BUILD_DIR/7zSD.sfx"
 		fi
 	fi
 	
@@ -943,16 +977,10 @@ if [ $BUILD_WIN == 1 ]; then
 		popd
 		
 		if [ $PACKAGE -eq 1 ]; then
-			if [ $WIN_NATIVE -eq 1 ]; then
+			if [ ${#MAKENSIS[@]} -gt 0 ]; then
 				echo "Creating Windows installer"
 				# Build uninstaller
-				if [ "$arch" = "win32" ]; then
-					"`cygpath -u \"${NSIS_DIR}makensis.exe\"`" /V1 "`cygpath -w \"$BUILD_DIR/win_installer/uninstaller.nsi\"`"
-				elif [ "$arch" = "win-x64" ]; then
-					"`cygpath -u \"${NSIS_DIR}makensis.exe\"`" /DHAVE_64BIT_BUILD /V1 "`cygpath -w \"$BUILD_DIR/win_installer/uninstaller.nsi\"`"
-				elif [ "$arch" = "win-arm64" ]; then
-					"`cygpath -u \"${NSIS_DIR}makensis.exe\"`" /DHAVE_64BIT_BUILD /D_ARM64_ /V1 "`cygpath -w \"$BUILD_DIR/win_installer/uninstaller.nsi\"`"
-				fi
+				run_makensis uninstaller.nsi
 
 				mv "$BUILD_DIR/win_installer/helper.exe" "$APPDIR/uninstall"
 
@@ -976,13 +1004,7 @@ if [ $BUILD_WIN == 1 ]; then
 				cp -r "$APPDIR" "$INSTALLER_STAGE_DIR/core"
 				
 				# Build and sign setup.exe
-				if [ "$arch" = "win32" ]; then	
-					"`cygpath -u \"${NSIS_DIR}makensis.exe\"`" /V1 "`cygpath -w \"$BUILD_DIR/win_installer/installer.nsi\"`"
-				elif [ "$arch" = "win-x64" ]; then
-					"`cygpath -u \"${NSIS_DIR}makensis.exe\"`" /DHAVE_64BIT_BUILD /V1 "`cygpath -w \"$BUILD_DIR/win_installer/installer.nsi\"`"
-				elif [ "$arch" = "win-arm64" ]; then
-					"`cygpath -u \"${NSIS_DIR}makensis.exe\"`" /DHAVE_64BIT_BUILD /D_ARM64_ /V1 "`cygpath -w \"$BUILD_DIR/win_installer/installer.nsi\"`"
-				fi
+				run_makensis installer.nsi
 
 				mv "$BUILD_DIR/win_installer/setup.exe" "$INSTALLER_STAGE_DIR"
 
@@ -992,7 +1014,7 @@ if [ $BUILD_WIN == 1 ]; then
 				fi
 				
 				# Compress application
-				cd "$INSTALLER_STAGE_DIR" && 7z a -r -t7z "`cygpath -w \"$BUILD_DIR/app_$arch.7z\"`" \
+				cd "$INSTALLER_STAGE_DIR" && 7z a -r -t7z "$(winpath "$BUILD_DIR/app_$arch.7z")" \
 					-mx -m0=BCJ2 -m1=LZMA:d24 -m2=LZMA:d19 -m3=LZMA:d19  -mb0:1 -mb0s1:2 -mb0s2:3 > /dev/null
 				
 				# Combine 7zSD.sfx and app.tag into setup.exe
@@ -1006,7 +1028,7 @@ if [ $BUILD_WIN == 1 ]; then
 				
 				chmod 755 "$INSTALLER_PATH"
 			else
-				echo 'Not building on Windows; only building zip file'
+				echo 'makensis not found; skipping installer and only building zip file'
 			fi
 			cd "$STAGE_DIR"
 			zip -rqX "$DIST_DIR/Citate-${VERSION}_$arch.zip" Citate_$arch

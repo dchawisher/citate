@@ -41,13 +41,20 @@ ROOT_DIR="$(dirname "$SCRIPT_DIR")"
 
 mkdir -p Plugins
 cd Plugins
-plugins="AccessControl AppAssocReg ApplicationID InvokeShellVerb ShellLink UAC"
+# InvokeShellVerb is no longer at this revision and nothing in our installer
+# scripts calls it, so it's omitted
+plugins="AccessControl AppAssocReg ApplicationID ShellLink UAC"
 for plugin in $plugins; do
-	curl https://hg.mozilla.org/mozilla-central/raw-file/052d53200cf8/other-licenses/nsis/Plugins/$plugin.dll > $plugin.dll
+	# -L: hg.mozilla.org redirects raw-file URLs; without it curl saves an empty body
+	curl -fL https://hg.mozilla.org/mozilla-central/raw-file/052d53200cf8/other-licenses/nsis/Plugins/$plugin.dll > $plugin.dll
+	if [ ! -s $plugin.dll ]; then
+		echo "$plugin.dll is empty" >&2
+		exit 1
+	fi
 done
 
 # From https://nsis.sourceforge.io/NsProcess_plugin
-curl https://download.zotero.org/dev/win/NsProcess-1.6.zip > NsProcess.zip
+curl -fL https://download.zotero.org/dev/win/NsProcess-1.6.zip > NsProcess.zip
 7z e NsProcess.zip "Plugin/nsProcessW.dll"
 mv nsProcessW.dll nsProcess.dll
 rm NsProcess.zip

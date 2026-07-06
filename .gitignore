@@ -5,3 +5,4 @@ build/
 tmp
 app/win/codesign
 /%TEMP%citate-debug.log
+app/win/Plugins/

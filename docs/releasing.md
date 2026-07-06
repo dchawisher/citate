@@ -13,8 +13,12 @@ private.
 
 - `gh` CLI authenticated (`gh auth status`)
 - MAR tools available (`app/scripts/fetch_mar_tools`)
-- Windows-native shell (MozillaBuild/Cygwin) for the installer packaging step —
-  building from WSL/Linux produces only the zip, not `setup.exe`
+- NSIS toolchain for the installer: `makensis` and `upx` on PATH (e.g.
+  `apt install nsis upx-ucl`, or extract the debs locally and set `NSISDIR`), plus the
+  plugin DLLs fetched once via `app/win/download-nsis-plugins` (they land in
+  `app/win/Plugins/`, untracked). The installer cross-builds fine from Linux/WSL —
+  a Windows-native shell is NOT required; it's only needed for code signing and
+  rcedit version-stamping of the exes.
 
 ## Release steps (Windows x64)
 
@@ -22,7 +26,7 @@ private.
    version with the `.SOURCE` suffix (e.g. `9.1.0.SOURCE`) — `prepare_build` strips the
    suffix for release-channel builds; don't strip it by hand. Commit.
 
-2. **Build the packaged app + installer** (from a Windows-native shell, repo root):
+2. **Build the packaged app + installer** (repo root, Linux/WSL or Windows-native):
 
    ```sh
    npm run build
@@ -35,7 +39,8 @@ private.
    build with the default channel would look for updates under `updates/default/`.
 
    Output in `app/dist/`:
-   - `Citate-9.1.0_x64_setup.exe` — the installer
+   - `Citate-9.1.0_x64_setup.exe` — the installer (requires `makensis`; skipped with a
+     "makensis not found" message otherwise)
    - `Citate-9.1.0_win-x64.zip` — portable zip
 
    The packaged app is also left in `app/staging/Citate_win-x64/`, which the next two
