@@ -29,18 +29,29 @@ async function getBuildSignature(modulePath) {
 	return { hash: `${hash}-dirty-${digest}`, dirty: true };
 }
 
+async function isUpstreamCheckout(modulePath) {
+	try {
+		const { stdout: origin } = await exec('git remote get-url origin', { cwd: modulePath });
+		return /github\.com(?::|\/)zotero\/note-editor(?:\.git)?$/.test(origin.trim());
+	}
+	catch (e) {
+		return false;
+	}
+}
+
 async function getZoteroNoteEditor(signatures) {
 	const t1 = Date.now();
 
 	const modulePath = path.join(__dirname, '..', 'note-editor');
 
 	const { hash, dirty } = await getBuildSignature(modulePath);
+	const usePrebuiltBuild = !dirty && await isUpstreamCheckout(modulePath);
 
 	if (!('note-editor' in signatures) || signatures['note-editor'].hash !== hash) {
 		const targetDir = path.join(__dirname, '..', 'build', 'resource', 'note-editor');
 		try {
-			if (dirty) {
-				throw new Error('note-editor has uncommitted changes; building locally');
+			if (!usePrebuiltBuild) {
+				throw new Error('note-editor is a local or fork checkout; building locally');
 			}
 			const filename = hash + '.zip';
 			const tmpDir = path.join(__dirname, '..', 'tmp', 'builds', 'note-editor');
@@ -60,7 +71,7 @@ async function getZoteroNoteEditor(signatures) {
 			await fs.remove(path.join(targetDir, 'zotero'));
 		}
 		catch (e) {
-			if (!dirty) {
+			if (usePrebuiltBuild) {
 				console.error(e);
 			}
 			if (!await fs.pathExists(path.join(modulePath, 'node_modules'))) {

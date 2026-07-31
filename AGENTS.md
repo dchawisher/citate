@@ -46,9 +46,9 @@ We have a ./tmp/rebuild-and-run-win-zotero.sh builder/runner that rebuilds both 
 - `note-editor` is a submodule whose runtime files are staged into
   `build/resource/note-editor` by `js-build/note-editor.js`. Do not hand-edit the generated
   runtime files.
-- For a clean submodule commit, `js-build/note-editor.js` downloads a prebuilt zip keyed by
-  the submodule commit hash. For a dirty submodule, it must build locally and copy
-  `note-editor/build/zotero` into `build/resource/note-editor`.
+- For a clean commit from upstream `zotero/note-editor`, `js-build/note-editor.js` may download
+  a prebuilt zip keyed by the submodule commit hash. The Citate fork and dirty checkouts must
+  build locally and copy `note-editor/build/zotero` into `build/resource/note-editor`.
 - Local dirty submodule changes must affect the note-editor build signature. Otherwise the
   builder can reuse stale generated files for the same clean commit hash and make source
   changes appear ineffective.
@@ -60,6 +60,8 @@ We have a ./tmp/rebuild-and-run-win-zotero.sh builder/runner that rebuilds both 
 ### Reader submodule builds
 - `reader` is a submodule whose runtime files are staged into `build/resource/reader` by
   `js-build/reader.js`. Do not hand-edit the generated runtime files.
+- Clean commits from upstream `zotero/reader` may use a prebuilt bundle. The Citate fork and
+  dirty checkouts must build locally because fork-only commit hashes have no upstream bundle.
 - Local dirty submodule changes must affect the reader build signature. Otherwise the builder
   can reuse a prebuilt bundle for the clean submodule commit and make source changes appear
   ineffective.

@@ -17,9 +17,11 @@ boundary between stock note-editor behavior and Citate core changes.
 `note-editor` is staged into `build/resource/note-editor` by
 `js-build/note-editor.js`. Do not hand-edit the generated runtime files.
 
-For a clean submodule commit, `js-build/note-editor.js` downloads a prebuilt zip
-keyed by the submodule commit hash. For a dirty submodule, it must build locally
-and copy `note-editor/build/zotero` into `build/resource/note-editor`.
+For a clean commit from the upstream `zotero/note-editor` repository,
+`js-build/note-editor.js` may download a prebuilt zip keyed by the submodule
+commit hash. The Citate fork and dirty checkouts build locally and copy
+`note-editor/build/zotero` into `build/resource/note-editor`, because fork-only
+commit hashes do not have upstream prebuilt bundles.
 
 Local dirty submodule changes must affect the note-editor build signature.
 Otherwise the builder can reuse stale generated files for the same clean commit

@@ -18,6 +18,10 @@ parent-repo build path.
 `reader` is staged into `build/resource/reader` by `js-build/reader.js`.
 Do not hand-edit the generated runtime files.
 
+Clean commits from the upstream `zotero/reader` repository may use Zotero's
+prebuilt S3 bundle. The Citate reader fork builds locally even when its checkout
+is clean, because fork-only commit hashes do not have upstream prebuilt bundles.
+
 Local dirty submodule changes must affect the reader build signature. Otherwise
 the builder can reuse a prebuilt bundle for the clean submodule commit and make
 source changes appear ineffective.

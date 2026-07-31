@@ -29,18 +29,29 @@ async function getBuildSignature(modulePath) {
 	return { hash: `${hash}-dirty-${digest}`, dirty: true };
 }
 
+async function isUpstreamCheckout(modulePath) {
+	try {
+		const { stdout: origin } = await exec('git remote get-url origin', { cwd: modulePath });
+		return /github\.com(?::|\/)zotero\/reader(?:\.git)?$/.test(origin.trim());
+	}
+	catch (e) {
+		return false;
+	}
+}
+
 async function getReader(signatures) {
 	const t1 = Date.now();
 
 	const modulePath = path.join(__dirname, '..', 'reader');
 	
 	const { hash, dirty } = await getBuildSignature(modulePath);
+	const usePrebuiltBuild = !dirty && await isUpstreamCheckout(modulePath);
 	
 	if (!('reader' in signatures) || signatures['reader'].hash !== hash) {
 		const targetDir = path.join(__dirname, '..', 'build', 'resource', 'reader');
 		try {
-			if (dirty) {
-				throw new Error('reader has uncommitted changes; building locally');
+			if (!usePrebuiltBuild) {
+				throw new Error('reader is a local or fork checkout; building locally');
 			}
 			const filename = hash + '.zip';
 			const tmpDir = path.join(__dirname, '..', 'tmp', 'builds', 'reader');
@@ -60,7 +71,7 @@ async function getReader(signatures) {
 			await fs.remove(path.join(targetDir, 'zotero'));
 		}
 		catch (e) {
-			if (!dirty && !e.message?.includes('The requested URL returned error: 403')) {
+			if (usePrebuiltBuild && !e.message?.includes('The requested URL returned error: 403')) {
 				console.error(e);
 			}
 			if (!await fs.pathExists(path.join(modulePath, 'node_modules'))) {
