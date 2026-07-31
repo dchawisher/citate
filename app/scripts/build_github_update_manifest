@@ -31,7 +31,7 @@ Usage: $0 -c CHANNEL -p BUILDS [-t TAG] VERSION
  -p BUILDS    Comma-separated builds: mac, win32, win-x64, win-arm64,
               linux-i686, linux-x86_64, linux-arm64
  -t TAG       GitHub release tag (default: vVERSION)
-Example: $0 -c release -p win-x64 9.1.0
+Example: $0 -c release -p win-x64,win-arm64 9.1.0
 DONE
 	exit 1
 }

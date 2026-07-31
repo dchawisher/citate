@@ -795,13 +795,18 @@ Likely future policy knobs:
 
 ## Workspaces
 
-Date: 2026-07-02
+Last updated: 2026-07-21
 
 Workspaces are matter-centric working sets layered over the real collection
 tree. The model lives in `xpcom/workspaces.js` (`Zotero.Workspaces`), which is
 initialized at startup after collections load; the Workspaces pane
 (`containers/workspacesContainer.jsx`, `Zotero.WorkspacesPane`) and the
 collection tree are views that subscribe via `Zotero.Workspaces.addObserver()`.
+The collection-tree observer must reload with
+`reloadPreservingSelectionSilently()`: `refresh()` suppresses selection events
+until the caller restores selection, and a Workspaces model refresh should not
+fire a synthetic collection selection or leave future collection clicks
+suppressed.
 
 Node types in a workspace:
 
@@ -827,14 +832,20 @@ their real descendants) — so quicksearch, tags, and the jurisdiction/item-type
 filters work unchanged, and the single-slot `CollectionTreeCache` is effective.
 Clicking a collection row in the pane shows that collection **in place**
 (a plain `collection` row handed to `ZoteroPane.selectWorkspaceRow`); it does
-not touch the main tree's selection or expansion. "Show in Library" in the
-context menu (refs only) is the explicit jump. `itemTree.notify()` treats
+not select or expand that collection in the main tree. "Show in Library" in
+the context menu (refs only) is the explicit jump. `itemTree.notify()` treats
 workspace rows like saved searches and re-runs the search on relevant
 `item`/`collection-item` events, so aggregate views stay live.
 
-While a workspace view is active, `ZoteroPane.getActiveCollectionTreeRow()`
-returns it, and New Item files into the shown collection or the workspace
-container.
+The Workspaces pane and collection tree are mutually exclusive selectors for
+the item view: selecting a workspace row silently clears the collection tree's
+visual selection, without changing its expansion state. While a workspace view
+is active, both `ZoteroPane.getCollectionTreeRow()` and
+`getActiveCollectionTreeRow()` return the row actually shown in the item tree.
+The selected-library, selected-collection, editability, and Connector save-target
+paths derive from that same row. A collection row targets its real collection;
+an aggregate workspace/folder row targets the workspace container (its inbox).
+New Item follows the same rule.
 
 Persistence is local to `zotero.sqlite`: `citateWorkspaceNodes` (identity,
 hierarchy, type, name, order) plus `citateWorkspaceCollectionRefs`
@@ -874,10 +885,25 @@ Core pieces:
 - Zotero core owns semantic snapshot CSS in
   `chrome/content/zotero/citateSemanticSnapshot.mjs`. It is embedded into the
   saved snapshot file by `Zotero.Attachments.importFromSnapshotContent()` and
-  replaced with the current version at render time by
-  `ReaderInstance._applySemanticSnapshotCSS()`, so old files (including
-  branch-era `juris-lit-semantic-snapshot` saves with no embedded CSS) render
-  with current styling. See `docs/semantic-snapshots.md` for the schema.
+  checked at render time by `ReaderInstance._applySemanticSnapshotCSS()`. A
+  current embedded copy is left in place to avoid a post-load restyle; old
+  files (including branch-era `juris-lit-semantic-snapshot` saves with no
+  embedded CSS) are updated in memory. See `docs/semantic-snapshots.md` for the
+  schema.
+- Semantic snapshots use a 15-entry, file-versioned source cache. The reader
+  inserts cached controlled HTML directly into the document iframe with the
+  usual base/CSP restrictions, avoiding the generic fetch -> temporary parse
+  -> serialize -> iframe parse sequence. Preview CSS, width mode, and semantic
+  font size are present before that iframe parse.
+- Initial annotation rendering is deferred until semantic CSS, block metadata,
+  and condensed-preview visibility are ready. The preview then performs one
+  geometry/render pass. Preview-only readers also skip outline construction,
+  dynamic-theme stylesheet inspection, sort-index repair, and eager
+  read-aloud controls.
+- New semantic snapshots persist a compact ordered block index and numeric
+  indentation metadata. Older snapshots receive the same attributes in memory
+  when opened. Condensation and annotation-gated context can therefore avoid
+  repeated broad selectors and `getComputedStyle()` calls.
 - Generic saved-webpage snapshots lay out at the preview width (with a 360px
   reflow floor) so pages that can reflow do; the preview scales down only by
   whatever still overflows, and re-measures when the preview host is resized.
@@ -942,7 +968,9 @@ Core pieces:
 - Condensed semantic snapshots keep annotated blocks plus the nearest earlier
   lower-indentation blocks in the same opinion/document. This lets rules and
   list-like sources show the hierarchy path to a highlight, whether the source
-  used CSS indentation or nested `ul`/`ol` structure.
+  used CSS indentation or nested `ul`/`ol` structure. They also keep every
+  indexed container around a retained nested block, so an annotated paragraph
+  cannot be hidden by its enclosing footnote, blockquote, or list item.
 
 Expected behavior:
 
@@ -979,9 +1007,10 @@ with a preloaded reader browser plus a parallelized `_open()`:
 - A browser still mid-load is adopted anyway (`iframeWindow` null); the tab's
   normal `DOMContentLoaded` handler finishes the hookup. This makes the
   startup race with session restore safe: worst case equals today's cold path.
-- `ReaderInstance._open()` starts `_getData()`, annotation loading,
-  `_getState()` (chained after `SyncedSettings.loadAll()`, which it reads),
-  and read-aloud voice loading concurrently instead of serially, and the
+- `ReaderInstance._open()` starts `_getData()`, annotation loading, and
+  `_getState()` (chained after `SyncedSettings.loadAll()`, which it reads)
+  concurrently instead of serially. Read-aloud voice/preferences initialization
+  joins that work only when Read Aloud is explicitly enabled, and the
   per-locale reader Fluent strings are cached module-wide (`getReaderFTL()`)
   instead of re-read from disk on every open.
 - `contextPane.js` counts `Zotero_Tabs._tabs` instead of deck children when
@@ -1000,6 +1029,12 @@ preload pool only serves tabs. The inner view iframe (pdf.js viewer, EPUB,
 snapshot document) still loads per document — warming pdf.js inside the parked
 reader.html is possible future work in the reader submodule.
 
+Citate keeps up to 15 reader tabs loaded simultaneously before applying the
+least-recently-used unload policy. Tabs that have remained unused for 24 hours
+are still eligible for time-based unloading. Read Aloud is disabled by default;
+users who need it can enable it under Settings -> General -> Reader. The setting
+takes effect for readers opened after the preference changes.
+
 ## Case Item Pane Layout
 
 Case-item info pane organization lives in
@@ -1013,7 +1048,8 @@ When grouping multiple item fields into one visible row, add the underlying
 field names to the case layout's ordered/claimed field set so they do not
 reappear under "Other fields." Current compound rows include court/division,
 reporter volume/reporter/first page, year-as-volume/archive/archive location,
-and document name/document number.
+and document name/document number. The case `Document` row uses the compact
+placeholders `Name` and `##`.
 
 Style compound item-pane rows with semantic per-field classes, not positional
 selectors. Positional selectors are too fragile if the row composition changes.
@@ -1022,6 +1058,10 @@ The reporter/archive widths should key off classes such as
 `citate-compound-field-yearAsVolume`,
 `citate-compound-field-reporter`, and
 `citate-compound-field-archive`.
+
+Each compound field measures its placeholder or current content and uses that
+measurement as its own width. Compound fields do not grow to consume unused row
+space, but they can shrink to a small minimum width when the pane is too narrow.
 
 Book, book-section, legal-commentary, dictionary-entry, and encyclopedia-article
 items use one compact `Edition` row for `edition` and `date`; the edition value

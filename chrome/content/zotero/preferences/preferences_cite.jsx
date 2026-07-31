@@ -64,10 +64,21 @@ Zotero_Preferences.Cite = {
 		}
 		await this.refreshStylesList();
 		await this.refreshCitationMacros();
+		this.updateSmallCapsStyleNameState();
+		document.getElementById('use-small-caps').addEventListener('syncfrompreference',
+			() => this.updateSmallCapsStyleNameState());
 		document.querySelector('#zotero-prefpane-cite').addEventListener('showing', () => {
 			this._tree.invalidate();
 			this._macrosTree?.invalidate();
 		});
+	},
+
+
+	updateSmallCapsStyleNameState: function () {
+		// The checkbox's preference binding may not have synced yet at init,
+		// so read the pref itself
+		document.getElementById('small-caps-style-name').disabled
+			= !Zotero.Prefs.get('integration.useSmallCaps');
 	},
 	
 	

@@ -41,7 +41,11 @@ Zotero.Translators = new function () {
 	
 	this._translatorsHash = null;
 	this._sortedTranslatorHash = null;
-	
+
+	var _sourceSyncStarted = false;
+	var _sourceSyncBusy = false;
+	var _sourceSyncMtimes = null;
+
 	/**
 	 * Initializes translator cache, loading all translator metadata into memory
 	 *
@@ -264,9 +268,123 @@ Zotero.Translators = new function () {
 		_initialized = true;
 		
 		Zotero.debug("Cached " + numCached + " translators in " + ((new Date) - start) + " ms");
+
+		this.startSourceSync();
 	};
-	
-	
+
+
+	/**
+	 * If citate.translators.sourceDir is set, poll that directory and install any
+	 * translator files that change into the data directory, so translator edits are
+	 * picked up by the running app (and by connectors fetching from it) without a
+	 * restart or reinstall
+	 */
+	this.startSourceSync = function () {
+		if (_sourceSyncStarted) return;
+		var sourceDir;
+		try {
+			sourceDir = Zotero.Prefs.get('citate.translators.sourceDir');
+		}
+		catch (e) {
+			return;
+		}
+		if (!sourceDir) return;
+		_sourceSyncStarted = true;
+		var tick = () => {
+			setTimeout(async () => {
+				try {
+					await this.syncFromSourceDir();
+				}
+				catch (e) {
+					Zotero.logError(e);
+				}
+				tick();
+			}, 10000);
+		};
+		this.syncFromSourceDir()
+			.catch(e => Zotero.logError(e))
+			.then(tick);
+	};
+
+
+	this.syncFromSourceDir = async function () {
+		if (_sourceSyncBusy) return;
+		_sourceSyncBusy = true;
+		try {
+			let sourceDir = Zotero.Prefs.get('citate.translators.sourceDir');
+			if (!sourceDir || !(await OS.File.exists(sourceDir))) return;
+
+			// Watermark from the previous session, so edits made while the app was
+			// closed are installed on the first pass. 0 disables that (first pass
+			// just records what's there).
+			let lastSync = parseInt(Zotero.Prefs.get('citate.translators.sourceSyncTime') || '0', 10);
+			let newest = lastSync;
+			let changed = [];
+			let mtimes = new Map();
+			let iterator = new OS.File.DirectoryIterator(sourceDir);
+			try {
+				while (true) {
+					let entries = await iterator.nextBatch(25);
+					if (!entries.length) break;
+					for (let entry of entries) {
+						if (entry.isDir || !(/^[^.].*\.js$/.test(entry.name))) continue;
+						let date;
+						if ('winLastWriteDate' in entry) {
+							date = entry.winLastWriteDate;
+						}
+						else {
+							date = (await OS.File.stat(entry.path)).lastModificationDate;
+						}
+						let mtime = date.getTime();
+						if (mtime > newest) newest = mtime;
+						mtimes.set(entry.name, mtime);
+						let isChanged = _sourceSyncMtimes
+							? _sourceSyncMtimes.get(entry.name) !== mtime
+							: lastSync && mtime > lastSync;
+						if (isChanged) {
+							changed.push({ name: entry.name, path: entry.path });
+						}
+					}
+				}
+			}
+			finally {
+				iterator.close();
+			}
+
+			let installed = 0;
+			if (changed.length) {
+				let destDir = Zotero.getTranslatorsDirectory().path;
+				for (let { name, path } of changed) {
+					try {
+						// Parse before installing so a broken or partially written
+						// file doesn't replace a working translator
+						let translator = await this.loadFromFile(path);
+						let fileName = this.getFileNameFromLabel(translator.label, translator.translatorID);
+						await OS.File.copy(path, OS.Path.join(destDir, fileName));
+						installed++;
+						Zotero.debug(`Installed translator '${translator.label}' from source directory`);
+					}
+					catch (e) {
+						Zotero.logError(e);
+						// Retry on the next pass
+						mtimes.delete(name);
+					}
+				}
+			}
+			_sourceSyncMtimes = mtimes;
+			if (newest > lastSync) {
+				Zotero.Prefs.set('citate.translators.sourceSyncTime', String(newest));
+			}
+			if (installed) {
+				await this.reinit();
+			}
+		}
+		finally {
+			_sourceSyncBusy = false;
+		}
+	};
+
+
 	this.reinit = async function (options = {}) {
 		await this.init(Object.assign({}, options, { reinit: true }));
 		this._translatorsHash = null;

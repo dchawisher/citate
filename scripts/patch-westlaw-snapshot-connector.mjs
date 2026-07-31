@@ -35,6 +35,7 @@ for (let i = 0; i < args.length; i++) {
 
 const manifestPath = path.join(connectorDir, 'manifest.json');
 const connectorPath = path.join(connectorDir, 'connector.js');
+const zoteroConfigPath = path.join(connectorDir, 'zotero_config.js');
 const itemSaverPath = path.join(connectorDir, 'itemSaver.js');
 const itemSaverBackgroundPath = path.join(connectorDir, 'itemSaver_background.js');
 const pageSavingPath = path.join(connectorDir, 'inject', 'pageSaving.js');
@@ -103,6 +104,7 @@ await mkdir(connectorDir, { recursive: true });
 await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 await rm(contentScriptPath, { force: true });
 await patchConnectorIcons();
+await patchZoteroConfig();
 await patchConnector();
 await patchItemSaver();
 await patchItemSaverBackground();
@@ -110,6 +112,30 @@ await patchPageSaving();
 await patchLegalItemTypeIcons();
 
 console.log('Patched dev connector with Citate debugging helpers');
+
+// The CI build bakes ALWAYS_FETCH_FROM_REPOSITORY: true so browser tests always
+// pull translators from the localhost:8085 server. For interactive development we
+// want the stock client-first behavior instead: fetch translators from the running
+// Citate (which hot-syncs them from the repo via citate.translators.sourceDir),
+// falling back to the 8085 server only when Citate isn't running.
+async function patchZoteroConfig() {
+	if (!existsSync(zoteroConfigPath)) {
+		console.warn(`Connector config not found, skipping client-first translator patch: ${zoteroConfigPath}`);
+		return;
+	}
+
+	let source = await readFile(zoteroConfigPath, 'utf8');
+	let patched = replaceOnce(
+		source,
+		'ALWAYS_FETCH_FROM_REPOSITORY: true',
+		'ALWAYS_FETCH_FROM_REPOSITORY: false'
+	);
+
+	if (patched !== source) {
+		await writeFile(zoteroConfigPath, patched, 'utf8');
+		console.log(`Patched dev connector to prefer translators from the running Citate: ${zoteroConfigPath}`);
+	}
+}
 
 async function patchConnector() {
 	if (!existsSync(connectorPath)) {

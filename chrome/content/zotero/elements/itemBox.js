@@ -124,7 +124,11 @@
 				labelField: 'documentName',
 				fields: ['documentName', 'documentNumber'],
 				labelText: 'Document',
-				labelL10nID: 'citate-info-row-document'
+				labelL10nID: 'citate-info-row-document',
+				placeholders: {
+					documentName: 'Name',
+					documentNumber: '##'
+				}
 			},
 			{ type: 'field', field: 'filingDate' },
 			{ type: 'otherFields' }
@@ -1812,7 +1816,11 @@
 
 		sizeCompoundField(valueElement) {
 			valueElement.sizeToContent();
-			valueElement.style.flexBasis = valueElement.style.maxWidth;
+			// Turn the measurement into this field's own width. With no flex growth,
+			// the row stays compact; flex shrinking still lets it fit a narrow pane.
+			valueElement.style.width = valueElement.style.maxWidth;
+			valueElement.style.removeProperty('max-width');
+			valueElement.style.removeProperty('flex-basis');
 		}
 
 		addSeparatorRow({ label, labelL10nID, collapsed = true, onToggle, classList = [] } = {}) {

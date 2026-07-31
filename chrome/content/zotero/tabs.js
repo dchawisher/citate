@@ -30,9 +30,10 @@ var React = require('react');
 var ReactDOM = require('react-dom');
 import TabBar from 'components/tabBar';
 
-// Reduce loaded tabs limit if the system has 8 GB or less memory.
-// TODO: Revise this after upgrading to Zotero 7
-const MAX_LOADED_TABS = Services.sysinfo.getProperty("memsize") / 1024 / 1024 / 1024 <= 8 ? 3 : 5;
+// Keep a generous working set now that reader tabs have a substantially lower
+// memory footprint. Older tabs are still eligible for the time-based unload
+// below.
+const MAX_LOADED_TABS = 15;
 const UNLOAD_UNUSED_AFTER = 86400; // 24h
 
 // Keep in sync with reader/src/common/components/sidebar/sidebar-resizer.js

@@ -2,9 +2,9 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-src="$repo_root/app/staging/Citate_win-x64"
 profiles_root="${CITATE_PROFILES_DIR:-${ZOTERO_PROFILES_DIR:-$HOME/.zotero/zotero}}"
 data_mode="${CITATE_WIN_DATA_MODE:-${ZOTERO_WIN_DATA_MODE:-native}}"
+arch="${CITATE_WIN_ARCH:-${ZOTERO_WIN_ARCH:-x64}}"
 debugger=0
 
 case "${data_mode,,}" in
@@ -22,22 +22,49 @@ while [[ $# -gt 0 ]]; do
 		-d)
 			debugger=1
 			;;
+		-a|--arch)
+			if [[ $# -lt 2 ]]; then
+				echo "Missing architecture after $1" >&2
+				exit 2
+			fi
+			arch="$2"
+			shift
+			;;
 		-h|--help)
-			echo "Usage: $0 [-d]"
+			echo "Usage: $0 [-d] [-a|--arch x64|arm64|win32]"
 			exit 0
 			;;
 		*)
 			echo "Unknown option: $1" >&2
-			echo "Usage: $0 [-d]" >&2
+			echo "Usage: $0 [-d] [-a|--arch x64|arm64|win32]" >&2
 			exit 2
 			;;
 	esac
 	shift
 done
 
+case "${arch,,}" in
+	x64|win-x64)
+		build_arch="win-x64"
+		;;
+	arm64|win-arm64)
+		build_arch="win-arm64"
+		;;
+	win32|x86)
+		build_arch="win32"
+		;;
+	*)
+		echo "Unknown Windows architecture: $arch" >&2
+		echo "Use x64, arm64, or win32." >&2
+		exit 2
+		;;
+esac
+
+src="$repo_root/app/staging/Citate_$build_arch"
+
 if [[ ! -x "$src/citate.exe" ]]; then
 	echo "Could not find Windows Citate build at $src/citate.exe" >&2
-	echo "Build it first, then rerun this script." >&2
+	echo "Build the $build_arch app first, then rerun this script." >&2
 	exit 1
 fi
 
@@ -219,6 +246,7 @@ fi
 echo "Using Linux Citate data directory source: $data_dir"
 echo "Using Windows source path: $source_data_dir_win"
 echo "Using Windows data mode: ${data_mode,,}"
+echo "Using Windows application architecture: $build_arch"
 
 ps_script="$(mktemp --suffix=.ps1)"
 trap 'rm -f "$ps_script"' EXIT
@@ -228,6 +256,8 @@ param(
 	[string] $Source,
 	[Parameter(Mandatory = $true)]
 	[string] $SourceDataDir,
+	[ValidateSet("win-x64", "win-arm64", "win32")]
+	[string] $BuildArch = "win-x64",
 	[string] $WinProfileDir = "",
 	[string] $WinDataDir = "",
 	[ValidateSet("native", "auto", "link", "mirror")]
@@ -239,7 +269,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $src = $Source
-$dst = Join-Path $env:LOCALAPPDATA 'Citate\Citate_win-x64'
+$dst = Join-Path $env:LOCALAPPDATA "Citate\Citate_$BuildArch"
 $citateExe = Join-Path $dst 'citate.exe'
 $profile = $WinProfileDir
 if ([string]::IsNullOrWhiteSpace($profile)) {
@@ -426,15 +456,22 @@ function Get-CitateProcess {
 		Where-Object { $_.ExecutablePath -ieq $citateExe }
 }
 
+function Get-ManagedCitateProcess {
+	$managedBundles = Join-Path $env:LOCALAPPDATA 'Citate\Citate_*'
+	Get-CimInstance Win32_Process -Filter "Name = 'citate.exe'" |
+		Where-Object { $_.ExecutablePath -like "$managedBundles\citate.exe" }
+}
+
 function Write-UserPrefString([string] $path, [string] $pref, [string] $value) {
 	$jsonValue = $value | ConvertTo-Json -Compress
 	Add-Content -Path $path -Encoding UTF8 -Value ('user_pref("' + $pref + '", ' + $jsonValue + ');')
 }
 
 New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
-$running = Get-CitateProcess
+$running = Get-ManagedCitateProcess
 if ($running) {
-	throw "A Citate Windows process is still running from $citateExe. Close it and rerun."
+	$runningPaths = ($running | Select-Object -ExpandProperty ExecutablePath) -join ', '
+	throw "A managed Citate Windows process is still running: $runningPaths. Close it and rerun."
 }
 New-Item -ItemType Directory -Force $profile | Out-Null
 $userJs = Join-Path $profile 'user.js'
@@ -501,7 +538,7 @@ else {
 POWERSHELL
 
 ps_script_win="$(wslpath -w "$ps_script")"
-ps_args=(-NoProfile -ExecutionPolicy Bypass -File "$ps_script_win" -Source "$src_win" -SourceDataDir "$source_data_dir_win" -DataMode "${data_mode,,}")
+ps_args=(-NoProfile -ExecutionPolicy Bypass -File "$ps_script_win" -Source "$src_win" -SourceDataDir "$source_data_dir_win" -BuildArch "$build_arch" -DataMode "${data_mode,,}")
 if [[ -n "$win_profile_dir" ]]; then
 	ps_args+=(-WinProfileDir "$win_profile_dir")
 fi

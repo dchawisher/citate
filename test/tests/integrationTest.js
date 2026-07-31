@@ -851,6 +851,7 @@ describe("Zotero.Integration", function () {
 						fieldType: "Field",
 						automaticJournalAbbreviations: true,
 						tableOfAuthoritiesEnabled: true,
+						useSmallCaps: true,
 						smallCapsStyleName: "LegalCaps"
 					}
 				});
@@ -877,6 +878,32 @@ describe("Zotero.Integration", function () {
 				assert.isTrue(doc.fields[0].toaMarks.every(mark => !!mark.shortCitation));
 				assert.isTrue(doc.fields[0].toaMarks.every(mark => mark.longCitation.includes('{\\rtf')));
 				assert.equal(doc.fields[0].toaSmallCapsStyleName, "LegalCaps");
+			});
+
+			it('should not pass a small-caps style for Table of Authorities marks when small caps are disabled', async function () {
+				var docID = this.test.fullTitle();
+				await initDoc(docID, {
+					prefs: {
+						noteType: 0,
+						fieldType: "Field",
+						automaticJournalAbbreviations: true,
+						tableOfAuthoritiesEnabled: true,
+						smallCapsStyleName: "LegalCaps"
+					}
+				});
+				var doc = applications[docID].doc;
+				let caseItem = await createDataObject('item', {
+					libraryID: Zotero.Libraries.userLibraryID,
+					itemType: 'case',
+					title: 'No Caps v. Default',
+					date: '2024'
+				});
+
+				setAddEditItems(caseItem);
+				await execCommand('addEditCitation', docID);
+
+				assert.lengthOf(doc.fields[0].toaMarks, 1);
+				assert.equal(doc.fields[0].toaSmallCapsStyleName, "");
 			});
 
 			it('should use non-ibid subsequent case cites for Table of Authorities short forms', async function () {
@@ -990,6 +1017,7 @@ describe("Zotero.Integration", function () {
 						fieldType: "Field",
 						automaticJournalAbbreviations: true,
 						tableOfAuthoritiesEnabled: true,
+						useSmallCaps: true,
 						smallCapsStyleName: "OldCaps"
 					}
 				});
@@ -1012,6 +1040,7 @@ describe("Zotero.Integration", function () {
 					fieldType: 'Field',
 					automaticJournalAbbreviations: true,
 					useEndnotes: 0,
+					useSmallCaps: true,
 					smallCapsStyleName: 'DocCaps',
 					tableOfAuthoritiesEnabled: false
 				};
@@ -1933,6 +1962,28 @@ describe("Zotero.Integration", function () {
 			var processedData = new Zotero.Integration.DocumentData(data.serialize());
 
 			assert.strictEqual(processedData.prefs.smallCapsStyleName, "");
+		});
+
+		it('should persist a disabled use-small-caps preference in XML document data', function () {
+			var data = new Zotero.Integration.DocumentData();
+			data.sessionID = "owl-sesh";
+			data.zoteroVersion = Zotero.version;
+			data.dataVersion = 3;
+			data.style = {
+				styleID,
+				locale: 'en-US',
+				hasBibliography: false,
+				bibliographyStyleHasBeenSet: true
+			};
+			data.prefs = {
+				noteType: 1,
+				fieldType: "Field",
+				useSmallCaps: false
+			};
+
+			var processedData = new Zotero.Integration.DocumentData(data.serialize());
+
+			assert.strictEqual(processedData.prefs.useSmallCaps, false);
 		});
 
 		it('should persist document authority data in XML document data', function () {

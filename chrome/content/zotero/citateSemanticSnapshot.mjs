@@ -28,6 +28,11 @@
 // in docs/semantic-snapshots.md.
 
 const SEMANTIC_SNAPSHOT_CSS_ID = "citate-semantic-snapshot-css";
+const SEMANTIC_SNAPSHOT_CSS_VERSION = "1";
+const SEMANTIC_SNAPSHOT_BLOCK_METADATA_VERSION = "1";
+const SEMANTIC_SNAPSHOT_BLOCK_SELECTOR = [
+	"h1", "h2", "h3", "h4", "h5", "h6", "p", "blockquote", "li", ".footnote"
+].join(", ");
 
 // `citate-semantic-snapshot` is the current marker. `westlaw-snapshot` and
 // `juris-lit-semantic-snapshot` are markers from older saved snapshots that
@@ -46,9 +51,9 @@ const NESTING_LEVEL_RULES = Array.from({ length: 12 }, (_, i) => {
 }).join("\n");
 
 // The canonical semantic snapshot stylesheet. It is embedded into saved
-// semantic snapshot files so they are portable, and re-injected (replacing any
-// embedded copy) whenever the reader or the reading-pane preview renders a
-// semantic snapshot or a note, so old files always pick up current styling.
+// semantic snapshot files so they are portable, and checked whenever the reader
+// or reading-pane preview renders one. Current copies stay in place; legacy
+// copies are updated in memory so old files pick up current styling.
 const SEMANTIC_SNAPSHOT_CSS = `
 html:has(> ${BODY}) {
 	background: #faf6ee;
@@ -224,10 +229,10 @@ const ANY_INDICATOR_SELECTOR = `${PAGE_INDICATOR_SELECTOR}, .footnoteNumber`;
 const ELEMENT_NODE = 1; // Node.ELEMENT_NODE
 const TEXT_NODE = 3; // Node.TEXT_NODE
 const SHOW_TEXT = 0x4; // NodeFilter.SHOW_TEXT
-const DOCUMENT_POSITION_PRECEDING = 0x2; // Node.DOCUMENT_POSITION_PRECEDING
 
 export const CitateSemanticSnapshot = {
 	CSS_ID: SEMANTIC_SNAPSHOT_CSS_ID,
+	CSS_VERSION: SEMANTIC_SNAPSHOT_CSS_VERSION,
 
 	BODY_CLASSES: SEMANTIC_SNAPSHOT_BODY_CLASSES,
 
@@ -253,19 +258,110 @@ export const CitateSemanticSnapshot = {
 	},
 
 	/**
-	 * Replace (or append) the canonical stylesheet in a document
+	 * Update (or append) the canonical stylesheet in a document. Return false
+	 * when the embedded copy is already current so callers can avoid a needless
+	 * restyle and layout pass.
 	 *
 	 * @param {Document} doc
 	 */
 	applyCSS(doc) {
 		if (!doc?.head) {
-			return;
+			return false;
 		}
-		doc.getElementById(SEMANTIC_SNAPSHOT_CSS_ID)?.remove();
-		let style = doc.createElement("style");
-		style.id = SEMANTIC_SNAPSHOT_CSS_ID;
+		let style = doc.getElementById(SEMANTIC_SNAPSHOT_CSS_ID);
+		if (style?.textContent === SEMANTIC_SNAPSHOT_CSS) {
+			style.setAttribute("data-citate-css-version", SEMANTIC_SNAPSHOT_CSS_VERSION);
+			return false;
+		}
+		if (!style) {
+			style = doc.createElement("style");
+			style.id = SEMANTIC_SNAPSHOT_CSS_ID;
+			doc.head.appendChild(style);
+		}
+		style.setAttribute("data-citate-css-version", SEMANTIC_SNAPSHOT_CSS_VERSION);
 		style.textContent = SEMANTIC_SNAPSHOT_CSS;
-		doc.head.appendChild(style);
+		return true;
+	},
+
+	/**
+	 * Add a compact, presentation-independent block index to semantic snapshot
+	 * documents. Condensed previews and annotation-gated search can then walk
+	 * blocks in document order and compare indentation without querying computed
+	 * styles for every candidate. Older snapshots are annotated in memory when
+	 * opened, while new snapshots persist this metadata in their saved HTML.
+	 *
+	 * @param {Document} doc
+	 * @return {Boolean} Whether metadata was added or refreshed
+	 */
+	applyBlockMetadata(doc) {
+		let body = doc?.body;
+		if (!this.isSemanticSnapshotBody(body)) {
+			return false;
+		}
+		if (body.getAttribute("data-citate-block-metadata-version")
+				=== SEMANTIC_SNAPSHOT_BLOCK_METADATA_VERSION) {
+			return false;
+		}
+
+		let documentRoot = body.querySelector(":scope > .document");
+		if (!documentRoot) {
+			return false;
+		}
+		let blocks = Array.from(documentRoot.querySelectorAll(SEMANTIC_SNAPSHOT_BLOCK_SELECTOR))
+			.filter(block => !block.closest(".documentHeader"));
+		for (let [index, block] of blocks.entries()) {
+			let level = parseInt(
+				block.getAttribute("data-citate-nesting-level")
+					|| block.getAttribute("data-juris-lit-nesting-level")
+					|| ""
+			);
+			if (!Number.isFinite(level) || level <= 0) {
+				level = 0;
+				for (let className of block.classList) {
+					let match = /^nestingLevel-(\d+)$/.exec(className);
+					if (match) {
+						level = parseInt(match[1]);
+						break;
+					}
+				}
+			}
+
+			let listDepth = 0;
+			for (let parent = block.parentElement; parent && parent !== body; parent = parent.parentElement) {
+				if (parent.tagName === "UL" || parent.tagName === "OL") {
+					listDepth++;
+				}
+			}
+			block.setAttribute("data-citate-block-index", String(index));
+			block.setAttribute("data-citate-block-indent", String(listDepth * 24 + level * 20));
+		}
+		body.setAttribute(
+			"data-citate-block-metadata-version",
+			SEMANTIC_SNAPSHOT_BLOCK_METADATA_VERSION
+		);
+		return true;
+	},
+
+	/**
+	 * Keep indexed container blocks around retained nested blocks. Otherwise a
+	 * highlighted paragraph inside a footnote/blockquote/list item can be kept
+	 * while its independently indexed ancestor is hidden, making the retained
+	 * content invisible.
+	 *
+	 * @param {Set<Element>} keptBlocks
+	 * @param {Element[]} blocks
+	 * @return {Set<Element>}
+	 */
+	addContainingBlockAncestors(keptBlocks, blocks) {
+		let blockSet = new Set(blocks);
+		for (let block of Array.from(keptBlocks)) {
+			for (let parent = block?.parentElement; parent; parent = parent.parentElement) {
+				if (blockSet.has(parent)) {
+					keptBlocks.add(parent);
+				}
+			}
+		}
+		return keptBlocks;
 	},
 
 	/**
@@ -286,6 +382,7 @@ export const CitateSemanticSnapshot = {
 				return snapshotContent;
 			}
 			this.applyCSS(doc);
+			this.applyBlockMetadata(doc);
 			return "<!DOCTYPE html>\n" + doc.documentElement.outerHTML;
 		}
 		catch (e) {
@@ -297,8 +394,8 @@ export const CitateSemanticSnapshot = {
 	/**
 	 * Derive an annotation page label from the locator indicators in a
 	 * semantic snapshot: the footnote number when the annotation sits inside
-	 * a footnote (e.g. "n.5"), otherwise the page-number indicator governing
-	 * the first annotated character (e.g. "412").
+	 * a footnote (e.g. "n.5"), otherwise the page-number indicator or range
+	 * governing the annotated text (e.g. "412" or "412–414").
 	 *
 	 * @param {Document} doc - Semantic snapshot document
 	 * @param {Object} position - WADM annotation position: a CssSelector,
@@ -313,22 +410,39 @@ export const CitateSemanticSnapshot = {
 			}
 			let target = null;
 			let textStart = null;
+			let textEnd = null;
 			if (position.type === "CssSelector" && position.value) {
 				target = doc.querySelector(position.value);
 				if (position.refinedBy?.type === "TextPositionSelector") {
 					textStart = position.refinedBy.start;
+					textEnd = position.refinedBy.end;
 				}
 			}
 			else if (position.type === "TextPositionSelector") {
 				target = doc.body;
 				textStart = position.start;
+				textEnd = position.end;
 			}
 			if (!target) {
 				return "";
 			}
 			let start = this._annotationStartPoint(doc, target, textStart);
-			let point = this._firstAnnotatedContentPoint(doc, target, start) || start;
-			return this._footnoteLabelForPoint(point) || this._governingPageLabel(doc, point);
+			let startPoint = this._firstAnnotatedContentPoint(doc, target, start) || start;
+			let footnoteLabel = this._footnoteLabelForPoint(startPoint);
+			if (footnoteLabel) {
+				return footnoteLabel;
+			}
+			let end = this._annotationStartPoint(doc, target, textEnd);
+			let endPoint = this._lastAnnotatedContentPoint(doc, target, end) || end;
+			let startIndicator = this._governingPageIndicator(doc, startPoint);
+			let pageSeries = startIndicator ? this._pageIndicatorSeries(startIndicator) : null;
+			let endIndicator = this._governingPageIndicator(doc, endPoint, pageSeries);
+			let startLabel = this._cleanIndicatorLabel(startIndicator?.textContent);
+			let endLabel = this._cleanIndicatorLabel(endIndicator?.textContent);
+			if (startLabel && endLabel && startLabel !== endLabel) {
+				return `${startLabel}–${endLabel}`;
+			}
+			return startLabel || endLabel;
 		}
 		catch (e) {
 			globalThis.Zotero?.debug?.(`Failed to derive semantic snapshot page label: ${e}`, 2);
@@ -396,6 +510,48 @@ export const CitateSemanticSnapshot = {
 		return null;
 	},
 
+	/**
+	 * Find the last non-whitespace annotated character that isn't part of a
+	 * locator indicator, stopping at the annotation's end point.
+	 */
+	_lastAnnotatedContentPoint(doc, target, end) {
+		let restrictEnd = end.node.nodeType === TEXT_NODE;
+		let point = null;
+		for (let node of this._annotationTextNodes(target)) {
+			let atEnd = restrictEnd && node === end.node;
+			let text = node.nodeValue || "";
+			let limit = atEnd ? Math.min(end.offset, text.length) : text.length;
+			if (!node.parentElement?.closest(ANY_INDICATOR_SELECTOR)) {
+				for (let i = limit - 1; i >= 0; i--) {
+					if (!/\s/.test(text[i])) {
+						point = { node, offset: i };
+						break;
+					}
+				}
+			}
+			if (atEnd) {
+				break;
+			}
+		}
+		return point;
+	},
+
+	_annotationTextNodes(target) {
+		let nodes = [];
+		let visit = node => {
+			for (let child of node.childNodes || []) {
+				if (child.nodeType === TEXT_NODE) {
+					nodes.push(child);
+				}
+				else {
+					visit(child);
+				}
+			}
+		};
+		visit(target);
+		return nodes;
+	},
+
 	_footnoteLabelForPoint(point) {
 		let elem = point.node.nodeType === ELEMENT_NODE ? point.node : point.node.parentElement;
 		let footnote = elem?.closest?.(".footnote");
@@ -411,19 +567,31 @@ export const CitateSemanticSnapshot = {
 	 * The page indicator governing a point is the last one preceding it in
 	 * document order
 	 */
-	_governingPageLabel(doc, point) {
+	_governingPageIndicator(doc, point, pageSeries = null) {
 		let governing = null;
-		for (let indicator of doc.querySelectorAll(PAGE_INDICATOR_SELECTOR)) {
-			if (indicator.contains(point.node)) {
-				continue;
+		let visit = node => {
+			if (node === point.node) {
+				return true;
 			}
-			if (!(point.node.compareDocumentPosition(indicator) & DOCUMENT_POSITION_PRECEDING)) {
-				// querySelectorAll is in document order; nothing later precedes
-				break;
+			if (node.nodeType === ELEMENT_NODE
+					&& node.matches?.(PAGE_INDICATOR_SELECTOR)
+					&& (pageSeries === null || this._pageIndicatorSeries(node) === pageSeries)) {
+				governing = node;
 			}
-			governing = indicator;
-		}
-		return governing ? this._cleanIndicatorLabel(governing.textContent) : "";
+			for (let child of node.childNodes || []) {
+				if (visit(child)) {
+					return true;
+				}
+			}
+			return false;
+		};
+		visit(doc.body);
+		return governing;
+	},
+
+	_pageIndicatorSeries(indicator) {
+		let stars = (indicator?.textContent || "").match(/\[(\*+)/);
+		return `stars:${stars ? stars[1].length : 0}`;
 	},
 
 	_cleanIndicatorLabel(text) {

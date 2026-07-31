@@ -516,7 +516,7 @@ var Zotero_File_Interface = new function () {
 		translation.setString(str);
 	
 		try {
-			if (!ZoteroPane.collectionsView.editable) {
+			if (!ZoteroPane.canEdit()) {
 				await ZoteroPane.collectionsView.selectLibrary();
 			}
 		} catch(e) {}

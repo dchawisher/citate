@@ -34,6 +34,9 @@ const SEMANTIC_BODY = CitateSemanticSnapshot.BODY_SELECTOR;
 // Blocks carrying one of these attributes stay visible in condensed previews
 const CONDENSED_HEAD_SELECTOR = '[data-citate-condensed-head], [data-juris-lit-condensed-head]';
 const NEVER_COLLAPSE_SELECTOR = '[data-citate-never-collapse], [data-juris-lit-never-collapse]';
+const SNAPSHOT_PREVIEW_CSS_ID = 'citate-reader-preview-css';
+const SEMANTIC_SNAPSHOT_SOURCE_CACHE_LIMIT = 15;
+const SEMANTIC_SNAPSHOT_DETECTION_BYTES = 64 * 1024;
 
 const ZipReader = Components.Constructor(
 	"@mozilla.org/libjar/zip-reader;1",
@@ -54,6 +57,7 @@ const READ_ALOUD_VOICE_DEFAULTS_PATH = PathUtils.join(Zotero.Profile.dir, 'readA
 // The Fluent strings passed to every reader instance are identical for a given
 // locale list, so read them from disk only once per locale configuration
 var _ftlCache = null;
+var _semanticSnapshotSourceCache = new Map();
 function getReaderFTL() {
 	// Reverse app locales so primary overrides fallbacks
 	let locales = Services.locale.appLocalesAsBCP47.reverse();
@@ -211,7 +215,10 @@ class ReaderInstance {
 		let statePromise = state
 			? Promise.resolve(state)
 			: syncedSettingsPromise.then(() => this._getState());
-		let readAloudEnabledVoicesPromise = this._getReadAloudEnabledVoices();
+		let enableReadAloud = Zotero.Prefs.get('reader.enableReadAloud');
+		let readAloudEnabledVoicesPromise = enableReadAloud
+			? this._getReadAloudEnabledVoices()
+			: Promise.resolve({});
 
 		let data = await dataPromise;
 		if (openTiming) {
@@ -288,10 +295,12 @@ class ReaderInstance {
 			autoDisableTextTool: Zotero.Prefs.get('reader.autoDisableTool.text'),
 			autoDisableImageTool: Zotero.Prefs.get('reader.autoDisableTool.image'),
 			sidebarView: Zotero.Prefs.get('reader.lastSidebarTab'),
-			enableReadAloud: true,
-			readAloudVoices: this._getReadAloudVoices(),
+			enableReadAloud,
+			readAloudVoices: enableReadAloud ? this._getReadAloudVoices() : {},
 			readAloudEnabledVoices: readAloudEnabledVoices,
-			readAloudRemoteInterface: this._getReadAloudRemoteInterface(this._iframeWindow),
+			readAloudRemoteInterface: enableReadAloud
+				? this._getReadAloudRemoteInterface(this._iframeWindow)
+				: null,
 			loggedIn: Zotero.Sync.Runner.enabled,
 			onOpenContextMenu: () => {
 				// Functions can only be passed over wrappedJSObject (we call back onClick for context menu items)
@@ -692,12 +701,12 @@ class ReaderInstance {
 
 		this._resolveInitPromise();
 		if (this._type === 'snapshot') {
-			this._applySemanticSnapshotCSS();
+			await this._applySemanticSnapshotCSS();
 		}
 		// Set title once again, because `ReaderWindow` isn't loaded the first time
 		this.updateTitle();
 
-		if (Zotero.isBetaBuild || Zotero.isDevBuild || Zotero.isSourceBuild) {
+		if (enableReadAloud && (Zotero.isBetaBuild || Zotero.isDevBuild || Zotero.isSourceBuild)) {
 			this._showReadAloudGuidance();
 		}
 
@@ -734,22 +743,73 @@ class ReaderInstance {
 	<div class="document">${item.getNote()}</div>
 </body>
 </html>`,
+				semanticSnapshot: true,
+				...this._getSnapshotInitialData({ item, semanticSnapshot: true }),
 			};
 		}
 		let path = await item.getFilePathAsync();
 		// Check file size, otherwise we get uncatchable error:
 		// JavaScript error: resource://gre/modules/osfile/osfile_native.jsm, line 60: RangeError: invalid array length
 		// See more https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Errors/Invalid_array_length
-		let fileSize = (await OS.File.stat(path)).size;
+		let fileInfo = await OS.File.stat(path);
+		let fileSize = fileInfo.size;
 		if (fileSize > ARRAYBUFFER_MAX_LENGTH) {
 			throw new Error(`The file "${path}" is too large`);
 		}
+		let url = `zotero://attachment/${Zotero.API.getLibraryPrefix(item.libraryID)}/items/${item.key}/`;
+		let importedFromURL = this._item.attachmentLinkMode === Zotero.Attachments.LINK_MODE_IMPORTED_URL
+			? this._item.getField('url')
+			: undefined;
+
+		// Citate semantic snapshots are controlled, self-contained HTML. Keep a
+		// small file-versioned source cache so revisiting one can skip both disk
+		// I/O and the stock reader's temporary DOM parse/serialize pass.
+		if (this._type === 'snapshot') {
+			let modified = fileInfo.lastModificationDate?.getTime?.() || 0;
+			let cached = _semanticSnapshotSourceCache.get(path);
+			let srcDoc;
+			if (cached?.size === fileSize && cached.modified === modified) {
+				srcDoc = cached.srcDoc;
+				_semanticSnapshotSourceCache.delete(path);
+				_semanticSnapshotSourceCache.set(path, cached);
+			}
+			else {
+				_semanticSnapshotSourceCache.delete(path);
+				let sample = await Zotero.File.getContentsAsync(
+					path,
+					'utf-8',
+					SEMANTIC_SNAPSHOT_DETECTION_BYTES
+				);
+				if (CitateSemanticSnapshot.isSemanticSnapshotHTML(sample)) {
+					srcDoc = fileSize <= SEMANTIC_SNAPSHOT_DETECTION_BYTES
+						? sample
+						: await Zotero.File.getContentsAsync(path, 'utf-8');
+					_semanticSnapshotSourceCache.set(path, { size: fileSize, modified, srcDoc });
+					while (_semanticSnapshotSourceCache.size > SEMANTIC_SNAPSHOT_SOURCE_CACHE_LIMIT) {
+						_semanticSnapshotSourceCache.delete(_semanticSnapshotSourceCache.keys().next().value);
+					}
+				}
+			}
+			if (srcDoc) {
+				return {
+					srcDoc,
+					url,
+					importedFromURL,
+					semanticSnapshot: true,
+					...this._getSnapshotInitialData({ item, semanticSnapshot: true }),
+				};
+			}
+		}
+
 		return {
-			url: `zotero://attachment/${Zotero.API.getLibraryPrefix(item.libraryID)}/items/${item.key}/`,
-			importedFromURL: this._item.attachmentLinkMode === Zotero.Attachments.LINK_MODE_IMPORTED_URL
-				? this._item.getField('url')
-				: undefined,
+			url,
+			importedFromURL,
+			...this._getSnapshotInitialData({ item, semanticSnapshot: false }),
 		};
+	}
+
+	_getSnapshotInitialData(_options) {
+		return {};
 	}
 
 	uninit() {
@@ -1243,6 +1303,9 @@ class ReaderInstance {
 	};
 	
 	_handleReadAloudVoicesPrefChange = () => {
+		if (!Zotero.Prefs.get('reader.enableReadAloud')) {
+			return;
+		}
 		this._internalReader.setReadAloudVoices(Cu.cloneInto(this._getReadAloudVoices(), this._iframeWindow));
 	};
 
@@ -1587,10 +1650,22 @@ class ReaderInstance {
 	}
 
 	_setSemanticSnapshotFontSize(doc) {
-		doc?.documentElement?.style.setProperty(
-			'--citate-note-font-size',
-			this._getSemanticSnapshotNoteFontSize()
-		);
+		let root = doc?.documentElement;
+		if (!root) {
+			return false;
+		}
+		let fontSize = this._getSemanticSnapshotNoteFontSize();
+		let previewStyle = doc.getElementById(SNAPSHOT_PREVIEW_CSS_ID);
+		if (previewStyle?.textContent.includes(`--citate-note-font-size: ${fontSize}`)
+				|| root.style.getPropertyValue('--citate-note-font-size').trim() === fontSize) {
+			return false;
+		}
+		if (doc.defaultView?.getComputedStyle(root)
+				.getPropertyValue('--citate-note-font-size').trim() === fontSize) {
+			return false;
+		}
+		root.style.setProperty('--citate-note-font-size', fontSize);
+		return true;
 	}
 
 	_getSemanticSnapshotNoteFontSize() {
@@ -1634,8 +1709,10 @@ class ReaderInstance {
 			await this._internalReader._primaryView.initializedPromise;
 			let doc = this._internalReader._primaryView._iframeWindow.document;
 			this._setSemanticSnapshotFontSize(doc);
-			// Replace any embedded copy so old saved snapshots pick up current styling
+			// Update legacy copies, but leave current embedded CSS untouched so an
+			// already-laid-out snapshot does not pay another restyle.
 			CitateSemanticSnapshot.applyCSS(doc);
+			CitateSemanticSnapshot.applyBlockMetadata(doc);
 		}
 		catch (e) {
 			Zotero.debug(`Failed to apply semantic snapshot CSS: ${e}`);
@@ -2586,6 +2663,23 @@ class ReaderPreview extends ReaderInstance {
 		this._wrapConsole();
 	}
 
+	_getSnapshotInitialData({ item, semanticSnapshot }) {
+		let initialCSS = ReaderPreview.CSS[item.isNote() ? 'note' : 'snapshot'];
+		if (semanticSnapshot) {
+			initialCSS = `:root { --citate-note-font-size: ${this._getSemanticSnapshotNoteFontSize()}; }\n`
+				+ initialCSS;
+		}
+		return {
+			initialCSS,
+			initialCSSID: SNAPSHOT_PREVIEW_CSS_ID,
+			initialRootClass: item.isNote()
+				? undefined
+				: semanticSnapshot
+					? 'citate-semantic-snapshot-preview'
+					: 'citate-generic-snapshot-preview',
+		};
+	}
+
 	async _open({ state, location, secondViewState }) {
 		let success;
 		try {
@@ -2621,10 +2715,14 @@ class ReaderPreview extends ReaderInstance {
 
 			this._injectCSS(
 				win.document,
-				ReaderPreview.CSS[this._item.isNote() ? "note" : this._type]
+				ReaderPreview.CSS[this._item.isNote() ? "note" : this._type],
+				SNAPSHOT_PREVIEW_CSS_ID
 			);
 			if (this._type === "snapshot" && !this._item.isNote()) {
 				this._refreshSnapshotPreviewMode(win);
+			}
+			else if (this._type === "snapshot") {
+				this._finishSnapshotPreviewLayout();
 			}
 
 			return success;
@@ -2779,11 +2877,15 @@ class ReaderPreview extends ReaderInstance {
 			docSignature = this._getSnapshotDocumentSignature(win);
 			this._injectCSS(
 				win.document,
-				ReaderPreview.CSS[this._item.isNote() ? "note" : this._type]
+				ReaderPreview.CSS[this._item.isNote() ? "note" : this._type],
+				SNAPSHOT_PREVIEW_CSS_ID
 			);
 			if (!this._item.isNote()) {
 				this._attachSnapshotPreviewHandlers(win);
 				this._refreshSnapshotPreviewMode(win);
+			}
+			else {
+				this._finishSnapshotPreviewLayout();
 			}
 			timings.semantic = Date.now() - semanticStarted;
 			success = true;
@@ -3149,11 +3251,21 @@ class ReaderPreview extends ReaderInstance {
 			this._applySnapshotPreviewMode(win);
 		}
 		this.updateSnapshotAttr();
-		this._internalReader?._primaryView?._handleViewUpdate(false);
+		this._finishSnapshotPreviewLayout();
 		if (started && this._isSemanticSnapshotDocument(win.document)) {
 			let message = `Citate semantic snapshot preview refresh took ${Date.now() - started}ms`;
 			Zotero.debug(message, 5);
 			Zotero.CitatePerfLog?.write(message);
+		}
+	}
+
+	_finishSnapshotPreviewLayout() {
+		let view = this._internalReader?._primaryView;
+		if (view?.finishInitialLayout) {
+			view.finishInitialLayout();
+		}
+		else {
+			view?._handleViewUpdate(false);
 		}
 	}
 
@@ -3198,6 +3310,7 @@ class ReaderPreview extends ReaderInstance {
 			}
 			keptBlocks.add(this._snapshotCondensedBlock(head));
 		}
+		CitateSemanticSnapshot.addContainingBlockAncestors(keptBlocks, blocks);
 
 		if (!blocks.length || blocks.every(block => keptBlocks.has(block))) {
 			return;
@@ -3297,11 +3410,16 @@ class ReaderPreview extends ReaderInstance {
 			return this._snapshotPreviewCondensedBlocks;
 		}
 
-		this._snapshotPreviewCondensedBlocks = Array.from(doc.querySelectorAll(
-			['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'blockquote', 'li', '.footnote']
-				.map(selector => `${SEMANTIC_BODY} > .document ${selector}`)
-				.join(', ')
-		)).filter(block => !block.closest('.documentHeader, .citate-snapshot-omission'));
+		let indexedBlocks = Array.from(doc.querySelectorAll(
+			`${SEMANTIC_BODY} > .document [data-citate-block-index]`
+		));
+		this._snapshotPreviewCondensedBlocks = indexedBlocks.length
+			? indexedBlocks
+			: Array.from(doc.querySelectorAll(
+				['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'blockquote', 'li', '.footnote']
+					.map(selector => `${SEMANTIC_BODY} > .document ${selector}`)
+					.join(', ')
+			)).filter(block => !block.closest('.documentHeader, .citate-snapshot-omission'));
 		this._snapshotPreviewCondensedBlocksDocument = doc;
 		return this._snapshotPreviewCondensedBlocks;
 	}
@@ -3341,6 +3459,10 @@ class ReaderPreview extends ReaderInstance {
 	}
 
 	_snapshotBlockIndent(block) {
+		let precomputed = parseInt(block.getAttribute?.('data-citate-block-indent') || '');
+		if (Number.isFinite(precomputed)) {
+			return precomputed;
+		}
 		let win = block.ownerDocument?.defaultView;
 		let style = win?.getComputedStyle(block);
 		let semanticPadding = this._snapshotSemanticNestingIndent(block);

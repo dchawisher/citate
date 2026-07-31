@@ -95,7 +95,14 @@ compatibility are documented in `docs/semantic-snapshots.md`. The Westlaw
 translator is the reference producer: it builds cleaned schema HTML with
 imported Zotero annotations and quieter generated page prefixes, and embeds no
 stylesheet — Zotero core embeds its canonical semantic snapshot CSS when the
-snapshot is saved and re-injects it at render time.
+snapshot is saved and updates it at render time only when the embedded copy is
+missing or obsolete.
+
+Westlaw may split one source highlight into several `co_hl` spans around linked
+citations or other inline markup. Snapshot cleaning rejoins fragments with the
+same `data-annotationid` (falling back to `co_selection_*`) before emitting
+annotation metadata, so removing delivery-only markup does not create multiple
+Citate annotations.
 
 New snapshots mark the body with `citate-semantic-snapshot`; older
 `westlaw-snapshot` and `juris-lit-semantic-snapshot` bodies are still treated
@@ -107,6 +114,11 @@ opinions when Westlaw exposes star-page markers.
 
 Westlaw schema mapping highlights:
 
+- Older reported cases may place the official facts and procedural history in
+  a `co_remarksBlock` before the opinion rather than inside an
+  `x_opinionBody`. Pre-opinion remarks are emitted first as an untinted
+  `section.subdocument.background` headed "Background"; synopsis, headnote,
+  attorney, and post-opinion delivery blocks remain excluded.
 - Case opinions are `section.subdocument.opinion` with kind classes plus
   schema tones: dissents map to `tone-red`, concurrences to `tone-blue`,
   separate opinions to `tone-orange`. Opinion bylines are

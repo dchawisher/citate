@@ -1984,11 +1984,10 @@ var ZoteroPane = new function () {
 	/**
 	 * The collection tree row the items view is showing: the synthetic
 	 * workspace row when one is selected in the Workspaces pane, otherwise the
-	 * collection tree's selected row. Prefer this over getCollectionTreeRow()
-	 * for anything that acts on "the current view".
+	 * collection tree's selected row.
 	 */
 	this.getActiveCollectionTreeRow = function () {
-		return this._workspaceCollectionTreeRow || this.getCollectionTreeRow();
+		return this._workspaceCollectionTreeRow || this._getCollectionTreeSelectionRow();
 	};
 
 	this.selectWorkspaceCollection = async function (collectionID) {
@@ -2001,6 +2000,23 @@ var ZoteroPane = new function () {
 		this._workspaceCollectionTreeRow = collectionTreeRow;
 		if (!collectionTreeRow) {
 			return;
+		}
+
+		// The Workspaces pane and collection tree are two selectors for the
+		// same item view. Clear the collection tree's stale visual selection
+		// without firing its selection handler, which would immediately replace
+		// the workspace row we are about to show.
+		let selection = this.collectionsView?.selection;
+		if (selection?.count) {
+			let selectEventsSuppressed = selection.selectEventsSuppressed;
+			selection.setSelectEventsSuppressed(true, false);
+			try {
+				selection.clearSelection();
+			}
+			finally {
+				selection.setSelectEventsSuppressed(selectEventsSuppressed, false);
+			}
+			this.collectionsView.tree?.invalidate();
 		}
 
 		Zotero_Tabs.rename('zotero-pane', collectionTreeRow.getName());
@@ -2051,7 +2067,7 @@ var ZoteroPane = new function () {
 	};
 	
 	this.onCollectionSelected = Zotero.serial(async function () {
-		var collectionTreeRow = this.getCollectionTreeRow();
+		var collectionTreeRow = this._getCollectionTreeSelectionRow();
 		if (!collectionTreeRow) {
 			Zotero.debug('ZoteroPane.onCollectionSelected: No selected collection found');
 			return;
@@ -2180,9 +2196,17 @@ var ZoteroPane = new function () {
 	};
 	
 	
-	this.getCollectionTreeRow = function () {
+	this._getCollectionTreeSelectionRow = function () {
 		return this.collectionsView && this.collectionsView.selection.count
 			&& this.collectionsView.getRow(this.collectionsView.selection.focused);
+	}
+
+	/**
+	 * The row whose contents are currently shown in the item tree, regardless
+	 * of whether it was selected in the Workspaces pane or collection tree.
+	 */
+	this.getCollectionTreeRow = function () {
+		return this.getActiveCollectionTreeRow();
 	}
 	
 	
@@ -2197,7 +2221,7 @@ var ZoteroPane = new function () {
 				Zotero.debug("Items view not available in itemSelected", 2);
 				return false;
 			}
-			let collectionTreeRow = this.getCollectionTreeRow();
+			let collectionTreeRow = this.getActiveCollectionTreeRow();
 			// I don't think this happens in normal usage, but it can happen during tests
 			if (!collectionTreeRow) {
 				return false;
@@ -2210,7 +2234,7 @@ var ZoteroPane = new function () {
 			this.itemPane.data = selectedItems;
 			this.itemPane.collectionTreeRow = collectionTreeRow;
 			this.itemPane.itemsView = this.itemsView;
-			this.itemPane.editable = this.collectionsView.editable;
+			this.itemPane.editable = collectionTreeRow.editable;
 			this.itemPane.updateItemPaneButtons(selectedItems);
 			
 			// Tab selection observer in standalone.js makes sure that
@@ -2375,12 +2399,13 @@ var ZoteroPane = new function () {
 		}
 		
 		var newItem;
+		let targetCollection = self.getSelectedCollection();
 		
 		await Zotero.DB.executeTransaction(async function () {
 			newItem = item.clone();
 			// If in a collection, add new item to it
-			if (self.getCollectionTreeRow().isCollection() && newItem.isTopLevelItem()) {
-				newItem.setCollections([self.getCollectionTreeRow().ref.id]);
+			if (targetCollection && newItem.isTopLevelItem()) {
+				newItem.setCollections([targetCollection.id]);
 			}
 			await newItem.save();
 			if (item.isNote() && Zotero.Libraries.get(newItem.libraryID).filesEditable) {
@@ -3429,22 +3454,33 @@ var ZoteroPane = new function () {
 	};
 	
 	this.getSelectedLibraryID = function () {
-		return this.collectionsView.getSelectedLibraryID();
+		let row = this.getActiveCollectionTreeRow();
+		return row?.ref?.libraryID;
 	}
 	
 	
 	function getSelectedCollection(asID) {
-		return this.collectionsView.getSelectedCollection(asID);
+		let row = this.getActiveCollectionTreeRow();
+		let collection = row?.isCollection() ? row.ref : null;
+		if (!collection && row?.isWorkspace()) {
+			let collectionID = Zotero.Workspaces.getDropTargetCollectionID(row.ref.id);
+			collection = collectionID ? Zotero.Collections.get(collectionID) : null;
+		}
+		if (collection) {
+			return asID ? collection.id : collection;
+		}
 	}
 	
 	
 	function getSelectedSavedSearch(asID) {
-		return this.collectionsView.getSelectedSearch(asID);
+		let row = this.getActiveCollectionTreeRow();
+		return row?.isSearch() ? (asID ? row.ref.id : row.ref) : false;
 	}
 	
 	
 	this.getSelectedGroup = function (asID) {
-		return this.collectionsView.getSelectedGroup(asID);
+		let row = this.getActiveCollectionTreeRow();
+		return row?.isGroup() ? (asID ? row.ref.id : row.ref) : false;
 	}
 	
 	
@@ -4936,8 +4972,11 @@ var ZoteroPane = new function () {
 		if (parentKey) {
 			item.parentKey = parentKey;
 		}
-		else if (this.getCollectionTreeRow().isCollection()) {
-			item.addToCollection(this.getCollectionTreeRow().ref.id);
+		else {
+			let targetCollection = this.getSelectedCollection();
+			if (targetCollection) {
+				item.addToCollection(targetCollection.id);
+			}
 		}
 		var itemID = await item.saveTx({
 			notifierData: {
@@ -5391,7 +5430,7 @@ var ZoteroPane = new function () {
 				}
 			}
 			else if (item.isNote()) {
-				if (!this.collectionsView.editable) {
+				if (!this.canEdit()) {
 					continue;
 				}
 				let openInWindow = event?.shiftKey || options.forceAlternateWindowBehavior;
@@ -5413,7 +5452,7 @@ var ZoteroPane = new function () {
 	this.viewAttachment = Zotero.serial(async function (itemIDs, event, noLocateOnMissing, extraData) {
 		// If view isn't editable, don't show Locate button, since the updated
 		// path couldn't be sent back up
-		if (!this.collectionsView.editable) {
+		if (!this.canEdit()) {
 			noLocateOnMissing = true;
 		}
 		

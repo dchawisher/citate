@@ -22,15 +22,31 @@ The repo has a builder/runner that rebuilds both Zotero and the WinWord DLL:
 ./tmp/rebuild-and-run-win-zotero.sh
 ```
 
+The default build is x64. Pass the application architecture as the second
+positional argument to build and run another architecture end-to-end:
+
+```sh
+./tmp/rebuild-and-run-win-zotero.sh Release ARM64
+./tmp/rebuild-and-run-win-zotero.sh Release Win32
+```
+
+The architecture selects both the native WinWord DLL and the matching Citate
+runtime. The staged directories are `app/staging/Citate_win-x64`,
+`app/staging/Citate_win-arm64`, and `app/staging/Citate_win32`. Do not combine
+a Citate runtime with a WinWord DLL built for another architecture. The first
+ARM64 app build may download the pinned ARM64 Gecko runtime. Building the
+ARM64 WinWord DLL requires the Visual Studio C++ ARM64 and MFC build tools plus
+a Windows SDK.
+
 Do not hand-edit generated binaries. Source/template changes should be made in
 the Windows integration submodule, then rebuilt through the normal pipeline.
 The runner does not install the Word template into Word. After rebuilding the
 staged Windows app, it copies the packaged submodule template
 `install/Citate.dotm` to
-`app/staging/Zotero_win-x64/integration/word-for-windows/Citate.dotm`, which is
-the path Citate's built-in Word template installer reads from. Use Citate's
-Word Processors "Reinstall" button, or the normal automatic installer path, to
-copy that template into Word's Startup folder.
+`app/staging/Citate_<architecture>/integration/word-for-windows/Citate.dotm`,
+which is the path Citate's built-in Word template installer reads from. Use
+Citate's Word Processors "Reinstall" button, or the normal automatic installer
+path, to copy that template into Word's Startup folder.
 
 Template-only edits can be rebuilt without running the full app build:
 
@@ -54,9 +70,17 @@ repo, but it is not a pure Linux compiler.
 The Windows launcher copies the staged Windows app bundle to native Windows
 storage before running it. Launching the app bundle through a symlink to the WSL
 tree can trigger Windows side-by-side loader failures before Citate starts. The
-launcher intentionally uses a native Windows profile at
-`%LOCALAPPDATA%\Citate\Profile`, because passing a WSL/UNC profile to Gecko
-can break Citate startup data-directory checks.
+architecture-specific bundles are copied to
+`%LOCALAPPDATA%\Citate\Citate_win-x64`,
+`%LOCALAPPDATA%\Citate\Citate_win-arm64`, or
+`%LOCALAPPDATA%\Citate\Citate_win32`. `run-win-zotero-local.sh` accepts
+`--arch x64|arm64|win32`; `CITATE_WIN_ARCH` provides the same selection when
+calling that launcher directly. The rebuild-and-run wrapper passes its selected
+architecture automatically. The launcher intentionally uses a native Windows
+profile at `%LOCALAPPDATA%\Citate\Profile`, because passing a WSL/UNC profile
+to Gecko can break Citate startup data-directory checks. The architectures
+share that profile and the selected data directory, so the launcher refuses to
+start while another managed x64, ARM64, or Win32 Citate process is running.
 
 The shared state is the Citate data directory, not the whole profile. The
 launcher resolves the Linux source data directory from the profile selected by

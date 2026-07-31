@@ -34,10 +34,13 @@ Zotero.Server.Connector = {
 		var editable = null;
 		
 		if (zp && zp.collectionsView) {
-			if (allowReadOnly || zp.collectionsView.editable && allowFilesReadOnly || zp.collectionsView.filesEditable) {
-				library = Zotero.Libraries.get(zp.getSelectedLibraryID());
+			let activeRow = zp.getActiveCollectionTreeRow();
+			if (activeRow && (allowReadOnly
+					|| activeRow.editable && allowFilesReadOnly
+					|| activeRow.filesEditable)) {
+				library = Zotero.Libraries.get(activeRow.ref.libraryID);
 				collection = zp.getSelectedCollection();
-				editable = zp.collectionsView.editable;
+				editable = activeRow.editable;
 			}
 			// If not editable, switch to My Library if it exists and is editable
 			else {

@@ -22,6 +22,10 @@ RequestExecutionLevel user
 
 !addplugindir ./
 
+; Citate is distributed as a per-user application. Keep the normal install and
+; update path out of UAC and store application files under LocalAppData.
+!define PER_USER_INSTALL
+
 Var PageName
 
 ; These user preferences are initialized to default values in .onInit. They
@@ -36,10 +40,6 @@ Var InstallType
 ; an application's Start Menu PROGRAMS directory and doesn't define the
 ; StartMenuDir variable can use the common InstallOnInitCommon macro.
 !define NO_STARTMENU_DIR
-
-; On Vista and above attempt to elevate Standard Users in addition to users that
-; are a member of the Administrators group.
-!define NONADMIN_ELEVATE
 
 !define AbortSurveyURL "http://www.kampyle.com/feedback_form/ff-feedback-form.php?site_code=8166124&form_id=12116&url="
 
@@ -106,11 +106,7 @@ VIAddVersionKey "OriginalFilename" "setup.exe"
 
 Name "${BrandFullName}"
 OutFile "setup.exe"
-!ifdef HAVE_64BIT_BUILD
-  InstallDir "$PROGRAMFILES64\${BrandFullName}\"
-!else
-  InstallDir "$PROGRAMFILES32\${BrandFullName}\"
-!endif
+InstallDir "$LOCALAPPDATA\${BrandFullName}\"
 ShowInstDetails nevershow
 
 ################################################################################

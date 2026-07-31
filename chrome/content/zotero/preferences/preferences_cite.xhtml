@@ -99,6 +99,8 @@
 			<label id="export-citePaperJournalArticleURL" width="45em">
 				&zotero.preferences.export.citePaperJournalArticleURL.description;
 			</label>
+			<checkbox id="use-small-caps" data-l10n-id="preferences-cite-use-small-caps" preference="extensions.zotero.integration.useSmallCaps" native="true" aria-describedby="use-small-caps-description" oncommand="Zotero_Preferences.Cite.updateSmallCapsStyleNameState()"/>
+			<label id="use-small-caps-description" width="45em" data-l10n-id="preferences-cite-use-small-caps-description"/>
 			<hbox align="center">
 				<label data-l10n-id="preferences-cite-small-caps-style-name" control="small-caps-style-name"/>
 				<html:input id="small-caps-style-name" type="text" preference="extensions.zotero.integration.smallCapsStyleName"/>

@@ -35,14 +35,14 @@ fi
 
 function usage {
 	cat >&2 <<DONE
-Usage: $0 [-d DIR] [-f FILE] -p PLATFORMS [-a ARCH] [-c CHANNEL] [options]
+Usage: $0 [-d DIR] [-f FILE] -p PLATFORMS [-a ARCH[,ARCH...]] [-c CHANNEL] [options]
 
 Options
  -d DIR              build directory to build from (from build_xpi; cannot be used with -f)
  -f FILE             ZIP file to build from (cannot be used with -d)
  -t                  add devtools
  -p PLATFORMS        build for platforms PLATFORMS (m=Mac, w=Windows, l=Linux)
- -a ARCH             architecture to build (arm64, x64, i686, win32)
+ -a ARCH[,ARCH...]   architecture(s) to build (arm64, x64, i686, win32)
                      * Ignored for Mac (always universal)
                      * If omitted on Windows/Linux, all standard archs are built
  -c CHANNEL          use update channel CHANNEL
@@ -125,6 +125,17 @@ while getopts "d:f:p:a:c:tseq" opt; do
 	shift $((OPTIND-1)); OPTIND=1
 done
 
+requested_archs=()
+if [[ -n $arch ]]; then
+	IFS=',' read -ra requested_archs <<< "$arch"
+	for requested_arch in "${requested_archs[@]}"; do
+		if [[ -z $requested_arch ]]; then
+			echo "Architecture list contains an empty entry: '$arch'" >&2
+			usage
+		fi
+	done
+fi
+
 xul_hash_file() {
 	local _platform=$1
 	local _arch=$2
@@ -198,8 +209,10 @@ if [ $BUILD_MAC == 1 ]; then
 	check_xulrunner_hash m
 fi
 if [ $BUILD_WIN == 1 ]; then
-	if [[ -n $arch ]]; then
-		check_xulrunner_hash w $(get_canonical_arch w $arch)
+	if [[ ${#requested_archs[@]} -gt 0 ]]; then
+		for requested_arch in "${requested_archs[@]}"; do
+			check_xulrunner_hash w "$(get_canonical_arch w "$requested_arch")"
+		done
 	else
 		for _a in win-x64 win-arm64 win32; do
 			check_xulrunner_hash w "$_a"
@@ -207,8 +220,10 @@ if [ $BUILD_WIN == 1 ]; then
 	fi
 fi
 if [ $BUILD_LINUX == 1 ]; then
-	if [[ -n $arch ]]; then
-		check_xulrunner_hash l $(get_canonical_arch l $arch)
+	if [[ ${#requested_archs[@]} -gt 0 ]]; then
+		for requested_arch in "${requested_archs[@]}"; do
+			check_xulrunner_hash l "$(get_canonical_arch l "$requested_arch")"
+		done
 	else
 		for _a in x64 arm64 i686; do
 			check_xulrunner_hash l "$_a"
@@ -280,8 +295,8 @@ elif [[ $BUILD_WIN == 1 ]]; then
 	#  - If the caller specified -a, that arch is guaranteed present.
 	#  - Otherwise prefer win-x64 → win-arm64 → win32, falling back to the first
 	#    directory that exists under xulrunner/.
-	if [[ -n $arch ]]; then
-		omni_arch=$(get_canonical_arch w $arch)
+	if [[ ${#requested_archs[@]} -gt 0 ]]; then
+		omni_arch=$(get_canonical_arch w "${requested_archs[0]}")
 	else
 		for cand in win-x64 win-arm64 win32; do
 			[[ -d "${WIN_RUNTIME_PATH_PREFIX}${cand}" ]] && { omni_arch="$cand"; break; }
@@ -293,8 +308,8 @@ elif [[ $BUILD_WIN == 1 ]]; then
 
 elif [[ $BUILD_LINUX == 1 ]]; then
 	# Same as above
-	if [[ -n $arch ]]; then
-		omni_arch=$(get_canonical_arch l $arch)
+	if [[ ${#requested_archs[@]} -gt 0 ]]; then
+		omni_arch=$(get_canonical_arch l "${requested_archs[0]}")
 	else
 		for cand in x86_64 arm64 i686; do
 			[[ -d "${LINUX_RUNTIME_PATH_PREFIX}${cand}" ]] && { omni_arch="$cand"; break; }
@@ -866,8 +881,11 @@ if [ $BUILD_WIN == 1 ]; then
 		fi
 	fi
 	
-	if [[ -n $arch ]]; then
-		archs=("$(get_canonical_arch w $arch)");
+	if [[ ${#requested_archs[@]} -gt 0 ]]; then
+		archs=()
+		for requested_arch in "${requested_archs[@]}"; do
+			archs+=("$(get_canonical_arch w "$requested_arch")")
+		done
 	else
 		archs=(win-x64 win-arm64 win32);
 	fi
@@ -1040,8 +1058,11 @@ fi
 
 # Linux
 if [ $BUILD_LINUX == 1 ]; then
-	if [[ -n $arch ]]; then
-		archs=("$(get_canonical_arch l $arch)")
+	if [[ ${#requested_archs[@]} -gt 0 ]]; then
+		archs=()
+		for requested_arch in "${requested_archs[@]}"; do
+			archs+=("$(get_canonical_arch l "$requested_arch")")
+		done
 	else
 		archs=(x64 arm64 i686)
 	fi

@@ -271,14 +271,18 @@ class TreeSelection {
 		return this._selectEventsSuppressed;
 	}
 
-	set selectEventsSuppressed(val) {
+	setSelectEventsSuppressed(val, notify = true) {
 		this._selectEventsSuppressed = val;
-		if (!val) {
+		if (!val && notify) {
 			this._updateTree();
 			if (this._tree.invalidate) {
 				this._tree.invalidate();
 			}
 		}
+	}
+
+	set selectEventsSuppressed(val) {
+		this.setSelectEventsSuppressed(val);
 	}
 }
 

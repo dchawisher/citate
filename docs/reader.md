@@ -43,6 +43,19 @@ The reader-side `reload(data, options = {})` path replaces annotations and
 destroys the old DOM view before creating a new snapshot view. This prevents
 stale `srcDoc` data from being reused during swaps.
 
+Snapshot previews defer their first annotation layout until the parent has
+applied preview mode and condensed visibility. `finishInitialLayout()` releases
+the deferred view and performs one geometry/render pass. The parent embeds the
+preview CSS and root mode in initial snapshot data, so the iframe does not lay
+out once as a full reader and then restyle as a preview.
+
+`SnapshotView._getSrcDoc()` has a controlled semantic-snapshot path. It inserts
+base, CSP, initial preview CSS, and the preview root class directly into Citate
+semantic HTML, allowing the iframe to perform the only DOM parse. Arbitrary
+saved webpages retain the stock sanitizing DOMParser path. Zotero core supplies
+a 15-entry source-string cache keyed by attachment path, size, and modification
+time, so revisiting a semantic snapshot normally avoids disk I/O as well.
+
 The snapshot find-in-page popup is deliberately separate from Citate semantic
 snapshot search. Find-in-page builds a fresh context from currently visible DOM
 text, so it can find ordinary text shown in the HTML preview. The
@@ -68,7 +81,7 @@ Expected behavior:
 
 ## Semantic Snapshot Support
 
-Date: 2026-07-02
+Last updated: 2026-07-21
 
 `reader/src/dom/snapshot/snapshot-view.ts` understands the semantic snapshot
 schema documented in `docs/semantic-snapshots.md`:
@@ -82,10 +95,20 @@ schema documented in `docs/semantic-snapshots.md`:
   both `data-citate-condensed-head` and legacy `data-juris-lit-condensed-head`.
 - Block indentation for indent-ancestor retention reads semantic nesting
   levels (`data-citate-nesting-level`, legacy `data-juris-lit-nesting-level`,
-  or `nestingLevel-N` classes) before falling back to computed padding.
+  or `nestingLevel-N` classes) before falling back to computed padding. Current
+  documents carry `data-citate-block-index` and `data-citate-block-indent`, so
+  the normal path requires neither a broad block selector nor computed styles.
+- Annotation-gated context promotes indexed containers around retained nested
+  blocks, matching condensed-preview visibility for highlighted paragraphs
+  inside footnotes, blockquotes, and list items.
 - `setAnnotations()` refreshes the annotation overlay for semantic snapshots on
-  the next two animation frames so annotation rects settle after content
-  changes (ported from the semantic-web-snapshots branch).
+  the next two animation frames after later annotation changes. Initial preview
+  annotations are covered by the single deferred first-layout pass instead.
+
+Preview views do not build an outline, inspect all stylesheets for dynamic-theme
+support, or repair legacy annotation sort indexes. Their `ReadingMode` object
+captures stylesheet state lazily only if reading mode is actually enabled.
+Read-aloud jump controls are not created when the parent disables Read Aloud.
 
 The reader ships no semantic snapshot CSS: Zotero core injects the canonical
 stylesheet into the snapshot document at render time.

@@ -20,6 +20,10 @@ pref("extensions.zotero.debug.store.submitLineLength",10000);
 pref("extensions.zotero.debug.level",5);
 pref("extensions.zotero.citate.perfLogPath", "");
 pref("extensions.zotero.automaticScraperUpdates",true);
+// Development: install translators changed in this directory into the data
+// directory while the app runs (empty = disabled)
+pref("extensions.zotero.citate.translators.sourceDir", "");
+pref("extensions.zotero.citate.translators.sourceSyncTime", "0");
 pref("extensions.zotero.triggerProxyAuthentication", true);
 // Proxy auth URLs should respond successfully to HEAD requests over HTTP and HTTPS (in case of forced HTTPS requests)
 pref("extensions.zotero.proxyAuthenticationURLs", "https://www.acm.org,https://www.ebscohost.com,https://www.sciencedirect.com,https://ieeexplore.ieee.org,https://www.jstor.org,http://www.ovid.com,https://link.springer.com,https://www.tandfonline.com");
@@ -163,6 +167,7 @@ pref("extensions.zotero.integration.upgradeTemplateDelayedOn", 0);
 pref("extensions.zotero.integration.dontPromptMendeleyImport", false);
 pref("extensions.zotero.integration.citationDialogMode", "last-used");
 pref("extensions.zotero.integration.annotationDialogIncludeComments", true);
+pref("extensions.zotero.integration.useSmallCaps", false);
 pref("extensions.zotero.integration.smallCapsStyleName", "Caps");
 pref("extensions.zotero.integration.urlWrapping", "minimal");
 pref("extensions.zotero.integration.delayedCitationStyling", true);
@@ -262,6 +267,7 @@ pref("extensions.zotero.reader.ebookHyphenate", true);
 pref("extensions.zotero.reader.autoDisableTool.note", true);
 pref("extensions.zotero.reader.autoDisableTool.text", true);
 pref("extensions.zotero.reader.autoDisableTool.image", true);
+pref("extensions.zotero.reader.enableReadAloud", false);
 pref("extensions.zotero.reader.lastSidebarTab", "annotations");
 
 // Set color scheme to auto by default

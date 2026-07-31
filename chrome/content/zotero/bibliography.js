@@ -220,6 +220,21 @@ window.Zotero_File_Interface_Bibliography = new function () {
 			document.getElementById("smallCapsStyleName").addEventListener('input', _ => window.isPristine = false);
 		}
 
+		if (document.getElementById("useSmallCaps")) {
+			let useSmallCaps = _io.useSmallCaps;
+			if (useSmallCaps === undefined) {
+				useSmallCaps = !!Zotero.Prefs.get("integration.useSmallCaps");
+			}
+			let checkbox = document.getElementById("useSmallCaps");
+			checkbox.checked = !!useSmallCaps;
+			let syncStyleNameDisabled = () => {
+				let input = document.getElementById("smallCapsStyleName");
+				if (input) input.disabled = !checkbox.checked;
+			};
+			syncStyleNameDisabled();
+			checkbox.addEventListener('command', syncStyleNameDisabled);
+		}
+
 		if (document.getElementById("urlWrapping")) {
 			document.getElementById("urlWrapping").value = _io.urlWrapping ?? "minimal";
 			document.getElementById("urlWrapping").addEventListener('command', _ => window.isPristine = false);
@@ -377,6 +392,7 @@ window.Zotero_File_Interface_Bibliography = new function () {
 		_io.fieldType = (document.getElementById("formatUsingBookmarks").checked ? _io.secondaryFieldType : _io.primaryFieldType);
 		_io.delayCitationUpdates = !document.getElementById("automaticCitationUpdates-checkbox").checked;
 		_io.smallCapsStyleName = document.getElementById("smallCapsStyleName").value.trim();
+		_io.useSmallCaps = document.getElementById("useSmallCaps").checked;
 		_io.urlWrapping = document.getElementById("urlWrapping").value;
 		_io.disableIdCitations = document.getElementById("disableIdCitations").checked;
 		_io.delayedCitationStyling = document.getElementById("delayedCitationStyling").checked;

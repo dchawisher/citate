@@ -149,7 +149,7 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 			if (this._uninitialized || !this.tree) {
 				return;
 			}
-			this.reload().catch(e => Zotero.logError(e));
+			this.reloadPreservingSelectionSilently().catch(e => Zotero.logError(e));
 		});
 	}
 	
@@ -627,6 +627,34 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 	 */
 	async reload() {
 		await this.refresh();
+		this.tree.invalidate();
+	}
+
+	async reloadPreservingSelectionSilently() {
+		let selectedTreeRow = this.selectedTreeRow;
+		let selectedID = selectedTreeRow && selectedTreeRow.id;
+		let selectedIndex = this.selection.focused;
+		await this.reload();
+		this.selection.setSelectEventsSuppressed(true, false);
+		if (!selectedTreeRow) {
+			this.selection.setSelectEventsSuppressed(false, false);
+			this.tree.invalidate();
+			return;
+		}
+
+		let row = selectedID && this._rowMap[selectedID] !== undefined
+			? this._rowMap[selectedID]
+			: false;
+		if (row === false || !this.isSelectable(row)) {
+			row = Math.min(Math.max(selectedIndex, 0), this.rowCount - 1);
+			while (row >= 0 && !this.isSelectable(row)) {
+				row--;
+			}
+		}
+		if (row >= 0 && this.isSelectable(row)) {
+			this.selection.select(row);
+		}
+		this.selection.setSelectEventsSuppressed(false, false);
 		this.tree.invalidate();
 	}
 	
@@ -1410,21 +1438,21 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 	 * Return libraryID of selected row (which could be a collection, etc.)
 	 */
 	getSelectedLibraryID() {
-		var treeRow = this.getRow(this.selection.focused);
+		var treeRow = this.selectedTreeRow;
 		return treeRow && treeRow.ref && treeRow.ref.libraryID !== undefined
 			&& treeRow.ref.libraryID;
 	}
 	
 	getSelectedCollection(asID) {
-		var collection = this.getRow(this.selection.focused);
+		var collection = this.selectedTreeRow;
 		if (collection && collection.isCollection()) {
 			return asID ? collection.ref.id : collection.ref;
 		}
 	}
 	
 	getSelectedSearch(asID) {
-		if (this.getRow(this.selection.focused)) {
-			var search = this.getRow(this.selection.focused);
+		if (this.selectedTreeRow) {
+			var search = this.selectedTreeRow;
 			if (search && search.isSearch()) {
 				return asID ? search.ref.id : search.ref;
 			}
@@ -1433,8 +1461,8 @@ var CollectionTree = class CollectionTree extends LibraryTree {
 	}
 	
 	getSelectedGroup(asID) {
-		if (this.getRow(this.selection.focused)) {
-			var group = this.getRow(this.selection.focused);
+		if (this.selectedTreeRow) {
+			var group = this.selectedTreeRow;
 			if (group && group.isGroup()) {
 				return asID ? group.ref.id : group.ref;
 			}

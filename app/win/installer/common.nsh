@@ -4138,7 +4138,9 @@ FunctionEnd
 !macro InstallOnInitCommon
 
   !ifndef InstallOnInitCommon
+!ifndef PER_USER_INSTALL
     !insertmacro ElevateUAC
+!endif
     !insertmacro GetOptions
     !insertmacro GetParameters
     !insertmacro GetSize
@@ -4168,8 +4170,14 @@ FunctionEnd
 
       ${GetParameters} $R8
 
-      ; Require elevation if the user can elevate
+!ifndef PER_USER_INSTALL
+      ; Require elevation if the user can elevate.
       ${ElevateUAC}
+!else
+      ; Per-user installers must remain in the unelevated user's registry and
+      ; shell-folder context throughout initialization.
+      SetShellVarContext current
+!endif
 
       ${If} $R8 != ""
         ${Unless} ${Silent}
@@ -4198,10 +4206,14 @@ FunctionEnd
             SetSilent silent
             ReadINIStr $R8 $R7 "Install" "InstallDirectoryName"
             ${If} $R8 != ""
+              !ifdef PER_USER_INSTALL
+                StrCpy $INSTDIR "$LOCALAPPDATA\$R8"
+              !else
               !ifdef HAVE_64BIT_BUILD
                 StrCpy $INSTDIR "$PROGRAMFILES64\$R8"
               !else
                 StrCpy $INSTDIR "$PROGRAMFILES32\$R8"
+              !endif
               !endif
             ${Else}
               ReadINIStr $R8 $R7 "Install" "InstallDirectoryPath"

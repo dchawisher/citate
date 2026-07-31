@@ -65,6 +65,8 @@ const TABLE_OF_AUTHORITIES_PREF = "tableOfAuthoritiesEnabled";
 const SMALL_CAPS_STYLE_PREF = "smallCapsStyleName";
 const SMALL_CAPS_STYLE_INITIALIZED_PREF = "smallCapsStyleNameInitialized";
 const DEFAULT_SMALL_CAPS_STYLE_PREF = "integration.smallCapsStyleName";
+const USE_SMALL_CAPS_PREF = "useSmallCaps";
+const DEFAULT_USE_SMALL_CAPS_PREF = "integration.useSmallCaps";
 const DEFAULT_TABLE_OF_AUTHORITIES_CATEGORIES_PREF = "integration.tableOfAuthoritiesCategories";
 const URL_WRAPPING_PREF = "urlWrapping";
 const DEFAULT_URL_WRAPPING_PREF = "integration.urlWrapping";
@@ -297,6 +299,16 @@ Zotero.Integration = new function () {
 			}
 			return wrappedURL + trailing;
 		});
+	};
+
+	this.removeSmallCapsRTF = function (text) {
+		if (!text) {
+			return text;
+		}
+		// Remove only the \scaps control words, keeping their groups' content
+		// so small caps renders as normal text; the trailing space, when
+		// present, is the RTF control-word delimiter
+		return text.replace(/\\scaps\d* ?/g, "");
 	};
 	
 	this.getApplication = function (agent, command, docId) {
@@ -1370,6 +1382,7 @@ Zotero.Integration.Interface.prototype._updateAfterDocPrefs = async function (ol
 	let citatePrefsChanged = oldData
 		&& (
 			oldData.prefs[SMALL_CAPS_STYLE_PREF] != this._session.data.prefs[SMALL_CAPS_STYLE_PREF]
+			|| !!oldData.prefs[USE_SMALL_CAPS_PREF] != !!this._session.data.prefs[USE_SMALL_CAPS_PREF]
 			|| oldData.prefs[TABLE_OF_AUTHORITIES_PREF] != this._session.data.prefs[TABLE_OF_AUTHORITIES_PREF]
 		);
 	let forceTOAMarkRefresh = !!this._session._forceTOAMarkRefresh;
@@ -2917,6 +2930,12 @@ Zotero.Integration.Session.prototype._normalizeCitatePrefs = function () {
 				&& !this.data.prefs[SMALL_CAPS_STYLE_INITIALIZED_PREF])) {
 		this.data.prefs[SMALL_CAPS_STYLE_PREF] = Zotero.Prefs.get(DEFAULT_SMALL_CAPS_STYLE_PREF);
 	}
+	if (this.data.prefs[USE_SMALL_CAPS_PREF] === undefined) {
+		this.data.prefs[USE_SMALL_CAPS_PREF] = !!Zotero.Prefs.get(DEFAULT_USE_SMALL_CAPS_PREF);
+	}
+	else if (typeof this.data.prefs[USE_SMALL_CAPS_PREF] === 'string') {
+		this.data.prefs[USE_SMALL_CAPS_PREF] = this.data.prefs[USE_SMALL_CAPS_PREF] === 'true';
+	}
 	if (!URL_WRAPPING_MODES.has(this.data.prefs[URL_WRAPPING_PREF])) {
 		let defaultMode = Zotero.Prefs.get(DEFAULT_URL_WRAPPING_PREF);
 		this.data.prefs[URL_WRAPPING_PREF] = URL_WRAPPING_MODES.has(defaultMode) ? defaultMode : "minimal";
@@ -3001,6 +3020,7 @@ Zotero.Integration.Session.prototype._populateDocumentPreferencesIO = function (
 		io.dontAskDelayCitationUpdates = this.data.prefs.dontAskDelayCitationUpdates;
 		io.automaticJournalAbbreviations = this.data.prefs.automaticJournalAbbreviations;
 		io.smallCapsStyleName = this.data.prefs[SMALL_CAPS_STYLE_PREF] ?? Zotero.Prefs.get(DEFAULT_SMALL_CAPS_STYLE_PREF);
+		io.useSmallCaps = this.data.prefs[USE_SMALL_CAPS_PREF];
 		io.urlWrapping = this.data.prefs[URL_WRAPPING_PREF];
 		io.tableOfAuthoritiesEnabled = !!this.data.prefs[TABLE_OF_AUTHORITIES_PREF];
 		io.disableIdCitations = this.data.prefs[DISABLE_ID_PREF];
@@ -3011,6 +3031,9 @@ Zotero.Integration.Session.prototype._populateDocumentPreferencesIO = function (
 	}
 	if (io.smallCapsStyleName === undefined) {
 		io.smallCapsStyleName = Zotero.Prefs.get(DEFAULT_SMALL_CAPS_STYLE_PREF);
+	}
+	if (io.useSmallCaps === undefined) {
+		io.useSmallCaps = !!Zotero.Prefs.get(DEFAULT_USE_SMALL_CAPS_PREF);
 	}
 	if (io.tableOfAuthoritiesEnabled === undefined) {
 		io.tableOfAuthoritiesEnabled = false;
@@ -3064,6 +3087,9 @@ Zotero.Integration.Session.prototype.applyDocumentManagerPreferences = async fun
 	data.prefs.automaticJournalAbbreviations = io.automaticJournalAbbreviations;
 	data.prefs[SMALL_CAPS_STYLE_PREF] = io.smallCapsStyleName;
 	data.prefs[SMALL_CAPS_STYLE_INITIALIZED_PREF] = true;
+	data.prefs[USE_SMALL_CAPS_PREF] = io.useSmallCaps === undefined
+		? !!Zotero.Prefs.get(DEFAULT_USE_SMALL_CAPS_PREF)
+		: !!io.useSmallCaps;
 	data.prefs[URL_WRAPPING_PREF] = URL_WRAPPING_MODES.has(io.urlWrapping) ? io.urlWrapping : "minimal";
 	data.prefs[TABLE_OF_AUTHORITIES_PREF] = !!io.tableOfAuthoritiesEnabled;
 	data.prefs[DISABLE_ID_PREF] = !!io.disableIdCitations;
@@ -3092,6 +3118,7 @@ Zotero.Integration.Session.prototype.applyDocumentManagerPreferences = async fun
 	let citatePrefsChanged = oldData
 		&& (
 			oldData.prefs[SMALL_CAPS_STYLE_PREF] != data.prefs[SMALL_CAPS_STYLE_PREF]
+			|| !!oldData.prefs[USE_SMALL_CAPS_PREF] != data.prefs[USE_SMALL_CAPS_PREF]
 			|| oldData.prefs[TABLE_OF_AUTHORITIES_PREF] != data.prefs[TABLE_OF_AUTHORITIES_PREF]
 			|| oldData.prefs[URL_WRAPPING_PREF] != data.prefs[URL_WRAPPING_PREF]
 			|| !!oldData.prefs[DISABLE_ID_PREF] != data.prefs[DISABLE_ID_PREF]
@@ -4463,7 +4490,9 @@ Zotero.Integration.DocumentData.prototype.serialize = function () {
 				&& pref != TABLE_OF_AUTHORITIES_PREF
 				&& pref != SMALL_CAPS_STYLE_PREF
 				// Defaults to true, so an explicit false must round-trip
-				&& pref != DISABLE_ID_PREF) {
+				&& pref != DISABLE_ID_PREF
+				// Default is configurable, so an explicit false must round-trip
+				&& pref != USE_SMALL_CAPS_PREF) {
 			continue;
 		}
 		prefs += `<pref name="${Zotero.Utilities.htmlSpecialChars(pref)}" `+
@@ -4784,8 +4813,13 @@ Zotero.Integration.Field = class {
 	async setText(text) {
 		this._text = null;
 		var isRich = false;
-		let urlWrapping = Zotero.Integration.currentSession.data?.prefs?.[URL_WRAPPING_PREF];
+		let prefs = Zotero.Integration.currentSession.data?.prefs;
+		let urlWrapping = prefs?.[URL_WRAPPING_PREF];
+		let useSmallCaps = !!prefs?.[USE_SMALL_CAPS_PREF];
 		let isRTFOutput = Zotero.Integration.currentSession.outputFormat == "rtf" && text.includes("\\");
+		if (isRTFOutput && !useSmallCaps) {
+			text = Zotero.Integration.removeSmallCapsRTF(text);
+		}
 		text = Zotero.Integration.formatCitationURLs(text, urlWrapping, { rtf: isRTFOutput });
 		// If RTF wrap with RTF tags
 		if (isRTFOutput) {
@@ -4794,7 +4828,7 @@ Zotero.Integration.Field = class {
 			}
 			isRich = true;
 		}
-		let smallCapsStyleName = Zotero.Integration.currentSession.data?.prefs?.[SMALL_CAPS_STYLE_PREF] ?? "";
+		let smallCapsStyleName = useSmallCaps ? (prefs?.[SMALL_CAPS_STYLE_PREF] ?? "") : "";
 		await this._field.setText(text, isRich, smallCapsStyleName);
 		return isRich;
 	}
@@ -4803,7 +4837,19 @@ Zotero.Integration.Field = class {
 		if (!this._field.setTOAMarks) {
 			return false;
 		}
-		let smallCapsStyleName = Zotero.Integration.currentSession.data?.prefs?.[SMALL_CAPS_STYLE_PREF] ?? "";
+		let prefs = Zotero.Integration.currentSession.data?.prefs;
+		let smallCapsStyleName = "";
+		if (prefs?.[USE_SMALL_CAPS_PREF]) {
+			smallCapsStyleName = prefs[SMALL_CAPS_STYLE_PREF] ?? "";
+		}
+		else {
+			// Render small caps as normal text; with no \scaps runs left, the
+			// plugin never queries the caps style or applies fonts directly
+			marks = marks.map(mark => Object.assign({}, mark, {
+				shortCitation: Zotero.Integration.removeSmallCapsRTF(mark.shortCitation),
+				longCitation: Zotero.Integration.removeSmallCapsRTF(mark.longCitation)
+			}));
+		}
 		await this._field.setTOAMarks(marks, smallCapsStyleName);
 		return true;
 	}

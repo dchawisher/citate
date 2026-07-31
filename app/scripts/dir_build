@@ -15,7 +15,7 @@ Architecture is ignored for Mac builds, which are always shipped as universal bi
 
 Options
  -p PLATFORM        Platform to build (m=Mac, w=Windows, l=Linux)
- -a ARCH            Target architecture (arm64, x64, i686, win32) — **Windows/Linux only**
+ -a ARCH[,ARCH...]  Target architecture(s) (arm64, x64, i686, win32) — **Windows/Linux only**
  -t                 add devtools
  -q                 quick build (skip compression and other optional steps for faster restarts during development)
 DONE

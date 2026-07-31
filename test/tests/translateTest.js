@@ -1504,6 +1504,41 @@ describe("Zotero.Translate", function () {
 			assert.equal(item.getField('title'), 'Nothing');
 		});
 	});
+
+	describe("Citate Westlaw translator", function () {
+		it("should preserve pre-opinion remarks as a background subdocument", async function () {
+			let fixture = getTestDataDirectory();
+			fixture.append("westlaw-case-remarks.html");
+			let html = await Zotero.File.getContentsAsync(fixture);
+			let doc = new DOMParser().parseFromString(html, "text/html");
+			doc = Zotero.HTTP.wrapDocument(
+				doc,
+				"https://1.next.westlaw.com/Document/ITESTREMARKS/View/FullText.html"
+			);
+
+			let translate = new Zotero.Translate.Web();
+			translate.setDocument(doc);
+			translate.setTranslator(Zotero.Translators.get("fc9e5c87-2a77-450c-8a05-d48c58dbca69"));
+			let items = await translate.translate({ libraryID: false });
+
+			assert.lengthOf(items, 1);
+			let attachment = items[0].attachments.find(attachment => attachment.title === "Westlaw Snapshot");
+			assert.ok(attachment);
+			let snapshot = new DOMParser().parseFromString(attachment.snapshotContent, "text/html");
+			let sections = Array.from(snapshot.querySelectorAll("main.document > section"));
+			assert.lengthOf(sections, 2);
+			assert.equal(sections[0].className, "subdocument background");
+			assert.equal(sections[0].querySelector("h2").textContent, "Background");
+			assert.include(sections[0].textContent, "The official background precedes the opinion.");
+			assert.include(sections[0].textContent, "The procedural history belongs with that background.");
+			assert.include(sections[0].textContent, "[*604]");
+			assert.notInclude(sections[0].textContent, "594");
+			assert.equal(sections[1].className, "subdocument opinion majority");
+			assert.include(sections[1].textContent, "The majority opinion begins here.");
+			assert.notInclude(snapshot.body.textContent, "Counsel text must remain excluded.");
+			assert.notInclude(snapshot.body.textContent, "Post-opinion delivery remarks must not become background.");
+		});
+	});
 	
 	describe("ItemSaver", function () {
 		describe("#saveCollections()", function () {

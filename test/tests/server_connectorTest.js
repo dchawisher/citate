@@ -227,6 +227,76 @@ describe("Connector Server", function () {
 			var req = await reqPromise;
 			assert.equal(req.status, 201);
 		});
+
+
+		it("should save a translated item to a collection selected in the Workspaces pane", async function () {
+			let previousCollection = await createDataObject('collection');
+			let workspaceCollection = await createDataObject('collection');
+			await select(win, previousCollection);
+
+			let row = new Zotero.CollectionTreeRow({}, 'collection', workspaceCollection);
+			row.searchText = '';
+			row.tags = new Set();
+			await win.ZoteroPane.selectWorkspaceRow(row);
+
+			assert.equal(win.ZoteroPane.collectionsView.selection.count, 0);
+			assert.isUndefined(win.ZoteroPane.collectionsView.getSelectedCollection());
+			assert.strictEqual(win.ZoteroPane.getCollectionTreeRow(), row);
+			assert.strictEqual(win.ZoteroPane.getSelectedCollection(), workspaceCollection);
+			await win.ZoteroPane.collectionsView.reloadPreservingSelectionSilently();
+			assert.equal(win.ZoteroPane.collectionsView.selection.count, 0);
+
+			let body = {
+				items: [
+					{
+						itemType: "newspaperArticle",
+						title: "Workspace-selected source",
+						creators: []
+					}
+				],
+				uri: "http://example.com/workspace"
+			};
+
+			let promise = waitForItemEvent('add');
+			let reqPromise = httpRequest(
+				'POST',
+				connectorServerPath + "/connector/saveItems",
+				{
+					headers: {
+						"Content-Type": "application/json"
+					},
+					body: JSON.stringify(body)
+				}
+			);
+
+			let ids = await promise;
+			assert.lengthOf(ids, 1);
+			assert.isTrue(workspaceCollection.hasItem(ids[0]));
+			assert.isFalse(previousCollection.hasItem(ids[0]));
+
+			let req = await reqPromise;
+			assert.equal(req.status, 201);
+		});
+
+
+		it("should use the workspace inbox as the save target for an aggregate workspace view", async function () {
+			let workspaceID = await Zotero.Workspaces.createWorkspace("Connector target");
+			let workspace = Zotero.Workspaces.getNode(workspaceID).node;
+			let row = new Zotero.CollectionTreeRow({}, 'workspace', {
+				libraryID: Zotero.Libraries.userLibraryID,
+				id: workspaceID,
+				name: workspace.name,
+				collectionIDs: Zotero.Workspaces.getMemberCollectionIDs(workspaceID)
+			});
+			row.searchText = '';
+			row.tags = new Set();
+			await win.ZoteroPane.selectWorkspaceRow(row);
+
+			let { library, collection, editable } = Zotero.Server.Connector.getSaveTarget();
+			assert.equal(library.libraryID, Zotero.Libraries.userLibraryID);
+			assert.equal(collection.id, workspace.collectionID);
+			assert.isTrue(editable);
+		});
 		
 		
 		it("should switch to My Library if read-only library is selected", async function () {
