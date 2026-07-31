@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <updates>
-  <update type="minor" displayVersion="9.1.0" appVersion="9.1.0" platformVersion="140.10.0" buildID="20260705204000" detailsURL="https://github.com/dchawisher/citate/releases/tag/v9.1.0">
-    <patch type="complete" URL="https://github.com/dchawisher/citate/releases/download/v9.1.0/Citate-9.1.0-full_win-x64.mar" hashFunction="sha512" hashValue="320d7cf1df1c21b029c50d12dd811df2bd2a46835f84d99efa959fe8c204282a6e049bb4826ab22de05e0160d183798839834aa1b6cebbcec4a24dda52b2ba21" size="101854497"/>
+  <update type="minor" displayVersion="9.1.1" appVersion="9.1.1" platformVersion="140.10.0" buildID="20260731182601" detailsURL="https://github.com/dchawisher/citate/releases/tag/v9.1.1">
+    <patch type="complete" URL="https://github.com/dchawisher/citate/releases/download/v9.1.1/Citate-9.1.1-full_win-x64.mar" hashFunction="sha512" hashValue="ac9df016926d5574d2e8370c9926d8423214665b30625830ff9428e63b51792c6f082692b4b43db48eee6b7e5cedc55adc90163d01ddd6b689a319dd9f42b8ef" size="101877973"/>
   </update>
 </updates>
