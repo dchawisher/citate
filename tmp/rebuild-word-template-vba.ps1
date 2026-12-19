@@ -128,20 +128,24 @@ try {
     if ($zoteroCode -notmatch "Public Sub ZoteroExpandMacrosOrCite\(\)") {
         throw "Imported Zotero module has no smart citation shortcut"
     }
-    if ($zoteroCode -match "CitateMacroPillTrigger") {
-        throw "Imported Zotero module still contains the retired macro pill trigger"
+    if ($zoteroCode -notmatch "Public Sub CitateOpenCitationPill\(\)" -or
+            !(Find-Component -VBProject $vbProject -Name "CitationPill")) {
+        throw "Missing Word citation pill module or trigger"
     }
 
     if (!$SkipCompile) {
         # Word exposes VBA compilation as a VBE command-bar control, not as a
         # direct object-model method. ID 578 is the built-in Compile command.
-        $word.Visible = $true
+        $word.VBE.ActiveVBProject = $vbProject
         $compile = $word.VBE.CommandBars.FindControl(1, 578)
         if ($null -eq $compile) {
             throw "Could not find the Word VBA Compile command"
         }
         Write-Host "Compiling VBA project in Word..."
         $compile.Execute()
+        if ($compile.Enabled) {
+            throw "The template did not compile"
+        }
         Write-Host "Compile command completed"
     }
     else {
@@ -157,11 +161,11 @@ catch {
 }
 finally {
     if ($null -ne $doc) {
-        $doc.Close($false)
+        $doc.Close([ref]0)
         Release-ComObject $doc
     }
     if ($null -ne $word) {
-        $word.Quit()
+        $word.Quit([ref]0)
         Release-ComObject $word
     }
 }

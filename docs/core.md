@@ -547,20 +547,31 @@ item types for category mapping. For example, CSL `legislation` maps to Zotero
 
 ### Inline Macro Expansion In Word
 
-Date: 2026-08-03 (replaces the disabled 2026-07-05 pill experiment)
+Updated 2026-12-19
 
-Word inline macros use the ordinary citation shortcut rather than intercepting
-typing. Type a macro with the caret immediately after it, such as
-`\ncgs90-21.11(a)` or `\42 usc 1983`, and press `Ctrl+Shift+Z`. The template's
+On Windows, type `\` at the start of an expression to open the Word citation
+pill. Type `42 usc 1983` or `ncgs90-21.11(a)` and press Enter. Spaces remain
+part of the expression. Escape or clicking away cancels. Typing a second
+`\` in an empty pill inserts a literal backslash. The Cite setting
+`extensions.zotero.integration.wordMacroPill` defaults to true. Turning it off
+leaves the ordinary shortcut available.
+
+Word inserts the literal token before sending `expandMacroPill`. The command
+checks the master, pill, and document preferences and only initializes document
+preferences for a match. Unmatched input stays literal without adding
+metadata to a plain document. If Citate is busy or the caret moves, the
+token stays in Word for a later retry.
+
+To expand text already in the document, place the caret immediately after
+`\ncgs90-21.11(a)` or `\42 usc 1983` and press `Ctrl+Shift+Z`. The template's
 `ZoteroExpandMacrosOrCite` sends at most 8,000 characters from the start of the
 current paragraph through the caret to the `expandMacros` command. If the text
 does not end in an enabled macro, the command opens Add/Edit Citation normally.
-Ordinary backslashes are never captured or remapped.
 
-The implementation has one bounded fast path:
+Both entry points share the same bounded conversion path.
 
-1. `extractMacroInputAtCursor` takes the final prose-boundary `\...` expression,
-   preserving internal spaces used by legal macros.
+1. For the shortcut, `extractMacroInputAtCursor` takes the final
+   prose-boundary `\...` expression. The pill supplies the expression directly.
 2. Citate matches and builds the embedded citation item from the in-memory macro
    definitions.
 3. The Windows connector atomically verifies that the exact UTF-16 token is
@@ -573,19 +584,17 @@ The implementation has one bounded fast path:
    on Refresh, so `Id.`, short-form, supra, and disambiguation context becomes
    final on the next full update.
 
-This makes expansion independent of document length and avoids Word Find,
-paragraph-wide token scans, a floating window, focus transfer, keyboard hooks,
-and persistent VBA state. VBA is limited to the shortcut binding, reading the
-bounded paragraph prefix, and sending the ordinary integration command.
+The pill and its native edit control live in Word. Citate receives one
+completed expression. There is no Gecko entry window or keyboard buffer.
 
 `extensions.zotero.integration.inlineMacroCapture` defaults to `true` and is a
 global master switch. `inlineMacroCapture` remains a per-document preference;
 both must be enabled. Turning the global preference off disables but does not
 overwrite the document value. `inlineMacroCaptureVersion: 2` performs a one-time
 migration to re-enable existing documents whose values were force-disabled by
-the retired pill kill switch. The old `macroPill` window, pseudo-commands,
-`insertInlineMacro` command, backslash keybinding, and VBA message-queue buffer
-were removed.
+the retired pill kill switch. DocumentData must retain explicit false in
+both v3 XML and v4 JSON. Dropping false from XML previously caused the next
+command to interpret an opt-out as an unset preference.
 
 Focused coverage lives in the citation-macro tests and the dummy integration
 tests. The latter exercise successful delayed rendering/serialization,

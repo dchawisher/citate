@@ -170,6 +170,9 @@ preferences-cite-delayed-citation-styling-description = Citations inserted witho
 preferences-cite-inline-macro-capture =
     .label = Expand citation macros typed in the document
 preferences-cite-inline-macro-capture-description = With the caret immediately after a citation macro in Word, press the citation shortcut (Ctrl+Shift+Z) to expand it in place. If there is no macro, the shortcut opens Add/Edit Citation normally. This can be changed per document in Document Preferences.
+preferences-cite-word-macro-pill =
+    .label = Open a citation pill when I type \ in Word
+preferences-cite-word-macro-pill-description = Requires inline macro expansion. Type a macro with spaces and press Enter to insert it. Press Esc to cancel or type a second \ for a literal backslash. Turn this off to use the shortcut alone.
 
 preferences-advanced-enable-citate-mcp =
     .label = Enable the built-in Citate MCP bridge

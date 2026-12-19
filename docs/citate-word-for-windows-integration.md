@@ -62,7 +62,10 @@ does not change. Use it for ribbon XML edits only.
 For VBA source edits, `tmp/rebuild-word-template-vba.sh` imports the extracted
 `.bas`/`.cls` files from `build/template/Citate.dotm/word/vbaProject.bin` into
 `install/Citate.dotm` through Word COM automation, invokes Word's VBA compile
-command, saves the template, then runs the ribbon XML helper. This still
+command with the imported project selected, saves the template, then runs
+the ribbon XML helper. The build stays hidden unless given `--visible`.
+Selecting the template project matters because the VBE can otherwise compile
+Normal and leave errors in the template undetected. This still
 requires Word on Windows and Word's "Trust access to the VBA project object
 model" setting. It is the headless-ish path for editing VBA sources from the
 repo, but it is not a pure Linux compiler. The extracted `ThisDocument.cls` is
@@ -238,11 +241,27 @@ Citate's `expandMacros` integration command. Citate falls back to Add/Edit
 Citation when there is no enabled macro immediately before the caret, so one
 shortcut serves both workflows.
 
-The template deliberately does not bind the backslash key. The abandoned pill
-implementation moved focus to a Gecko popup and buffered Word's pending keyboard
-messages in VBA; its launch/focus race could swallow ordinary input. It has been
-removed. VBA now only binds/triggers the command and transports the caret
-context.
+On VBA7 Word, the template also binds backslash to `CitateOpenCitationPill`.
+It types an ordinary backslash for selections, field codes and results,
+non-boundaries such as paths, bookmark documents, disabled documents, or an
+unavailable receiver. The template reads the connector's numbered
+`ZOTERO_PREF_*` chunks for both XML and JSON. Citate advertises availability
+with a named Windows event scoped to the receiver PID while both
+`integration.inlineMacroCapture` and `integration.wordMacroPill` are on.
+Word checks for this event locally, so disabling either setting takes effect
+without waiting for another document command.
+
+`CitationPill.bas` runs a Win32 dialog and Unicode EDIT on Word's own UI
+thread, positioned at the caret within the monitor work area. The dialog
+manager handles normal editing. Enter submits, Escape and deactivation
+cancel, and a second backslash escapes the trigger. Guard against a nested
+deactivation during EndDialog, which can overwrite the successful result.
+The retired Gecko popup and VBA keyboard buffer are not involved.
+
+On submission Word verifies the original window and selection, types the
+literal token, then sends just that token via `expandMacroPill`. If Citate
+exits or the token no longer matches, the text stays in place. The existing
+shortcut can retry it. Both commands use native exact-range verification.
 
 `convertTokensToFields` in `document.cpp` is the native atomic boundary. It
 requires a collapsed selection, compares the supplied token with the exact Word
@@ -252,15 +271,26 @@ with a `TEMP` citation field. It performs no Word Find and no document field
 enumeration. A changed trailing range between the trigger and native call makes
 the verification fail safely.
 
-With Word closed, run the focused Windows regression harness from WSL:
+For a template-only check, run this in PowerShell from the submodule.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/test-inline-macro-word.ps1 -DllPath install/libzoteroWinWordIntegration_x64.dll -TemplateOnly
+```
+
+This creates a separate Word instance and a disposable template copy. The
+test targets the native edit by process and owner window, checks focus,
+spaces, cancellation, literal input and chunked preferences, and captures
+the resulting integration messages. The pill can appear briefly.
+
+With Word closed, run the full Windows regression harness from WSL.
 
 ```sh
 ./app/modules/zotero-word-for-windows-integration/scripts/test-inline-macro-word.sh
 ```
 
 It starts an isolated hidden Word instance, runs `AutoExec` from the compiled
-`Citate.dotm`, verifies that `Ctrl+Shift+Z` is bound while ordinary backslash is
-not intercepted, and creates an isolated Firefox/Citate-style message window.
+`Citate.dotm`, verifies both bindings, and creates an isolated
+Firefox/Citate-style message window.
 Before invoking VBA it proves that this receiver owns both integration-window
 lookup paths, so a running Citate instance cannot receive the test commands. It
 then verifies the compiled macro's UTF-16 `expandMacros` paragraph payload and
@@ -344,7 +374,8 @@ rebuild commits:
 - `Add TOA marks and configurable small caps style`
 - later `Rebuild Windows Word integration binary` commits
 
-The current parent-pinned submodule commit is on the fork's `main` branch.
+The Word-owned citation pill is on the fork's `word-native-citation-pill`
+branch. Use the parent gitlink to select the exact build.
 
 ## Publish Checklist
 

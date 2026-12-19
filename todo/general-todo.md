@@ -24,7 +24,7 @@ Eventually nice to have: Juris-M-style collapsing for consecutive citations to r
 History prompt for red flag?
 published/unpublished indicator?
 IN PROGRESS:
-Citation macro expansion from the main Word editing surface: implemented 2026-08-03. `Ctrl+Shift+Z` expands the single macro immediately before the caret through the fast delayed-write pipeline and otherwise opens Add/Edit Citation. The native connector verifies/replaces the exact trailing range without Word Find or a document scan. The unreliable focus-stealing pill and backslash interception were removed. See `docs/core.md` and `docs/citate-word-for-windows-integration.md`.
+Citation macro expansion from the main Word editing surface now includes a Word-native pill. Type `\42 usc 1983` and press Enter. `Ctrl+Shift+Z` still expands a typed macro or opens Add/Edit Citation. Awaiting in-app confirmation. See `docs/core.md` and `docs/citate-word-for-windows-integration.md`.
 
 Workspaces storage v2: move workspaces from a JSON tree in `settings` into dedicated SQLite tables beside collections, with explicit workspace nodes, ordering, and collection references.
 

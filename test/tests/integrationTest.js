@@ -311,7 +311,7 @@ describe("Zotero.Integration", function () {
 	var commandList = [
 		'addCitation', 'editCitation', 'addEditCitation',
 		'addBibliography', 'editBibliography', 'addEditBibliography',
-		'refresh', 'removeCodes', 'setDocPrefs', 'expandMacros'
+		'refresh', 'removeCodes', 'setDocPrefs', 'expandMacros', 'expandMacroPill'
 	];
 	
 	function execCommand(command, docID, commandData=null) {
@@ -455,16 +455,108 @@ describe("Zotero.Integration", function () {
 	});
 
 	describe('#expandMacros', function () {
-		let oldInlineMacroPref;
+		let oldInlineMacroPref, oldPillPref;
 
 		beforeEach(function () {
 			oldInlineMacroPref = Zotero.Prefs.get('integration.inlineMacroCapture');
+			oldPillPref = Zotero.Prefs.get('integration.wordMacroPill');
 			Zotero.Prefs.set('integration.inlineMacroCapture', true);
+			Zotero.Prefs.set('integration.wordMacroPill', true);
 		});
 
 		afterEach(function () {
 			Zotero.Prefs.set('integration.inlineMacroCapture', oldInlineMacroPref);
+			Zotero.Prefs.set('integration.wordMacroPill', oldPillPref);
 		});
+
+		it('should render a spaced Word pill exactly like a shortcut expansion', async function () {
+			let docID = this.test.fullTitle();
+			let token = '\\42 usc 1983';
+			await initDoc(docID);
+			await initDoc(docID + ' shortcut');
+			let doc = applications[docID].doc;
+			let fallbackCalls = addEditCitationSpy.callCount;
+			await execCommand('expandMacroPill', docID, token + ' ');
+			await execCommand('expandMacros', docID + ' shortcut', 'See ' + token);
+			assert.deepEqual(doc.lastConvertedTokens, [token]);
+			assert.lengthOf(doc.fields, 1);
+			assert.equal(doc.fields[0].text, applications[docID + ' shortcut'].doc.fields[0].text);
+			assert.include(doc.fields[0].text, '1983');
+			assert.include(doc.fields[0].code, 'CSL_CITATION');
+			assert.equal(addEditCitationSpy.callCount, fallbackCalls);
+		});
+
+		it('should leave another active integration command alone', async function () {
+			let docID = this.test.fullTitle();
+			let currentDoc = Zotero.Integration.currentDoc;
+			let abort = sinon.stub(Zotero.Integration, 'shouldAbortCommand').resolves(true);
+			try {
+				Zotero.Integration.currentDoc = {};
+				await execCommand('expandMacroPill', docID, '\\42usc1983');
+				assert.isFalse(abort.called);
+				assert.isUndefined(applications[docID]);
+			}
+			finally {
+				Zotero.Integration.currentDoc = currentDoc;
+				abort.restore();
+			}
+		});
+
+		it('should leave a plain document untouched when the pill does not match', async function () {
+			let docID = this.test.fullTitle();
+			let dialogCalls = displayDialogStub.callCount;
+			await execCommand('expandMacroPill', docID, '\\42 ');
+			assert.isUndefined(applications[docID].doc.data);
+			assert.equal(displayDialogStub.callCount, dialogCalls);
+		});
+
+		it('should leave unmatched, malformed and stale pills literal without a dialog', async function () {
+			let docID = this.test.fullTitle();
+			await initDoc(docID);
+			let doc = applications[docID].doc;
+			let originalData = doc.data;
+			let fallbackCalls = addEditCitationSpy.callCount;
+			for (let input of ['\\42', 'See \\42usc1983', '\\other\\42usc1983', '']) {
+				await execCommand('expandMacroPill', docID, input);
+			}
+			assert.isUndefined(doc.lastConvertedTokens);
+			doc.rejectTokenConversion = true;
+			await execCommand('expandMacroPill', docID, '\\42usc1983');
+			assert.deepEqual(doc.lastConvertedTokens, ['\\42usc1983']);
+			assert.equal(doc.data, originalData);
+			assert.isEmpty(doc.fields);
+			assert.equal(addEditCitationSpy.callCount, fallbackCalls);
+		});
+
+		it('should honor the live pill and master switches without disabling the shortcut permanently', async function () {
+			let docID = this.test.fullTitle();
+			await initDoc(docID);
+			let doc = applications[docID].doc;
+			for (let pref of ['integration.inlineMacroCapture', 'integration.wordMacroPill']) {
+				Zotero.Prefs.set(pref, false);
+				await execCommand('expandMacroPill', docID, '\\42usc1983');
+				assert.isUndefined(doc.lastConvertedTokens);
+				Zotero.Prefs.set(pref, true);
+			}
+			Zotero.Prefs.set('integration.wordMacroPill', false);
+			await execCommand('expandMacros', docID, '\\42usc1983');
+			assert.lengthOf(doc.fields, 1);
+		});
+
+		for (let dataVersion of [3, 4]) {
+			it(`should preserve disabled document macros across v${dataVersion} pill requests`, async function () {
+				let docID = this.test.fullTitle();
+				await initDoc(docID, {
+					dataVersion,
+					prefs: { fieldType: 'Field', noteType: 0, inlineMacroCapture: false, inlineMacroCaptureVersion: 2 }
+				});
+				let doc = applications[docID].doc;
+				await execCommand('expandMacroPill', docID, '\\42usc1983');
+				assert.isFalse(new Zotero.Integration.DocumentData(doc.data).prefs.inlineMacroCapture);
+				assert.isUndefined(doc.lastConvertedTokens);
+				assert.isEmpty(doc.fields);
+			});
+		}
 
 		it('should render and serialize the trailing macro without scanning other fields', async function () {
 			let docID = this.test.fullTitle();
