@@ -169,7 +169,7 @@ preferences-cite-delayed-citation-styling =
 preferences-cite-delayed-citation-styling-description = Citations inserted without a full document update (macro expansions, delayed updates) are marked with a dashed underline until the next refresh. New documents use this setting; it can be changed per document in Document Preferences.
 preferences-cite-inline-macro-capture =
     .label = Expand citation macros typed in the document
-preferences-cite-inline-macro-capture-description = Pressing \\ in Word opens an inline entry box for citation macros, and the citation shortcut expands macros typed in the document. Disable to type backslashes normally; macros still work inside the citation dialog. When enabled, this can be changed per document in Document Preferences.
+preferences-cite-inline-macro-capture-description = With the caret immediately after a citation macro in Word, press the citation shortcut (Ctrl+Shift+Z) to expand it in place. If there is no macro, the shortcut opens Add/Edit Citation normally. This can be changed per document in Document Preferences.
 
 preferences-advanced-enable-local-api =
     .label = Allow other applications on this computer to communicate with { -app-name }
@@ -237,3 +237,9 @@ preferences-account-switch-text =
     Switching to a different account will remove all { -app-name } data on this computer. Before continuing, make sure all data and files you wish to keep have been synced with the “{ $username }” account or you have a backup of your { -app-name } data directory.
 preferences-account-switch-confirmation-text = remove local data
 preferences-account-switch-accept = Remove Data and Restart
+preferences-advanced-debug-logging-title = Debug Logging
+preferences-advanced-debug-log-to-file =
+    .label = Write debug logs to files
+preferences-advanced-debug-log-to-file-description = Saves app activity and detailed Word integration calls locally. Takes effect immediately and stays enabled until unchecked. Logs may include citation text and document paths.
+preferences-advanced-debug-show-logs =
+    .label = Show Log Folder

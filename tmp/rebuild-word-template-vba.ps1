@@ -55,7 +55,14 @@ function Find-Component {
 
 $template = (Resolve-Path -LiteralPath $TemplatePath).Path
 $source = (Resolve-Path -LiteralPath $SourceDir).Path
-$sourceFiles = Get-ChildItem -LiteralPath $source -File |
+$workDir = Join-Path ([IO.Path]::GetTempPath()) ("citate-word-template-" + [Guid]::NewGuid().ToString("N"))
+$workSource = Join-Path $workDir "source"
+$workTemplate = Join-Path $workDir ([IO.Path]::GetFileName($template))
+[void](New-Item -ItemType Directory -Path $workSource)
+Copy-Item -LiteralPath $template -Destination $workTemplate
+Copy-Item -Path (Join-Path $source "*") -Destination $workSource
+
+$sourceFiles = Get-ChildItem -LiteralPath $workSource -File |
     Where-Object { $_.Extension -in @(".bas", ".cls") } |
     Sort-Object Name
 
@@ -65,13 +72,15 @@ if (!$sourceFiles) {
 
 $word = $null
 $doc = $null
+$saved = $false
+$failure = $null
 
 try {
     $word = New-Object -ComObject Word.Application
     $word.Visible = [bool]$Visible
     $word.DisplayAlerts = 0
 
-    $doc = $word.Documents.Open($template, $false, $false, $false)
+    $doc = $word.Documents.Open($workTemplate, $false, $false, $false)
     try {
         $vbProject = $doc.VBProject
     }
@@ -84,14 +93,18 @@ try {
         $component = Find-Component -VBProject $vbProject -Name $moduleName
 
         if ($moduleName -eq "ThisDocument") {
+            $code = Get-CodeWithoutAttributes -Path $file.FullName
             if ($null -eq $component) {
-                throw "Document module ThisDocument was not found in $template"
+                if ($code.Trim().Length -gt 0) {
+                    throw "Document module ThisDocument was not found in $template"
+                }
+                Write-Host "Skipped absent, code-empty document module $moduleName"
+                continue
             }
             $codeModule = $component.CodeModule
             if ($codeModule.CountOfLines -gt 0) {
                 $codeModule.DeleteLines(1, $codeModule.CountOfLines)
             }
-            $code = Get-CodeWithoutAttributes -Path $file.FullName
             if ($code.Trim().Length -gt 0) {
                 $codeModule.AddFromString($code)
             }
@@ -104,6 +117,19 @@ try {
         }
         [void]$vbProject.VBComponents.Import($file.FullName)
         Write-Host "Imported module $moduleName from $($file.Name)"
+    }
+
+    $zoteroComponent = Find-Component -VBProject $vbProject -Name "Zotero"
+    if ($null -eq $zoteroComponent) {
+        throw "Imported VBA project has no Zotero module"
+    }
+    $zoteroCodeModule = $zoteroComponent.CodeModule
+    $zoteroCode = $zoteroCodeModule.Lines(1, $zoteroCodeModule.CountOfLines)
+    if ($zoteroCode -notmatch "Public Sub ZoteroExpandMacrosOrCite\(\)") {
+        throw "Imported Zotero module has no smart citation shortcut"
+    }
+    if ($zoteroCode -match "CitateMacroPillTrigger") {
+        throw "Imported Zotero module still contains the retired macro pill trigger"
     }
 
     if (!$SkipCompile) {
@@ -123,7 +149,11 @@ try {
     }
 
     $doc.Save()
-    Write-Host "Saved $template"
+    $saved = $true
+    Write-Host "Saved working template $workTemplate"
+}
+catch {
+    $failure = $_
 }
 finally {
     if ($null -ne $doc) {
@@ -134,4 +164,19 @@ finally {
         $word.Quit()
         Release-ComObject $word
     }
+}
+
+try {
+    if ($saved) {
+        Copy-Item -LiteralPath $workTemplate -Destination $template -Force
+        Write-Host "Updated $template"
+    }
+}
+finally {
+    if (Test-Path -LiteralPath $workDir) {
+        Remove-Item -LiteralPath $workDir -Recurse -Force
+    }
+}
+if ($null -ne $failure) {
+    throw $failure
 }

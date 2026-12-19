@@ -11,6 +11,7 @@ pref("extensions.zotero.useDataDir", false);
 pref("extensions.zotero.dataDir", "");
 pref("extensions.zotero.warnOnUnsafeDataDir", true);
 pref("extensions.zotero.debug.log",false);
+pref("extensions.zotero.debug.logToFile", false);
 pref("extensions.zotero.debug.log.slowTime", 250);
 pref("extensions.zotero.debug.stackTrace", false);
 pref("extensions.zotero.debug.store",false);
@@ -171,7 +172,7 @@ pref("extensions.zotero.integration.useSmallCaps", false);
 pref("extensions.zotero.integration.smallCapsStyleName", "Caps");
 pref("extensions.zotero.integration.urlWrapping", "minimal");
 pref("extensions.zotero.integration.delayedCitationStyling", true);
-pref("extensions.zotero.integration.inlineMacroCapture", false);
+pref("extensions.zotero.integration.inlineMacroCapture", true);
 pref("extensions.zotero.integration.disableIdCitations", true);
 pref("extensions.zotero.integration.tableOfAuthoritiesCategories", "{\"case\":1,\"statute\":2,\"bookSection\":5}");
 

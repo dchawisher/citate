@@ -243,7 +243,7 @@ describe("Zotero.Cite", function () {
 
 			assert.equal(
 				output,
-				"Complaint (12) at 5, Smith v. Jones, 123 F.3d 456 (4th Cir. 2024)"
+				"Complaint [12] at 5, Smith v. Jones, 123 F.3d 456 (4th Cir. 2024)"
 			);
 		});
 
@@ -277,7 +277,7 @@ describe("Zotero.Cite", function () {
 
 			assert.equal(
 				output,
-				"Complaint (12) p. 5, Smith v. Jones, 123 F.3d 456 (4th Cir. 2024)"
+				"Complaint [12] p. 5, Smith v. Jones, 123 F.3d 456 (4th Cir. 2024)"
 			);
 		});
 
@@ -456,7 +456,7 @@ describe("Zotero.Cite", function () {
 				firstResult[1][0][1],
 				"North Carolina Constitutional Law [Orth & Newby, Constitution]"
 			);
-			assert.equal(result[1][0][1], "Orth & Newby, Constitution, 27");
+			assert.equal(result[1][0][1], "Orth & Newby, Constitution, supra, at 27");
 		});
 
 		it("should render an inline error when no case citation branch matches", async function () {
@@ -780,9 +780,31 @@ describe("Zotero.Cite", function () {
 		var {
 			DEFAULT_CITATION_MACROS,
 			buildMacroCitation,
+			extractMacroInputAtCursor,
 			matchMacroInput,
 			migrateLegacyMacroDefinition
 		} = ChromeUtils.importESModule("chrome://zotero/content/integration/citationMacrosCore.mjs");
+
+		it("should extract the complete macro immediately before the Word caret", function () {
+			assert.equal(
+				extractMacroInputAtCursor("The statute is \\42 usc 1983"),
+				"\\42 usc 1983"
+			);
+			assert.equal(
+				extractMacroInputAtCursor("See (\\ncgs90-21.11 to 12\t"),
+				"\\ncgs90-21.11 to 12"
+			);
+			assert.isNull(extractMacroInputAtCursor("C:\\authorities\\42usc1983"));
+			assert.isNull(extractMacroInputAtCursor("A literal \\"));
+
+			var match = matchMacroInput(
+				DEFAULT_CITATION_MACROS,
+				extractMacroInputAtCursor("The statute is \\42 usc 1983"),
+				{ cslTypeMap: { statute: "legislation" } }
+			);
+			assert.equal(match.itemData.volume, "42");
+			assert.equal(match.itemData.section, "sec. 1983");
+		});
 
 		it("should split compound suffix pinpoints from macro source identity", function () {
 			var match = matchMacroInput(DEFAULT_CITATION_MACROS, "\\ncgs90-21.11(a) ", { requireComplete: true });

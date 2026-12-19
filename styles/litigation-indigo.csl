@@ -10,13 +10,17 @@
     <category citation-format="note"/>
     <category field="law"/>
     <summary>Simple CSL-M litigation style for U.S. litigation materials.</summary>
-    <updated>2026-07-05</updated>
+    <updated>2026-08-13</updated>
     <rights license="http://creativecommons.org/licenses/by-sa/3.0/">This work is licensed under a Creative Commons Attribution-ShareAlike 3.0 License</rights>
   </info>
 
   <locale>
     <terms>
       <term name="and" form="symbol">&amp;</term>
+      <term name="chapter" form="symbol">
+        <single>ch.</single>
+        <multiple>chs.</multiple>
+      </term>
       <term name="ibid">id.</term>
       <term name="number" form="short">
         <single>No.</single>
@@ -188,6 +192,14 @@
     </choose>
   </macro>
 
+  <macro name="hereinafter-supra-short">
+    <group delimiter=", ">
+      <text variable="hereinafter"/>
+      <text value="supra" font-style="italic"/>
+      <text macro="pinpoint-at"/>
+    </group>
+  </macro>
+
   <macro name="case-title">
     <group delimiter=" ">
       <text variable="title" font-style="italic"/>
@@ -227,7 +239,7 @@
         <group delimiter=" ">
           <group>
             <text variable="document-name"/>
-            <text variable="publication-number" prefix=" (" suffix=")"/>
+            <text variable="publication-number" prefix=" [" suffix="]"/>
           </group>
           <text macro="case-document-locator"/>
         </group>
@@ -245,6 +257,33 @@
         </group>
       </else-if>
     </choose>
+  </macro>
+
+  <!-- On a short-form citation, the document remains essential. When both a
+       document name and number are present, the number alone identifies the
+       document without redundantly repeating its name. -->
+  <macro name="case-document-prefix-short">
+    <choose>
+      <if variable="publication-number">
+        <group delimiter=" ">
+          <text variable="publication-number"/>
+          <text macro="case-document-locator"/>
+        </group>
+      </if>
+      <else-if variable="document-name">
+        <group delimiter=" ">
+          <text variable="document-name"/>
+          <text macro="case-document-locator"/>
+        </group>
+      </else-if>
+    </choose>
+  </macro>
+
+  <macro name="case-short-heading">
+    <group delimiter=", ">
+      <text macro="case-document-prefix-short"/>
+      <text macro="case-title-short"/>
+    </group>
   </macro>
 
   <macro name="case-reporter-full">
@@ -323,9 +362,14 @@
           <condition match="any" variable="page page-first"/>
         </conditions>
         <choose>
-          <if variable="locator">
-            <text macro="case-reporter-short"/>
+          <!-- A document locator points into the cited document, not into the
+               reporter. Retain the case's opening page in that situation. -->
+          <if variable="document-name publication-number" match="any">
+            <text macro="case-reporter-full"/>
           </if>
+          <else-if variable="locator">
+            <text macro="case-reporter-short"/>
+          </else-if>
           <else>
             <text macro="case-reporter-full"/>
           </else>
@@ -340,21 +384,80 @@
     </choose>
   </macro>
 
-  <macro name="case-court-date">
+  <macro name="case-date">
+    <choose>
+      <!-- For a litigation document cited through a reporter, the
+           parenthetical remains the case parenthetical and uses the decision
+           year. For other document citations, prefer the exact filing date. -->
+      <if>
+        <conditions match="all">
+          <condition variable="document-name publication-number" match="any"/>
+          <condition variable="volume container-title" match="all"/>
+          <condition variable="page page-first" match="any"/>
+          <condition variable="issued"/>
+        </conditions>
+        <date variable="issued" form="text" date-parts="year"/>
+      </if>
+      <else-if>
+        <conditions match="all">
+          <condition variable="document-name publication-number" match="any"/>
+          <condition variable="submitted"/>
+        </conditions>
+        <date variable="submitted" form="text" date-parts="year-month-day"/>
+      </else-if>
+      <else-if type="legal_case" variable="archive archive_location" match="all">
+        <text macro="date-year"/>
+      </else-if>
+      <else-if variable="container-title">
+        <text macro="date-year"/>
+      </else-if>
+      <else>
+        <text macro="date-full"/>
+      </else>
+    </choose>
+  </macro>
+
+  <macro name="case-court">
+    <names variable="authority">
+      <name and="symbol" form="short"/>
+      <institution institution-parts="short"/>
+    </names>
+  </macro>
+
+  <macro name="case-court-and-date">
     <group delimiter=" " prefix="(" suffix=")">
-      <text variable="authority" form="short"/>
-      <choose>
-        <if type="legal_case" variable="archive archive_location" match="all">
-          <text macro="date-year"/>
-        </if>
-        <else-if variable="container-title">
-          <text macro="date-year"/>
-        </else-if>
-        <else>
-          <text macro="date-full"/>
-        </else>
-      </choose>
+      <text macro="case-court"/>
+      <text macro="case-date"/>
     </group>
+  </macro>
+
+  <macro name="case-court-date">
+    <choose>
+      <if variable="authority issued" match="all">
+        <text macro="case-court-and-date"/>
+      </if>
+      <else-if>
+        <conditions match="all">
+          <condition variable="authority"/>
+          <condition variable="document-name publication-number" match="any"/>
+          <condition variable="submitted"/>
+        </conditions>
+        <text macro="case-court-and-date"/>
+      </else-if>
+      <else-if variable="authority">
+        <text macro="case-court" prefix="(" suffix=")"/>
+      </else-if>
+      <else-if variable="issued">
+        <text macro="case-date" prefix="(" suffix=")"/>
+      </else-if>
+      <else-if>
+        <conditions match="all">
+          <condition variable="document-name publication-number" match="any"/>
+          <condition variable="submitted"/>
+        </conditions>
+        <text macro="case-date" prefix="(" suffix=")"/>
+      </else-if>
+    </choose>
   </macro>
 
   <macro name="case-publication-history">
@@ -416,6 +519,14 @@
     <choose>
       <if variable="document-name publication-number" match="none">
         <text macro="case-locator-full"/>
+      </if>
+    </choose>
+  </macro>
+
+  <macro name="case-locator-short-unless-document">
+    <choose>
+      <if variable="document-name publication-number" match="none">
+        <text macro="case-locator-short"/>
       </if>
     </choose>
   </macro>
@@ -568,11 +679,11 @@
           <condition variable="call-number DOI" match="any"/>
         </conditions>
         <group delimiter=", ">
-          <text macro="case-title-short"/>
+          <text macro="case-short-heading"/>
           <text macro="case-vendor-neutral"/>
           <choose>
             <if variable="locator">
-              <text macro="case-locator-short"/>
+              <text macro="case-locator-short-unless-document"/>
             </if>
           </choose>
         </group>
@@ -584,12 +695,12 @@
           <condition match="any" variable="page page-first"/>
         </conditions>
         <group delimiter=", ">
-          <text macro="case-title-short"/>
+          <text macro="case-short-heading"/>
           <group delimiter=" ">
             <text macro="case-main-short"/>
             <choose>
               <if variable="locator">
-                <text macro="case-locator-short"/>
+                <text macro="case-locator-short-unless-document"/>
               </if>
             </choose>
           </group>
@@ -601,12 +712,12 @@
           <condition variable="collection-number archive archive_location" match="all"/>
         </conditions>
         <group delimiter=", ">
-          <text macro="case-title-short"/>
+          <text macro="case-short-heading"/>
           <group delimiter=" ">
             <text macro="case-main-short"/>
             <choose>
               <if variable="locator">
-                <text macro="case-locator-short"/>
+                <text macro="case-locator-short-unless-document"/>
               </if>
             </choose>
           </group>
@@ -618,12 +729,12 @@
           <condition variable="number"/>
         </conditions>
         <group delimiter=", ">
-          <text macro="case-title-short"/>
+          <text macro="case-short-heading"/>
           <group delimiter=" ">
             <text macro="case-main-short"/>
             <choose>
               <if variable="locator">
-                <text macro="case-locator-short"/>
+                <text macro="case-locator-short-unless-document"/>
               </if>
             </choose>
           </group>
@@ -771,6 +882,16 @@
     </choose>
   </macro>
 
+  <!-- Bibliography entries spell out the constitutional code title even
+       though citation forms continue to use its standard abbreviation. -->
+  <macro name="constitution-source-bibliography">
+    <group delimiter=" ">
+      <text variable="container-title" form="long" font-variant="small-caps"/>
+      <text variable="section"/>
+      <text macro="pinpoint"/>
+    </group>
+  </macro>
+
   <macro name="legal-date">
     <group delimiter=" " prefix="(" suffix=")">
       <text macro="date-year"/>
@@ -855,7 +976,10 @@
         </conditions>
         <text macro="legal-act-number"/>
       </if>
-      <else-if type="legislation regulation constitution" match="any">
+      <else-if type="constitution">
+        <text macro="constitution-source-bibliography"/>
+      </else-if>
+      <else-if type="legislation regulation" match="any">
         <text macro="legal-source"/>
       </else-if>
       <else>
@@ -1028,10 +1152,17 @@
   </macro>
 
   <macro name="important-thing-short">
-    <group delimiter=", ">
-      <text macro="important-thing-title-short"/>
-      <text macro="pinpoint"/>
-    </group>
+    <choose>
+      <if variable="hereinafter">
+        <text macro="hereinafter-supra-short"/>
+      </if>
+      <else>
+        <group delimiter=", ">
+          <text macro="important-thing-title-short"/>
+          <text macro="pinpoint"/>
+        </group>
+      </else>
+    </choose>
   </macro>
 
   <macro name="important-thing-date-short">
@@ -1093,10 +1224,17 @@
   </macro>
 
   <macro name="normal-thing-in-important-thing-short">
-    <group delimiter=", ">
-      <text macro="thing-title-italic-short"/>
-      <text macro="pinpoint"/>
-    </group>
+    <choose>
+      <if variable="hereinafter">
+        <text macro="hereinafter-supra-short"/>
+      </if>
+      <else>
+        <group delimiter=", ">
+          <text macro="thing-title-italic-short"/>
+          <text macro="pinpoint"/>
+        </group>
+      </else>
+    </choose>
   </macro>
 
   <macro name="periodical-thing-full">
@@ -1214,10 +1352,17 @@
   </macro>
 
   <macro name="normal-thing-short">
-    <group delimiter=", ">
-      <text macro="thing-title-italic-short"/>
-      <text macro="pinpoint"/>
-    </group>
+    <choose>
+      <if variable="hereinafter">
+        <text macro="hereinafter-supra-short"/>
+      </if>
+      <else>
+        <group delimiter=", ">
+          <text macro="thing-title-italic-short"/>
+          <text macro="pinpoint"/>
+        </group>
+      </else>
+    </choose>
   </macro>
 
   <macro name="citation">

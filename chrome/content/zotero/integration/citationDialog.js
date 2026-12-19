@@ -801,10 +801,14 @@ class LibraryLayout extends Layout {
 	
 	async _initCollectionTree() {
 		const CollectionTree = require('zotero/collectionTree');
+		// Follow the main window when starting a new dialog. Its selection may
+		// have changed since the previous citation dialog was closed.
+		const initialFolder = Zotero.getActiveZoteroPane()?.collectionsView?.selectedTreeRow?.id
+			|| Zotero.Prefs.get("integration.citationDialogCollectionLastSelected");
 		this.collectionsView = await CollectionTree.init(_id('zotero-collections-tree'), {
 			onSelectionChange: this._onCollectionSelection.bind(this),
 			hideSources: ['duplicates', 'trash', 'feeds'],
-			initialFolder: Zotero.Prefs.get("integration.citationDialogCollectionLastSelected"),
+			initialFolder,
 			onActivate: () => {},
 			filterLibraryIDs: io.filterLibraryIDs
 		});

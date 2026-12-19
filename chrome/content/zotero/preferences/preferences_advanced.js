@@ -67,6 +67,12 @@ Zotero_Preferences.Advanced = {
 	},
 	
 	
+	showDebugLogs: async function () {
+		let path = Zotero.Debug.getFileLoggingDirectory();
+		if (!(await IOUtils.exists(path))) path = Zotero.Profile.dir;
+		await Zotero.File.reveal(path);
+	},
+
 	updateTranslators: async function () {
 		var updated = await Zotero.Schema.updateFromRepository(Zotero.Schema.REPO_UPDATE_MANUAL);
 		var button = document.getElementById('updateButton');

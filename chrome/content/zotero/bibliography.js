@@ -262,12 +262,11 @@ window.Zotero_File_Interface_Bibliography = new function () {
 			let globallyDisabled = Zotero.Prefs.get("integration.inlineMacroCapture") === false;
 			let inlineMacroCapture = _io.inlineMacroCapture;
 			if (inlineMacroCapture === undefined) {
-				inlineMacroCapture = !globallyDisabled;
+				inlineMacroCapture = true;
 			}
-			// The global pref overrides the doc pref when off (see
-			// Zotero.Integration.getSession), so don't offer the toggle
+			// The global pref is a master switch. Disable this control while it is
+			// off, but preserve the document's value for when it is re-enabled.
 			if (globallyDisabled) {
-				inlineMacroCapture = false;
 				document.getElementById("inlineMacroCapture").disabled = true;
 			}
 			document.getElementById("inlineMacroCapture").checked = !!inlineMacroCapture;

@@ -32,6 +32,8 @@ Zotero.Debug = new function () {
 	var _consoleViewerQueue = [];
 	var _consoleViewerListener;
 	var _listeners = [];
+	var _fileStream, _file, _fileBytes = 0, _fileObserver;
+	const FILE_LOG_LIMIT = 10 * 1024 * 1024;
 	
 	/**
 	 * Initialize debug logging
@@ -69,6 +71,16 @@ Zotero.Debug = new function () {
 		
 		this.storing = _store;
 		this.updateEnabled();
+		this._configureFileLogging();
+		if (!_fileObserver) {
+			_fileObserver = Zotero.Prefs.registerObserver('debug.logToFile',
+				() => this._configureFileLogging());
+			Zotero.addShutdownListener(() => {
+				this._closeLogFile();
+				Zotero.Prefs.unregisterObserver(_fileObserver);
+				_fileObserver = null;
+			});
+		}
 		
 		// Enable dump() from window (non-XPCOM) scopes when terminal or viewer logging is enabled.
 		// (These will always go to the terminal, even in viewer mode.)
@@ -139,6 +151,10 @@ Zotero.Debug = new function () {
 		
 		if (stack) {
 			message += '\n' + this.stackToString(stack);
+		}
+
+		if (_fileStream) {
+			this._writeLogFile('(' + level + ')' + deltaStrStore + ': ' + message);
 		}
 		
 		if (_console || _consoleViewer || _listeners.length) {
@@ -274,7 +290,97 @@ Zotero.Debug = new function () {
 	
 	
 	this.updateEnabled = function () {
-		this.enabled = _console || _consoleViewer || _store || _listeners.length;
+		this.enabled = _console || _consoleViewer || _store || _listeners.length || !!_fileStream;
+	};
+
+	/** Persistent, opt-in logs live in the profile, outside the library/sync directory. */
+	this.getFileLoggingDirectory = function () {
+		let directory = Services.dirsvc.get('ProfD', Ci.nsIFile);
+		directory.append('debug-logs');
+		return directory.path;
+	};
+
+	this._configureFileLogging = function () {
+		this._closeLogFile();
+		if (!Zotero.Prefs.get('debug.logToFile')) return;
+		try {
+			let directory = Cc['@mozilla.org/file/local;1'].createInstance(Ci.nsIFile);
+			directory.initWithPath(this.getFileLoggingDirectory());
+			if (!directory.exists()) directory.create(Ci.nsIFile.DIRECTORY_TYPE, 0o700);
+			_file = directory.clone();
+			_file.append('citate-debug.log');
+			_fileBytes = _file.exists() ? _file.fileSize : 0;
+			this._openLogFile();
+			this.updateEnabled();
+			this._writeLogFile(`=== Citate ${Zotero.version}; ${Services.appinfo.OS}; `
+				+ `${Services.appinfo.XPCOMABI}; file logging enabled ===`);
+		}
+		catch (e) {
+			this._fileLoggingFailed(e);
+		}
+	};
+
+	this._openLogFile = function () {
+		// Unbuffered UTF-8 writes finish before returning to the caller. A Word or
+		// Citate process crash therefore cannot strand the last records in a JS queue.
+		_fileStream = Cc['@mozilla.org/network/file-output-stream;1']
+			.createInstance(Ci.nsIFileOutputStream);
+		_fileStream.init(_file, 0x02 | 0x08 | 0x10, 0o600, 0);
+	};
+
+	this._closeLogFile = function () {
+		if (_fileStream) {
+			try {
+				_fileStream.close();
+			}
+			catch (e) {
+				Components.utils.reportError(e);
+			}
+			_fileStream = null;
+		}
+		this.updateEnabled();
+	};
+
+	this._writeLogFile = function (message) {
+		try {
+			if (_fileBytes >= FILE_LOG_LIMIT) {
+				this._closeLogFile();
+				let previous = _file.parent;
+				previous.append('citate-debug.log.1');
+				if (previous.exists()) previous.remove(false);
+				_file.moveTo(null, previous.leafName);
+				_file.leafName = 'citate-debug.log';
+				_fileBytes = 0;
+				this._openLogFile();
+				this.updateEnabled();
+			}
+			// Cap individual messages as well as total file size (e.g. raw page HTML).
+			if (message.length > 256 * 1024) {
+				message = message.slice(0, 256 * 1024) + '\n[log message truncated]';
+			}
+			let converter = Cc['@mozilla.org/intl/scriptableunicodeconverter']
+				.createInstance(Ci.nsIScriptableUnicodeConverter);
+			converter.charset = 'UTF-8';
+			let bytes = converter.ConvertFromUnicode(`${new Date().toISOString()} ${message}\n\n`)
+				+ converter.Finish();
+			let offset = 0;
+			while (offset < bytes.length) {
+				let written = _fileStream.write(bytes.slice(offset), bytes.length - offset);
+				if (!written) throw new Error('Unable to write Citate debug log');
+				offset += written;
+			}
+			_fileBytes += bytes.length;
+		}
+		catch (e) {
+			this._fileLoggingFailed(e);
+		}
+	};
+
+	this._fileLoggingFailed = function (error) {
+		// Reporting through Zotero.debug() here would recurse. A logging failure
+		// must never abort a citation command or prevent application startup.
+		this._closeLogFile();
+		Components.utils.reportError(error);
 	};
 	
 	

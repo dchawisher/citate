@@ -74,6 +74,8 @@ const URL_WRAPPING_MODES = new Set(["minimal", "aggressive"]);
 const DELAYED_STYLING_PREF = "delayedCitationStyling";
 const DEFAULT_DELAYED_STYLING_PREF = "integration.delayedCitationStyling";
 const INLINE_MACRO_PREF = "inlineMacroCapture";
+const INLINE_MACRO_PREF_VERSION = "inlineMacroCaptureVersion";
+const CURRENT_INLINE_MACRO_PREF_VERSION = 2;
 const DEFAULT_INLINE_MACRO_PREF = "integration.inlineMacroCapture";
 const DISABLE_ID_PREF = "disableIdCitations";
 const DEFAULT_DISABLE_ID_PREF = "integration.disableIdCitations";
@@ -428,11 +430,6 @@ Zotero.Integration = new function () {
 			Zotero.Integration.currentDoc = Zotero.Integration.currentWindow = false;
 			deferred.resolve();
 
-			// Keep a hidden macro-pill window warm so the inline macro trigger can
-			// show it without paying window-creation latency
-			if (Zotero.isWin && agent == 'WinWord') {
-				Zotero.Integration.MacroPill.precreate();
-			}
 		}
 	};
 
@@ -581,6 +578,9 @@ Zotero.Integration = new function () {
 		// the display of the dialog is blocked until fields are fetched and it is able to run.
 		// So we make sure cleanup is finished before the dialog is closed, but otherwise
 		// we should not delay the dialog display
+		// A metadata review can open while the accepted citation dialog shows progress.
+		const previousWindow = Zotero.Integration.currentWindow;
+		const previousWindowType = Zotero.Integration.currentWindowType;
 		let cleanupPromise = Zotero.Integration.currentDoc.cleanup();
 		await Zotero.Integration.currentSession?.progressBar.hide(true);
 		Zotero.Integration.currentWindowType = windowType;
@@ -607,7 +607,11 @@ Zotero.Integration = new function () {
 				return;
 			}
 			
-			Zotero.Integration.currentWindow = false;
+			if (Zotero.Integration.currentWindow === window) {
+				const parentIsOpen = previousWindow && !previousWindow.closed;
+				Zotero.Integration.currentWindow = parentIsOpen ? previousWindow : false;
+				Zotero.Integration.currentWindowType = parentIsOpen ? previousWindowType : undefined;
+			}
 			deferred.resolve();
 		}
 		window.addEventListener("unload", listener, false);
@@ -629,9 +633,9 @@ Zotero.Integration = new function () {
 			// Avoid showing the progress bar on macOS when initiating commands that
 			// display an UI interface, otherwise the Zotero window is brought to the front
 			// along with the UI when the progress bar is closed.
-			// Never show it for expandMacros/insertInlineMacro, which are inline,
-			// non-blocking operations that should leave focus in the word processor.
-			if (!["expandMacros", "insertInlineMacro"].includes(command)
+			// Never show it for expandMacros, which is an inline, non-blocking
+			// operation that should leave focus in the word processor.
+			if (command != "expandMacros"
 					&& (!Zotero.isMac || ["refresh", "removeCodes", "addEditBibliography"].includes(command))) {
 				progressBar.show();
 			}
@@ -699,17 +703,15 @@ Zotero.Integration = new function () {
 				// any other operation the user was trying to perform since the document will change
 				// significantly
 			} else {
-				// Seed the inline-macro doc pref from the global default so the Word
-				// template can read it from the document properties (the VBA backslash
-				// handler checks it without a round-trip). When the global pref is off
-				// it overrides the doc pref: the VBA handler would otherwise swallow
-				// keystrokes waiting for a pill window this process will never show.
+				// The retired pill forced this preference off in every document while
+				// the global kill switch was disabled. Migrate those polluted document
+				// values once, then preserve the user's per-document choice. The global
+				// preference remains a non-destructive master switch.
 				if (data.prefs.fieldType) {
-					if (Zotero.Prefs.get(DEFAULT_INLINE_MACRO_PREF) === false) {
-						data.prefs[INLINE_MACRO_PREF] = false;
-					}
-					else if (data.prefs[INLINE_MACRO_PREF] === undefined) {
+					if ((data.prefs[INLINE_MACRO_PREF_VERSION] || 0)
+							< CURRENT_INLINE_MACRO_PREF_VERSION) {
 						data.prefs[INLINE_MACRO_PREF] = true;
+						data.prefs[INLINE_MACRO_PREF_VERSION] = CURRENT_INLINE_MACRO_PREF_VERSION;
 					}
 				}
 				try {
@@ -814,143 +816,6 @@ Zotero.Integration.REMOVE_CODE = 3;
  * All methods for interacting with a document
  * @constructor
  */
-/**
- * Controller for the inline citation-macro entry pill (macroPill.xhtml): a small
- * chromeless window positioned at the Word caret when the user presses "\" in the
- * document. The Word template messages arrive via the command-line handler as the
- * pseudo-commands "showMacroPill" (payload: "x,y" caret screen pixels) and
- * "pillBuffer" (payload: comma-separated char codes typed before the pill took
- * focus). These bypass execCommand: showing the pill must not wait on a session.
- */
-Zotero.Integration.MacroPill = new function () {
-	var _window = null;
-	var _api = null;
-	var _context = null;
-	var _pendingShow = null;
-	var _pendingCodes = [];
-
-	this.precreate = function () {
-		if (Zotero.Prefs.get(DEFAULT_INLINE_MACRO_PREF) === false) {
-			return;
-		}
-		try {
-			_ensureWindow();
-		}
-		catch (e) {
-			Zotero.logError(e);
-		}
-	};
-
-	this.handleCommand = function (command, agent, docId, templateVersion, data) {
-		if (Zotero.Prefs.get(DEFAULT_INLINE_MACRO_PREF) === false) {
-			Zotero.debug(`MacroPill: ignoring ${command}; inline macro capture disabled`);
-			return;
-		}
-		try {
-			Zotero.debug(`MacroPill: ${command} data='${data}'`);
-			if (command == "showMacroPill") {
-				_context = { agent, docId, templateVersion };
-				let [x, y] = String(data || "").split(",").map(n => parseInt(n, 10));
-				if (isNaN(x) || isNaN(y)) {
-					x = y = 200;
-				}
-				_ensureWindow();
-				if (_api) {
-					_showNow({ x, y });
-				}
-				else {
-					Zotero.debug("MacroPill: window not loaded yet; queueing show");
-					_pendingShow = { x, y };
-				}
-			}
-			else if (command == "pillBuffer") {
-				let codes = String(data || "").split(",")
-					.map(n => parseInt(n, 10))
-					.filter(n => !isNaN(n));
-				if (!codes.length) {
-					return;
-				}
-				if (_api && !_pendingShow) {
-					_api.appendCodes(codes);
-				}
-				else {
-					_pendingCodes.push(...codes);
-				}
-			}
-		}
-		catch (e) {
-			Zotero.logError(e);
-		}
-	};
-
-	function _ensureWindow() {
-		if (_window && !_window.closed) {
-			return;
-		}
-		Zotero.debug("MacroPill: opening pill window");
-		_api = null;
-		var io = { onLoad: _onLoad, onCommit: _onCommit, onCancel: _onCancel, onLog: _onLog };
-		io.wrappedJSObject = io;
-		_window = Components.classes["@mozilla.org/embedcomp/window-watcher;1"]
-			.getService(Components.interfaces.nsIWindowWatcher)
-			.openWindow(null, 'chrome://zotero/content/integration/macroPill.xhtml', '',
-				'chrome,popup,titlebar=no,resizable=no,width=280,height=38', io);
-	}
-
-	function _onLog(msg) {
-		Zotero.debug("MacroPill: " + msg);
-	}
-
-	function _onLoad(api) {
-		Zotero.debug("MacroPill: window ready");
-		_api = api;
-		if (_pendingShow) {
-			let p = _pendingShow;
-			_pendingShow = null;
-			_showNow(p);
-		}
-	}
-
-	function _showNow(p) {
-		try {
-			_api.showAt(p.x, p.y);
-			if (_pendingCodes.length) {
-				let codes = _pendingCodes;
-				_pendingCodes = [];
-				_api.appendCodes(codes);
-			}
-		}
-		catch (e) {
-			Zotero.logError(e);
-		}
-	}
-
-	function _reset() {
-		var context = _context;
-		_context = null;
-		_window = null;
-		_api = null;
-		_pendingShow = null;
-		_pendingCodes = [];
-		Zotero.Integration.MacroPill.precreate();
-		return context;
-	}
-
-	function _onCommit(text, terminator) {
-		var context = _reset();
-		Zotero.debug(`MacroPill: commit '${text}' (${terminator})`);
-		if (!context) {
-			return;
-		}
-		Zotero.Integration.execCommand(context.agent, "insertInlineMacro", context.docId,
-			context.templateVersion, JSON.stringify({ text, terminator }));
-	}
-
-	function _onCancel() {
-		_reset();
-	}
-};
-
 Zotero.Integration.Interface = function (app, doc, session) {
 	this._app = app;
 	this._doc = doc;
@@ -1008,25 +873,25 @@ Zotero.Integration.Interface.prototype.addEditCitation = async function (docFiel
 };
 
 /**
- * Expands citation macro tokens (e.g. "\ncgs90-21.11to12") present in the paragraph
- * containing the cursor into citation fields, without opening the citation dialog.
- * Falls back to addEditCitation() when the cursor is in an existing citation, no
- * token matches an enabled macro definition, or the word processor plugin does not
- * support locating tokens.
+ * Expands a citation macro (e.g. "\ncgs90-21.11to12") immediately before the
+ * cursor, without opening the citation dialog. Falls back to addEditCitation()
+ * when the cursor is in an existing citation, no macro matches, or inline macros
+ * are disabled globally or for this document.
  *
- * @param macroContext {String} The text of the paragraph containing the cursor
+ * @param macroContext {String} The current paragraph from its start through the cursor
  * @return {Promise}
  */
 Zotero.Integration.Interface.prototype.expandMacros = async function (macroContext) {
 	await this._session.init(false, false);
 	var docField = await this._doc.cursorInField(this._session.data.prefs['fieldType']);
 	if (docField || !macroContext || !this._doc.convertTokensToFields
-			|| Zotero.Prefs.get(DEFAULT_INLINE_MACRO_PREF) === false) {
+			|| Zotero.Prefs.get(DEFAULT_INLINE_MACRO_PREF) === false
+			|| this._session.data.prefs[INLINE_MACRO_PREF] === false) {
 		return this.addEditCitation(docField);
 	}
 
 	let citations = await this._session.expandMacroTokens(macroContext);
-	if (!citations) {
+	if (citations === false) {
 		return this.addEditCitation();
 	}
 	// Always write expansions as delayed citations: a single-cluster citeproc pass
@@ -1037,52 +902,6 @@ Zotero.Integration.Interface.prototype.expandMacros = async function (macroConte
 	for (let citation of citations) {
 		await this._session.writeDelayedCitation(citation.field, citation);
 	}
-};
-
-/**
- * Inserts the citation committed from the inline macro pill at the cursor. The
- * pill captured the text, so nothing has to be located or removed in the document.
- * Unmatched text is inserted literally (with its leading backslash) so nothing the
- * user typed is lost; terminator "literal" means a bare backslash was requested.
- *
- * @param commandData {String} JSON: { text, terminator }
- * @return {Promise}
- */
-Zotero.Integration.Interface.prototype.insertInlineMacro = async function (commandData) {
-	var text = "", terminator = "";
-	try {
-		({ text = "", terminator = "" } = JSON.parse(commandData || "{}"));
-	}
-	catch (e) {
-		Zotero.logError(e);
-		return;
-	}
-	await this._session.init(false, false);
-
-	if (terminator == "literal") {
-		return this._doc.insertText("\\");
-	}
-	if (!text) {
-		return;
-	}
-
-	const { CitateCitationMacros } = ChromeUtils.importESModule(
-		'chrome://zotero/content/integration/citationMacros.mjs');
-	await CitateCitationMacros.init();
-	var match = await CitateCitationMacros.matchInput("\\" + text);
-	if (!match) {
-		return this._doc.insertText(
-			Zotero.Utilities.htmlSpecialChars("\\" + text));
-	}
-
-	var citationField = new Zotero.Integration.CitationField(
-		await this._session.addField(true), 'TEMP');
-	var citation = new Zotero.Integration.Citation(citationField, {
-		citationItems: [await this._session._buildMacroCitationItem(match)]
-	}, await citationField.getNoteIndex());
-	// Same fast path as expandMacros: single-cluster citeproc write, document
-	// marked stale for the next full update
-	await this._session.writeDelayedCitation(citationField, citation);
 };
 
 /**
@@ -2427,50 +2246,41 @@ Zotero.Integration.Session.prototype.createEmbeddedCitationItem = async function
 };
 
 /**
- * Converts macro tokens present in the given paragraph text into citation fields
- * and registers the resulting citations with the session. Modeled on cite() and
- * _insertNoteIntoDocument(), but headless: the citation items come from the macro
- * engine instead of the citation dialog.
+ * Converts the macro immediately before the cursor into a citation field and
+ * registers the resulting citation with the session. Modeled on cite() and
+ * _insertNoteIntoDocument(), but headless: the citation item comes from the macro
+ * engine instead of the citation dialog. Only the trailing macro is considered,
+ * so cost is independent of paragraph and document length.
  *
- * @param macroContext {String} The text of the paragraph containing the cursor
- * @return {Promise<Zotero.Integration.Citation[]|false>} false when nothing was expanded
+ * @param macroContext {String} The current paragraph from its start through the cursor
+ * @return {Promise<Zotero.Integration.Citation[]|false>} false when no macro matched;
+ *     an empty array when the caret moved before the native replacement
  */
 Zotero.Integration.Session.prototype.expandMacroTokens = async function (macroContext) {
 	const { CitateCitationMacros } = ChromeUtils.importESModule(
 		'chrome://zotero/content/integration/citationMacros.mjs');
 	await CitateCitationMacros.init();
 
-	let matches = [];
-	for (let token of CitateCitationMacros.extractTokens(macroContext)) {
-		let match = await CitateCitationMacros.matchInput(token);
-		if (match) {
-			matches.push({ token, match });
-		}
-	}
-	if (!matches.length) {
+	let token = CitateCitationMacros.extractInputAtCursor(macroContext);
+	let match = token && await CitateCitationMacros.matchInput(token);
+	if (!match) {
 		return false;
 	}
 
-	// No document-wide sync here: the citations are written through
+	// No document-wide sync here: the citation is written through
 	// writeDelayedCitation(), which needs no field indices and does its own session
 	// bookkeeping, so expansion cost stays independent of document size.
-	// Convert one token per call: the plugin converts the first occurrence outside
-	// a field, so repeated identical tokens resolve to successive occurrences.
-	let citations = [];
-	for (let { token, match } of matches) {
-		let rawFields = await this._doc.convertTokensToFields(
-			[token], this.data.prefs.noteType, this.data.prefs.fieldType);
-		if (!rawFields.length) {
-			Zotero.debug(`Integration: macro token ${token} not found in paragraph; skipping`);
-			continue;
-		}
-		let citationField = new Zotero.Integration.CitationField(rawFields[0], 'TEMP');
-		let citation = new Zotero.Integration.Citation(citationField, {
-			citationItems: [await this._buildMacroCitationItem(match)]
-		}, await citationField.getNoteIndex());
-		citations.push(citation);
+	let rawFields = await this._doc.convertTokensToFields(
+		[token], this.data.prefs.noteType, this.data.prefs.fieldType);
+	if (!rawFields.length) {
+		Zotero.debug(`Integration: macro token ${token} is no longer before the cursor`);
+		return [];
 	}
-	return citations.length ? citations : false;
+	let citationField = new Zotero.Integration.CitationField(rawFields[0], 'TEMP');
+	let citation = new Zotero.Integration.Citation(citationField, {
+		citationItems: [await this._buildMacroCitationItem(match)]
+	}, await citationField.getNoteIndex());
+	return [citation];
 };
 
 /**
@@ -3045,7 +2855,7 @@ Zotero.Integration.Session.prototype._populateDocumentPreferencesIO = function (
 		io.delayedCitationStyling = Zotero.Prefs.get(DEFAULT_DELAYED_STYLING_PREF) !== false;
 	}
 	if (io.inlineMacroCapture === undefined) {
-		io.inlineMacroCapture = Zotero.Prefs.get(DEFAULT_INLINE_MACRO_PREF) !== false;
+		io.inlineMacroCapture = true;
 	}
 	if (!URL_WRAPPING_MODES.has(io.urlWrapping)) {
 		let defaultMode = Zotero.Prefs.get(DEFAULT_URL_WRAPPING_PREF);
@@ -3097,8 +2907,9 @@ Zotero.Integration.Session.prototype.applyDocumentManagerPreferences = async fun
 		? Zotero.Prefs.get(DEFAULT_DELAYED_STYLING_PREF) !== false
 		: !!io.delayedCitationStyling;
 	data.prefs[INLINE_MACRO_PREF] = io.inlineMacroCapture === undefined
-		? Zotero.Prefs.get(DEFAULT_INLINE_MACRO_PREF) !== false
+		? true
 		: !!io.inlineMacroCapture;
+	data.prefs[INLINE_MACRO_PREF_VERSION] = CURRENT_INLINE_MACRO_PREF_VERSION;
 	data.prefs.delayCitationUpdates = io.delayCitationUpdates;
 
 	var forceStyleReset = oldData

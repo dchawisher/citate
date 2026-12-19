@@ -98,52 +98,26 @@ export function looksLikeMacroInput(input) {
 	return (input || "").trim().startsWith("\\");
 }
 
-// Extracts candidate macro tokens (backslash-prefixed, whitespace-delimited runs)
-// from free-form text, e.g. a Word paragraph. Returns the exact substrings as they
-// appear in the text, minus trailing sentence punctuation, so callers can both
-// match them against definitions and locate them literally in the source document.
-export function extractMacroTokens(text) {
-	let tokens = [];
+// Returns the macro expression immediately before the Word caret. The Word
+// template sends only the current paragraph prefix, so the end of `text` is the
+// caret. Internal spaces are intentionally preserved: legal macros such as
+// "\\42 usc 1983" and "\\ncgs90-21.11 to 12" use them. A backslash begins a
+// macro only at a prose boundary, which avoids treating the tail of a Windows
+// path as a citation shortcut.
+export function extractMacroInputAtCursor(text) {
+	text = String(text || "").replace(/[\r\n\u000b]/g, " ").replace(/[\t ]+$/, "");
 	if (!text) {
-		return tokens;
+		return null;
 	}
-	let pattern = /\\[^\s\\]+/g;
-	let match;
-	while ((match = pattern.exec(text))) {
-		let token = trimMacroTokenPunctuation(match[0]);
-		if (token.length > 1) {
-			tokens.push(token);
-		}
-	}
-	return tokens;
-}
-
-function trimMacroTokenPunctuation(token) {
-	for (;;) {
-		let last = token[token.length - 1];
-		if ("\".,;:!?'’”".includes(last)) {
-			token = token.slice(0, -1);
+	for (let index = text.lastIndexOf("\\"); index != -1;
+			index = text.lastIndexOf("\\", index - 1)) {
+		if (index && !/[\s([{\"'\u201c\u2018]/.test(text[index - 1])) {
 			continue;
 		}
-		// Only trim unbalanced closers, so parenthetical sublocators like
-		// "21.11(a)(1)" keep their closing bracket
-		if ((last == ")" && countChar(token, "(") < countChar(token, ")"))
-			|| (last == "]" && countChar(token, "[") < countChar(token, "]"))) {
-			token = token.slice(0, -1);
-			continue;
-		}
-		return token;
+		let input = text.slice(index);
+		return input.length > 1 ? input : null;
 	}
-}
-
-function countChar(text, char) {
-	let count = 0;
-	for (let c of text) {
-		if (c == char) {
-			count++;
-		}
-	}
-	return count;
+	return null;
 }
 
 // Matching order: longest trigger wins, ties broken by id

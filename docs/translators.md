@@ -55,6 +55,11 @@ Westlaw HTML.
 
 Important translator changes from stock Zotero:
 
+- Case-name initialisms retain periods for one- and two-letter runs, including
+  `N.C.`, `U.S.`, and `J.M.` at the end of a party name. Runs of three or more
+  initials still compact (`F.B.I.` → `FBI`). This incorporates the supplied
+  August 19, 2026 translator change. Run the isolated title fixtures with
+  `node scripts/test-westlaw-initialisms.cjs` from the parent repo.
 - `translators/Westlaw.js` normalizes saved Westlaw item URLs to the document
   URL ending in `/View/FullText.html`, stripping query strings and
   hash/configuration data. Core duplicate handling uses that identity.

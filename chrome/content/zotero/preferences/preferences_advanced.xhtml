@@ -59,6 +59,17 @@
 			</vbox>
 		</groupbox>
 
+		<groupbox aria-labelledby="preferences-advanced-debug-logging-title">
+			<label><html:h2 id="preferences-advanced-debug-logging-title" data-l10n-id="preferences-advanced-debug-logging-title"/></label>
+			<checkbox data-l10n-id="preferences-advanced-debug-log-to-file"
+				preference="extensions.zotero.debug.logToFile" native="true"/>
+			<description data-l10n-id="preferences-advanced-debug-log-to-file-description"/>
+			<hbox>
+				<button data-l10n-id="preferences-advanced-debug-show-logs"
+					oncommand="Zotero_Preferences.Advanced.showDebugLogs()"/>
+			</hbox>
+		</groupbox>
+
 		<groupbox aria-labelledby="preferences-advanced-language-and-region-title">
 			<label><html:h2 id="preferences-advanced-language-and-region-title" data-l10n-id="preferences-advanced-language-and-region-title"/></label>
 

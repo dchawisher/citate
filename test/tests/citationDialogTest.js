@@ -1,3 +1,69 @@
+describe("Citation Dialog Initial Collection", function () {
+	let win, dialog, savedPrefs;
+	const url = "chrome://zotero/content/integration/citationDialog.xhtml";
+	const collectionPref = "integration.citationDialogCollectionLastSelected";
+	const modePref = "integration.citationDialogLastUsedMode";
+
+	async function openDialog() {
+		let io = {
+			accept() {}, cancel() {}, sort() {}, getItems: () => [],
+			citation: { citationItems: [], properties: { unsorted: false } },
+			allCitedDataLoadedPromise: Promise.resolve()
+		};
+		let promise = waitForWindow(url);
+		Services.ww.openWindow(null, url, "", "", io);
+		dialog = await promise;
+		while (!dialog.DIALOG_STATE.loaded) {
+			await Zotero.Promise.delay(10);
+		}
+	}
+
+	beforeEach(async function () {
+		savedPrefs = new Map([collectionPref, modePref, "lastViewedFolder"].map(
+			pref => [pref, Zotero.Prefs.get(pref)]
+		));
+		win = await loadZoteroPane();
+	});
+
+	afterEach(function () {
+		dialog?.close();
+		dialog = null;
+		win?.close();
+		for (let [pref, value] of savedPrefs) {
+			if (value === undefined) Zotero.Prefs.clear(pref);
+			else Zotero.Prefs.set(pref, value);
+		}
+	});
+
+	for (let mode of ["library", "list"]) {
+		it(`should follow the main collection on each opening from ${mode} mode`, async function () {
+			let stale = await createDataObject('collection');
+			let parent = await createDataObject('collection');
+			let selected = await createDataObject('collection', { parentID: parent.id });
+			let next = await createDataObject('collection');
+			await win.ZoteroPane.collectionsView.selectCollection(selected.id);
+			Zotero.Prefs.set(collectionPref, 'C' + stale.id);
+			Zotero.Prefs.set(modePref, mode);
+			await openDialog();
+			assert.equal(dialog.libraryLayout.collectionsView.selectedTreeRow.id, 'C' + selected.id);
+			await dialog.IOManager.toggleDialogMode("library");
+			assert.equal(dialog.libraryLayout.itemsView.collectionTreeRow.id, 'C' + selected.id);
+
+			// Browsing elsewhere in a popup must not determine the next popup's collection.
+			await dialog.libraryLayout.collectionsView.selectCollection(stale.id);
+			assert.equal(win.ZoteroPane.collectionsView.selectedTreeRow.id, 'C' + selected.id);
+			dialog.close();
+			dialog = null;
+			await win.ZoteroPane.collectionsView.selectCollection(next.id);
+			Zotero.Prefs.set(modePref, mode);
+			await openDialog();
+			assert.equal(dialog.libraryLayout.collectionsView.selectedTreeRow.id, 'C' + next.id);
+			await dialog.IOManager.toggleDialogMode("library");
+			assert.equal(dialog.libraryLayout.itemsView.collectionTreeRow.id, 'C' + next.id);
+		});
+	}
+});
+
 describe("Citation Dialog", function () {
 	let io = {
 		accept() {},

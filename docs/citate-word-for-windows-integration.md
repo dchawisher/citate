@@ -65,7 +65,12 @@ For VBA source edits, `tmp/rebuild-word-template-vba.sh` imports the extracted
 command, saves the template, then runs the ribbon XML helper. This still
 requires Word on Windows and Word's "Trust access to the VBA project object
 model" setting. It is the headless-ish path for editing VBA sources from the
-repo, but it is not a pure Linux compiler.
+repo, but it is not a pure Linux compiler. The extracted `ThisDocument.cls` is
+code-empty and the template may expose no `ThisDocument` VB component; the
+helper skips that specific absent/empty case but still fails if document-module
+source code would otherwise be lost. The helper performs the Word automation on
+a temporary native-Windows copy because Word may expose no editable VB component
+collection when the template is opened directly over `\\wsl.localhost`.
 
 The Windows launcher copies the staged Windows app bundle to native Windows
 storage before running it. Launching the app bundle through a symlink to the WSL
@@ -119,6 +124,91 @@ native Windows profile so the app can import it into the selected data
 directory on first launch. Current Workspaces storage lives in `zotero.sqlite`
 tables, not that profile pref.
 
+## Persistent Word Call Tracing
+
+The installed app's Advanced **Write debug logs to files** setting
+(`extensions.zotero.debug.logToFile`, default `false`) also enables the native
+connector's `setDebugLogPath` export. Both the JS bridge and DLL follow changes
+immediately; enabling the setting does not require reinstalling the template or
+restarting Word. The next Word command loads the connector if it has not yet
+been used in this Citate session.
+
+The profile's `debug-logs` folder contains:
+
+- `citate-debug.log`: normal Citate diagnostics plus native function BEGIN,
+  RETURN/status, and THROW records from the ctypes bridge.
+- `citate-word-native.log`: UTC timestamps, process/thread IDs, paired call IDs,
+  elapsed milliseconds, and BEGIN/RETURN/THROW records for generated Word COM
+  wrappers. Direct RTF `InsertFile`, document binding, and field enumeration
+  calls are traced too; direct HRESULT calls include the result code.
+
+The native trace does not read arguments or make extra COM calls to inspect
+objects. The narrowly scoped `InvokeHelper` macro in the central header wraps
+the generated Word classes and is undefined immediately afterward. It preserves
+the original MFC call and varargs, including ARM64 argument marshalling. The
+logger does not call JavaScript, run in the background, or buffer records in the
+process: the BEGIN write completes before Word is called. A missing RETURN
+identifies an interrupted/pending call, not by itself proof of a Word defect in
+that call. Logging can alter timing and is deliberately opt-in.
+
+Each native log rolls at 10 MiB and retains one `.1` file. No file is opened when
+disabled. File errors disable the native sink without throwing through the
+integration. Turning the setting off closes the handles and retains existing
+logs. Capture both logs and their `.1` files following a failure. No speculative
+field, revision-display, RTF, or layout workaround accompanies this diagnostic.
+
+Rebuild the DLLs for **all shipped architectures** after changing the export:
+`tmp/build-winword-integration.sh Release x64`, then `Release ARM64`, then
+`Release Win32`. Run these helpers sequentially: simultaneous Windows `pushd`
+operations against the WSL UNC tree can reuse/remove each other's drive mapping.
+Build the app with `npm run build`, then `app/scripts/dir_build -p w -a x64,arm64`
+to stage without launching. Copy `install/Citate.dotm` into each staged bundle's
+`integration/word-for-windows` as in the normal builder.
+
+Native regression test (from Windows PowerShell, in the submodule):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-debug-logging.ps1
+```
+
+This compiles the production logger and generated wrappers into a temporary
+console harness with a fake `IDispatch`. It checks disabled logging, Unicode
+paths, unchanged MFC values/BOOL marshalling, thrown COM exceptions, HRESULT
+records, rotation, invalid paths, and a BEGIN surviving process exit without
+cleanup. It never starts Citate or Word or opens a user document. ARM64 is
+compile-checked separately; running this x64 harness does not exercise ARM64
+Word at runtime.
+
+## Word Crash During End-of-Document Citation Insertion
+
+The September 25, 2026 crash handoff reproduced a Word layout crash when
+`cursorInField()` hid revisions and navigated forward beyond the last field
+before `insertField()` suspended screen updates. The `Field` branch now calls
+`ENSURE_OK(setScreenUpdatingStatus(doc, false))` before `prepareReadFieldCode()`.
+This uses the existing tracked state and cleanup lifetime. The bookmark branch,
+placeholder field, navigation, and cleanup are unchanged; `insertField()` keeps
+its suppression call for insertion paths that do not scan first.
+
+Rebuild the native ARM64 DLL with `./tmp/build-winword-integration.sh Release ARM64`.
+For an installer, follow `docs/releasing.md` with `-a arm64`; no template rebuild
+is needed. Preserve the local tracing sources when building: the older remote
+snapshot referenced by the handoff predates that instrumentation.
+
+Manual regression checks on the affected ARM64 Word machine, using fresh
+disposable copies of `AdStrat MTD.docx` and the rebuilt connector:
+
+- Insert at the end of body text via both the ribbon and keyboard shortcut.
+- Cancel Add/Edit Citation and complete or cancel editing an existing citation.
+- Exercise an ordinary error/early return, such as Edit Citation outside a citation.
+- Insert elsewhere in the body and in a footnote/endnote with tracked changes.
+
+Verify successful insertion where applicable, no leftover temporary citation on
+cancellation, repainting and `Application.ScreenUpdating` restored afterward,
+and revision-display/Track Changes state restored. A bare `Fields.Add` test
+does not exercise the failing sequence. These live checks are user-run under
+`AGENTS.md`; compilation and installer inspection do not establish the runtime
+result. Keep any separately reproduced cleanup failures out of this narrow fix.
+
 ## Small Caps Character Style
 
 Citate changes Word small-caps handling so the Citate integration can emit a
@@ -139,6 +229,46 @@ Windows submodule side:
 - Template style definitions live here, not in core Zotero.
 - The first Phase 3 spike proved this integration path before the rest of the
   Word/TOA work was built.
+
+## Inline Citation Macros
+
+The Word template binds `Ctrl+Shift+Z` to `ZoteroExpandMacrosOrCite`. With a
+collapsed selection, the macro sends the bounded current-paragraph prefix to
+Citate's `expandMacros` integration command. Citate falls back to Add/Edit
+Citation when there is no enabled macro immediately before the caret, so one
+shortcut serves both workflows.
+
+The template deliberately does not bind the backslash key. The abandoned pill
+implementation moved focus to a Gecko popup and buffered Word's pending keyboard
+messages in VBA; its launch/focus race could swallow ordinary input. It has been
+removed. VBA now only binds/triggers the command and transports the caret
+context.
+
+`convertTokensToFields` in `document.cpp` is the native atomic boundary. It
+requires a collapsed selection, compares the supplied token with the exact Word
+range immediately before the caret, checks both Word's field collection and its
+`wdInFieldCode`/`wdInFieldResult` range state, and only then replaces the text
+with a `TEMP` citation field. It performs no Word Find and no document field
+enumeration. A changed trailing range between the trigger and native call makes
+the verification fail safely.
+
+With Word closed, run the focused Windows regression harness from WSL:
+
+```sh
+./app/modules/zotero-word-for-windows-integration/scripts/test-inline-macro-word.sh
+```
+
+It starts an isolated hidden Word instance, runs `AutoExec` from the compiled
+`Citate.dotm`, verifies that `Ctrl+Shift+Z` is bound while ordinary backslash is
+not intercepted, and creates an isolated Firefox/Citate-style message window.
+Before invoking VBA it proves that this receiver owns both integration-window
+lookup paths, so a running Citate instance cannot receive the test commands. It
+then verifies the compiled macro's UTF-16 `expandMacros` paragraph payload and
+its no-macro `addEditCitation` fallback before calling the built x64 connector
+directly. The native checks prove exact trailing-token replacement plus
+moved-caret, existing-field, and non-collapsed-selection safeguards. The harness
+also prints trigger/transport and 20-run native conversion timing samples. It
+does not start Citate or touch a user document.
 
 ## Table Of Authorities
 

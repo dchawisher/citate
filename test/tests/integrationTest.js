@@ -125,6 +125,23 @@ describe("Zotero.Integration", function () {
 			});
 		},
 		/**
+		 * Converts exact macro tokens immediately before the cursor to fields.
+		 * The native Word implementation performs the range verification; this
+		 * dummy exposes both its successful and stale-selection return shapes.
+		 */
+		convertTokensToFields: function (tokens, noteType, fieldType) {
+			this.lastConvertedTokens = Array.from(tokens);
+			if (this.rejectTokenConversion) {
+				return [];
+			}
+			return tokens.map(() => {
+				let field = new DocumentPluginDummy.Field(this, this.fieldIdx++);
+				field.code = "TEMP";
+				this.fields.push(field);
+				return field;
+			});
+		},
+		/**
 		 * Gets all fields present in the document.
 		 * @param {String} fieldType
 		 * @returns {DocumentPluginDummy.Field[]}
@@ -294,10 +311,10 @@ describe("Zotero.Integration", function () {
 	var commandList = [
 		'addCitation', 'editCitation', 'addEditCitation',
 		'addBibliography', 'editBibliography', 'addEditBibliography',
-		'refresh', 'removeCodes', 'setDocPrefs'
+		'refresh', 'removeCodes', 'setDocPrefs', 'expandMacros'
 	];
 	
-	function execCommand(command, docID) {
+	function execCommand(command, docID, commandData=null) {
 		if (! commandList.includes(command)) {
 			throw new Error(`${command} is not a valid document command`);
 		}
@@ -305,7 +322,7 @@ describe("Zotero.Integration", function () {
 			throw new Error(`docID cannot be undefined`)
 		}
 		Zotero.debug(`execCommand '${command}': ${docID}`, 2);
-		return Zotero.Integration.execCommand("dummy", command, docID);
+		return Zotero.Integration.execCommand("dummy", command, docID, 0, commandData);
 	}
 	
 	var dialogResults = {
@@ -434,6 +451,67 @@ describe("Zotero.Integration", function () {
 			let rtfURL = Zotero.Integration.formatCitationURLs(`{\\i ${url}}`, 'minimal', { rtf: true });
 			assert.include(rtfURL, '{\\noproof canons.sog.unc.edu/{\\uc0\\u8203}2019/{\\uc0\\u8203}09/{\\uc0\\u8203}chapter-160d-zoning-legislation}.');
 			assert.notInclude(rtfURL, '\u200B');
+		});
+	});
+
+	describe('#expandMacros', function () {
+		let oldInlineMacroPref;
+
+		beforeEach(function () {
+			oldInlineMacroPref = Zotero.Prefs.get('integration.inlineMacroCapture');
+			Zotero.Prefs.set('integration.inlineMacroCapture', true);
+		});
+
+		afterEach(function () {
+			Zotero.Prefs.set('integration.inlineMacroCapture', oldInlineMacroPref);
+		});
+
+		it('should render and serialize the trailing macro without scanning other fields', async function () {
+			let docID = this.test.fullTitle();
+			await initDoc(docID);
+			let doc = applications[docID].doc;
+			let fallbackCalls = addEditCitationSpy.callCount;
+
+			await execCommand('expandMacros', docID, 'The statute is \\42 usc 1983');
+
+			assert.deepEqual(doc.lastConvertedTokens, ['\\42 usc 1983']);
+			assert.equal(doc.fields.length, 1);
+			assert.equal(addEditCitationSpy.callCount, fallbackCalls);
+			assert.notEqual(doc.fields[0].text, '{Placeholder}');
+			assert.include(doc.fields[0].text, '42');
+			assert.include(doc.fields[0].text, '1983');
+			assert.include(doc.fields[0].code, 'CSL_CITATION');
+
+			let citation = await (new Zotero.Integration.CitationField(
+				doc.fields[0], doc.fields[0].code)).unserialize();
+			assert.equal(citation.citationItems.length, 1);
+			assert.equal(citation.citationItems[0].itemData.volume, '42');
+			assert.equal(citation.citationItems[0].itemData.section, 'sec. 1983');
+		});
+
+		it('should fall back to Add/Edit Citation when no trailing macro matches', async function () {
+			let docID = this.test.fullTitle();
+			await initDoc(docID);
+			setAddEditItems(testItems[0]);
+			let fallbackCalls = addEditCitationSpy.callCount;
+
+			await execCommand('expandMacros', docID, 'No macro before the caret');
+
+			assert.equal(addEditCitationSpy.callCount, fallbackCalls + 1);
+		});
+
+		it('should do nothing when native verification reports that the caret moved', async function () {
+			let docID = this.test.fullTitle();
+			await initDoc(docID);
+			let doc = applications[docID].doc;
+			doc.rejectTokenConversion = true;
+			let fallbackCalls = addEditCitationSpy.callCount;
+
+			await execCommand('expandMacros', docID, 'The statute is \\42 usc 1983');
+
+			assert.deepEqual(doc.lastConvertedTokens, ['\\42 usc 1983']);
+			assert.equal(doc.fields.length, 0);
+			assert.equal(addEditCitationSpy.callCount, fallbackCalls);
 		});
 	});
 

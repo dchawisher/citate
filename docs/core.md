@@ -531,45 +531,54 @@ Table-of-Authorities generation canonicalizes CSL item-type aliases to Zotero
 item types for category mapping. For example, CSL `legislation` maps to Zotero
 `statute`, `legal_case` maps to `case`, and `chapter` maps to `bookSection`.
 
-### Inline Macro Capture In Word (Disabled By Default)
+### Inline Macro Expansion In Word
 
-Date: 2026-07-05
+Date: 2026-08-03 (replaces the disabled 2026-07-05 pill experiment)
 
-Beyond the citation dialog, macros have two in-document trigger surfaces in
-Word, both governed by `extensions.zotero.integration.inlineMacroCapture`
-("Expand citation macros typed in the document" in Cite settings):
+Word inline macros use the ordinary citation shortcut rather than intercepting
+typing. Type a macro with the caret immediately after it, such as
+`\ncgs90-21.11(a)` or `\42 usc 1983`, and press `Ctrl+Shift+Z`. The template's
+`ZoteroExpandMacrosOrCite` sends at most 8,000 characters from the start of the
+current paragraph through the caret to the `expandMacros` command. If the text
+does not end in an enabled macro, the command opens Add/Edit Citation normally.
+Ordinary backslashes are never captured or remapped.
 
-- The macro pill: pressing `\` in the document runs the template's
-  `CitateMacroPillTrigger`, which shows a small chromeless entry window
-  (`integration/macroPill.xhtml`) at the caret. The template sends the
-  pseudo-commands `showMacroPill` (caret screen coordinates) and `pillBuffer`
-  (char codes typed before the pill took focus) through the command-line
-  handler to `Zotero.Integration.MacroPill`; these bypass `execCommand` so the
-  pill does not wait on a session. Committing the pill runs the
-  `insertInlineMacro` command, which writes the citation as a delayed
-  single-cluster citeproc pass.
-- Hotkey expansion: the citation keyboard shortcut runs
-  `ZoteroExpandMacrosOrCite`, and the `expandMacros` command converts
-  backslash macro tokens found in the cursor's paragraph into citation fields,
-  falling back to the ordinary citation dialog when there is nothing to
-  expand.
+The implementation has one bounded fast path:
 
-As of 2026-07-05 the pref defaults to `false` and acts as a global kill
-switch; macros remain fully functional inside the citation dialog:
+1. `extractMacroInputAtCursor` takes the final prose-boundary `\...` expression,
+   preserving internal spaces used by legal macros.
+2. Citate matches and builds the embedded citation item from the in-memory macro
+   definitions.
+3. The Windows connector atomically verifies that the exact UTF-16 token is
+   still immediately before the collapsed Word selection, rejects ranges in a
+   field code or result, and replaces the range with a `TEMP` citation field. A
+   changed trailing range returns no field, preventing stale asynchronous
+   commands from replacing other text.
+4. `writeDelayedCitation` renders the one cluster without retrieving or updating
+   the document's other fields. The citation remains marked for reconciliation
+   on Refresh, so `Id.`, short-form, supra, and disambiguation context becomes
+   final on the next full update.
 
-- `Zotero.Integration.MacroPill` ignores `showMacroPill`/`pillBuffer` and does
-  not pre-create its hidden window while the pref is off.
-- `expandMacros` always falls back to `addEditCitation`, so the citation
-  shortcut just opens the dialog.
-- `getSession` force-writes the per-document `inlineMacroCapture` doc pref to
-  `false` while the global pref is off (when on, the doc pref is only seeded
-  if unset). The Word template's `\` handler reads the doc pref from document
-  properties without a round-trip and would otherwise swallow keystrokes
-  waiting for a pill this process will never show; each document self-corrects
-  on the first integration command that touches it.
-- Because the global off-state overrides the doc pref, the Document
-  Preferences advanced checkbox is disabled and unchecked while the global
-  pref is off (`bibliography.js`).
+This makes expansion independent of document length and avoids Word Find,
+paragraph-wide token scans, a floating window, focus transfer, keyboard hooks,
+and persistent VBA state. VBA is limited to the shortcut binding, reading the
+bounded paragraph prefix, and sending the ordinary integration command.
+
+`extensions.zotero.integration.inlineMacroCapture` defaults to `true` and is a
+global master switch. `inlineMacroCapture` remains a per-document preference;
+both must be enabled. Turning the global preference off disables but does not
+overwrite the document value. `inlineMacroCaptureVersion: 2` performs a one-time
+migration to re-enable existing documents whose values were force-disabled by
+the retired pill kill switch. The old `macroPill` window, pseudo-commands,
+`insertInlineMacro` command, backslash keybinding, and VBA message-queue buffer
+were removed.
+
+Focused coverage lives in the citation-macro tests and the dummy integration
+tests. The latter exercise successful delayed rendering/serialization,
+unmatched fallback to Add/Edit Citation, and the stale-selection empty result
+that must not open a dialog. The Windows submodule's hidden-Word harness covers
+the compiled VBA transport and native atomic replacement separately; see
+`docs/citate-word-for-windows-integration.md`.
 
 ## Cite-Time Form Overrides
 
@@ -683,10 +692,37 @@ Remaining style notes:
 
 - `Id.` remains processor-position driven. This style renders `Id.` before any
   type-specific branch, following Indigo mechanics.
-- `supra` is not emitted automatically. The project's custom short-title and
-  hereinafter model is more predictable for litigation use.
+- Short book, chapter/periodical, and ordinary-source citations with a
+  document-level hereinafter render that value followed by italic `supra` and
+  the pinpoint (`Chosen Name, supra, at 5`). Without a hereinafter they retain
+  the short-title form. Case citations retain their own short-source forms.
 - Style modules are not used for this style. The legacy module files remain
   reference material only.
+
+### Imported August 2026 Style Changes
+
+The September 16 comparison incorporated the supplied August 13
+`litigation-indigo.csl` changes into the canonical style:
+
+- Full litigation-document citations use square brackets around document
+  numbers (`Complaint [12] at 5, ...`). Short forms retain the document number
+  (or its name when no number exists) and its locator. That locator does not
+  replace the reported case's opening page or appear again as a case pinpoint.
+- Reported litigation-document citations retain the decision year; other
+  document citations prefer the full filing date (`submitted`). Court and date
+  parentheticals support either value being absent. Courts use CSL-M institution
+  names so jurisdiction-specific institution abbreviations apply.
+- Constitutional bibliography entries use the full code title in small caps;
+  citation forms retain their abbreviation.
+- Chapter locator symbols are `ch.` and `chs.`. Hereinafter short forms use
+  `supra` as described above.
+
+`node scripts/test-litigation-indigo.cjs` runs standalone output fixtures
+against the vendored processor, canonical style, and locale without starting
+Citate or Word. Its small abbreviation adapter isolates style behavior; it
+does not replace application-level tests of abbreviation loading. Existing
+`citeTest` expectations were updated for the changed document and hereinafter
+forms.
 
 ## Schema And Extra Fields
 
@@ -857,6 +893,33 @@ referenced topical collections are never touched. The old JSON tree in the
 `settings` row `citateWorkspaces`/`tree` and the `citate.workspaces` pref are
 legacy import sources only. Workspaces are user-library only and do not sync;
 in stock Zotero the containers just look like ordinary collections.
+
+## Persistent Debug Files
+
+Settings → Advanced → Debug Logging → **Write debug logs to files** controls
+`extensions.zotero.debug.logToFile` (default `false`). It takes effect immediately
+and persists across restarts. **Show Log Folder** reveals `<profile>/debug-logs`
+(or the profile folder before any logs exist). Logs stay local; they are not
+library attachments or sync data. Ordinary debug output can contain citation
+text, paths, and other application data.
+
+`xpcom/debug.js` writes timestamped UTF-8 output to `citate-debug.log`, using the
+existing `debug.level` threshold (default 5). Logging to a file works independently
+of the Help-menu debug viewer/storage controls. File writes are synchronous, with
+no application-side queue to lose on a process crash. Each file rolls at 10 MiB,
+retaining one `.1` predecessor; individual app messages are capped at 256 Ki
+characters. Disabled logging creates no directory/file. File errors stop that
+sink and report to the error console without aborting app startup or commands;
+toggle the setting off/on to retry after correcting a filesystem problem.
+
+The Windows Word connector follows the same setting and writes individual COM
+call traces to `citate-word-native.log`; see
+[the Word integration notes](citate-word-for-windows-integration.md#persistent-word-call-tracing).
+
+Focused offline checks: `node scripts/test-debug-file-logging.cjs`. These execute
+the production debug and bridge functions with file-backed XPCOM shims, covering
+disabled/startup behavior, UTF-8, partial writes, toggling, rotation, failure
+recovery, and preservation of native arguments/results/exceptions.
 
 ## Item Reading Pane
 
@@ -1169,3 +1232,41 @@ Current design:
 
 Small-caps-as-character-style was the Phase 3 spike because it proved whether
 the integration layer could support the rest of the Word/TOA work.
+
+### Citation Dialog Initial Collection
+
+The citation dialog initializes its collection tree from the active main
+window's selected row. Previously its private
+`integration.citationDialogCollectionLastSelected` preference overrode the
+main-window selection, so switching collections between citation commands could
+open the popup in an unrelated collection. The private preference remains a
+fallback when the main window or its selection is unavailable. Normal tree
+fallbacks still enforce library restrictions and handle hidden rows. Browsing
+inside the popup does not change the main window's selection.
+
+`node scripts/test-citation-dialog-collection.cjs` exercises the production
+initializer and tree fallback without launching the app. The application suite
+`Citation Dialog Initial Collection` in `test/tests/citationDialogTest.js`
+covers repeated openings from list/library modes, a nested collection and the
+resulting items-table collection. The user runs that suite with
+`test/runtests.sh -g 'Citation Dialog Initial Collection' citationDialog`.
+
+### Citation Progress Window After Metadata Review
+
+`Integration.displayDialog()` preserves the previous live integration window
+and its type when opening a nested dialog. The metadata-change review can open
+after a citation is accepted, while the original citation window remains open
+to display progress. Closing the review must restore the citation window so
+`execCommand()` can close it on completion or cancellation. An unloading window
+only changes `currentWindow` if it still owns that reference.
+
+Previously the review cleared the single global window reference, leaving the
+accepted citation window stranded at its last progress value (often 75%) after
+the document update had completed. This is a window-lifecycle defect, separate
+from a native Word crash.
+
+Run `node scripts/test-integration-dialog-lifecycle.cjs` for isolated regression
+coverage. It executes the production dialog and command functions with fake
+windows and a fake document; it covers ordinary completion, accepted/cancelled
+reviews, repeated reviews, and the parent closing before its child. It does not
+launch Citate or Word.
