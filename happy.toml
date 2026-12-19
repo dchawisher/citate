@@ -1,0 +1,3 @@
+# Happy: fetch submodules into every new task workspace.
+[workspace]
+setup_commands = ["git submodule update --init --recursive"]
