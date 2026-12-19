@@ -13,13 +13,28 @@ const style = read('styles/litigation-indigo.csl');
 const locale = read('chrome/content/zotero/locale/csl/locales-en-US.xml');
 let checked = 0;
 
-function render(data, citationItem = {}, { hereinafter, bibliography, format = 'text' } = {}) {
+// Exercise the app's lookup and normalization against bundled files only.
+const cite = read('chrome/content/zotero/xpcom/cite.js');
+context.Zotero = {
+	Cite: {}, CiteProc: { CSL }, DataDirectory: { dir: '' }, debug() {},
+	File: {
+		pathToFile: () => ({ append() {}, exists: () => false }),
+		getContentsFromURL: url => read(url.replace('resource://zotero/', 'resource/'))
+	}
+};
+vm.runInContext(cite.slice(cite.indexOf('Zotero.Cite.getAbbreviation = new function'),
+	cite.indexOf('Zotero.Cite.StyleModules = new function')), context);
+
+function render(data, citationItem = {}, { hereinafter, bibliography, bundled, format = 'text' } = {}) {
 	const item = { id: 'fixture', ...data };
 	const engine = new CSL.Engine({
 		retrieveItem: () => JSON.parse(JSON.stringify(item)),
 		retrieveLocale: () => locale,
 		retrieveStyleModule: () => null,
 		getAbbreviation(list, abbreviations, jurisdiction, category, key) {
+			if (bundled) {
+				return context.Zotero.Cite.getAbbreviation(list, abbreviations, jurisdiction, category, key);
+			}
 			abbreviations.default ||= new CSL.AbbreviationSegments();
 			const value = category === 'hereinafter' ? hereinafter
 				: category === 'institution-part' && key === 'court.appeals' ? '4th Cir.'
@@ -100,4 +115,12 @@ const constitution = { type: 'constitution', 'container-title': 'United States C
 check('constitution citation abbreviation', render(constitution), 'U.S. Const. art. I');
 check('constitution bibliography full title', render(constitution, {}, { bibliography: true }),
 	'United States Constitution art. I');
+const nc = { ...constitution, 'container-title': 'N.C. Constitution', jurisdiction: 'us:nc' };
+check('NC constitution citation', render(nc, {}, { bundled: true }), 'N.C. Const. art. I');
+check('NC constitution bibliography', render(nc, {}, { bundled: true, bibliography: true }),
+	'N.C. Constitution art. I');
+for (const reporter of ['Mich.App.', 'Mich. App.']) {
+	check(reporter, render({ ...reported, 'container-title': reporter, jurisdiction: 'us:mi' },
+		{}, { bundled: true }), 'Smith v. Jones, 123 Mich. App. 456 (2024)');
+}
 console.log(`Passed ${checked} Litigation Indigo output fixtures.`);

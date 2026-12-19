@@ -83,6 +83,25 @@ Zotero.Server = new function () {
 		}
 	};
 	
+	this.initCitateMCP = async function () {
+		if (!serv || !Zotero.Prefs.get('httpServer.citateMCP.enabled')
+				|| this.Endpoints['/citate-mcp/v1']) {
+			return;
+		}
+
+		// Use the same isolated globals and lifecycle as the standalone XPI.
+		let scope = new Components.utils.Sandbox(Services.scriptSecurityManager.getSystemPrincipal(), {
+			sandboxName: 'Citate MCP Bridge',
+			wantGlobalProperties: ['ChromeUtils', 'DOMParser', 'crypto']
+		});
+		Object.assign(scope, { Zotero, Services, IOUtils, PathUtils });
+		Services.scriptloader.loadSubScript(
+			'chrome://zotero/content/xpcom/server/server_citateMCP.js', scope, 'UTF-8'
+		);
+		await scope.startup();
+		Zotero.addShutdownListener(() => scope.shutdown());
+	};
+
 	this.handleRequest = function (request, response) {
 		let requestHandler = new Zotero.Server.RequestHandler(request, response);
 		return requestHandler.handleRequest();
@@ -251,7 +270,8 @@ Zotero.Server.RequestHandler.prototype._bodyData = function () {
 	}
 	if (this.body.length >= this.bodyLength) {
 		let noLogEndpoints = [
-			'/connector/saveSingleFile'
+			'/connector/saveSingleFile',
+			'/citate-mcp/v1'
 		];
 		if (this.body != '{}'
 				&& PLAIN_TEXT_CONTENT_TYPES.has(this.contentType)
@@ -310,7 +330,8 @@ Zotero.Server.RequestHandler.prototype.handleRequest = async function () {
 	this.headers = new Zotero.Server.Headers();
 	for (let { data: name } of request.headers) {
 		let headerValue = request.getHeader(name);
-		requestDebug += `${name}: ${headerValue}\n`;
+		let loggedValue = name.toLowerCase() === 'authorization' ? '[redacted]' : headerValue;
+		requestDebug += `${name}: ${loggedValue}\n`;
 		// Decode RFC 2047 encoded header values
 		this.headers[name.toLowerCase()] = Zotero.Server.decodeRFC2047(headerValue);
 	}
@@ -526,7 +547,7 @@ Zotero.Server.RequestHandler.prototype._requestFinished = function (responseBody
 		intlStream.init(this.response.bodyOutputStream, "UTF-8", 1024, "?".charCodeAt(0));
 		
 		// Filter logged response
-		if (Zotero.Debug.enabled) {
+		if (Zotero.Debug.enabled && this.pathname !== '/citate-mcp/v1') {
 			let maxLogLength = 2000;
 			let str = responseBody;
 			if (options && options.logFilter) {

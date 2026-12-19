@@ -4,6 +4,20 @@ This file records Citate changes made directly in the Zotero core tree. See
 the sibling submodule docs for changes that live in `translators`, `reader`,
 `note-editor`, or `app/modules/zotero-word-for-windows-integration`.
 
+## Citate MCP
+
+The [MCP server and setup instructions](../mcp/README.md) live in `mcp/`.
+The Python process runs under the MCP client. Citate loads
+`xpcom/server/server_citateMCP.js` after plugin startup when the HTTP server
+is running and `httpServer.citateMCP.enabled` is set. The preference defaults
+to off and takes effect on restart. An enabled bridge plugin keeps its
+endpoint. The standalone XPI packages the same script for older releases.
+
+The bridge uses a per-session token in the profile. HTTP debug logging
+redacts Authorization headers and skips MCP request and response bodies.
+Run `node mcp/tests/bridge.test.cjs` to check the HTTP handler and bridge
+without starting the application.
+
 ## Branding Icons
 
 Date: 2026-07-02
@@ -698,6 +712,14 @@ Remaining style notes:
   the short-title form. Case citations retain their own short-source forms.
 - Style modules are not used for this style. The legacy module files remain
   reference material only.
+
+### Legal abbreviations
+
+The bundled US abbreviations shorten `N.C. Constitution` to `N.C. Const.`
+in citations. Litigation Indigo retains the full title in the bibliography.
+Both `Mich.App.` and `Mich. App.` render as `Mich. App.` and suppress the
+redundant court name. Run `node scripts/test-litigation-indigo.cjs` to check
+these forms with the bundled data and no local abbreviation file.
 
 ### Imported August 2026 Style Changes
 

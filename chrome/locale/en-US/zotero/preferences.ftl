@@ -171,6 +171,9 @@ preferences-cite-inline-macro-capture =
     .label = Expand citation macros typed in the document
 preferences-cite-inline-macro-capture-description = With the caret immediately after a citation macro in Word, press the citation shortcut (Ctrl+Shift+Z) to expand it in place. If there is no macro, the shortcut opens Add/Edit Citation normally. This can be changed per document in Document Preferences.
 
+preferences-advanced-enable-citate-mcp =
+    .label = Enable the built-in Citate MCP bridge
+preferences-advanced-citate-mcp-description = Local applications with the profile token can read and edit your library. Restart { -app-name } for changes to take effect. Disable the separate MCP Bridge plugin before switching.
 preferences-advanced-enable-local-api =
     .label = Allow other applications on this computer to communicate with { -app-name }
 preferences-advanced-local-api-available = Available at <code data-l10n-name="url">{ $url }</span>

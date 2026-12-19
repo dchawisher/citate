@@ -507,6 +507,13 @@ const { CommandLineOptions } = ChromeUtils.importESModule("chrome://zotero/conte
 		Zotero.debug('Initializing Word Processor plugins');
 		Zotero.Integration.init();
 		await Zotero.Plugins.init();
+		// Give an installed MCP Bridge plugin first use of its endpoint.
+		try {
+			await Zotero.Server.initCitateMCP();
+		}
+		catch (e) {
+			Zotero.logError(e);
+		}
 	}
 	
 	

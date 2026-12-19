@@ -55,6 +55,14 @@ Westlaw HTML.
 
 Important translator changes from stock Zotero:
 
+- For statutes and regulations, Westlaw sometimes leaves superseded text
+  hidden by CSS alongside the selected version. The translator checks the
+  live page's computed styles and removes hidden nodes from a copy before
+  building the snapshot. The Westlaw MCP already filters its detached copy.
+  Run the synthetic fixtures with `node scripts/test-westlaw-visible-code.cjs`.
+  They use jsdom 30. To install it separately in PowerShell, run
+  `npm install --prefix tmp/westlaw-tests jsdom@30` and set
+  `$env:NODE_PATH="$PWD/tmp/westlaw-tests/node_modules"` in that shell.
 - Case-name initialisms retain periods for one- and two-letter runs, including
   `N.C.`, `U.S.`, and `J.M.` at the end of a party name. Runs of three or more
   initials still compact (`F.B.I.` → `FBI`). This incorporates the supplied

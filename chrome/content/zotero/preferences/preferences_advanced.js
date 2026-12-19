@@ -497,6 +497,7 @@ Zotero_Preferences.Advanced = {
 		let localAPIEnabled = Zotero.Prefs.get('httpServer.localAPI.enabled');
 		
 		let checkbox = document.getElementById('zotero-prefpane-advanced-enable-local-api');
+		document.getElementById('zotero-prefpane-advanced-enable-citate-mcp').disabled = !serverEnabled;
 		let availableMessage = document.getElementById('zotero-prefpane-advanced-local-api-available');
 		let serverDisabledSection = document.getElementById('zotero-prefpane-advanced-server-disabled');
 		
