@@ -667,7 +667,7 @@ var CSL = {
         "3": 4
     },
     
-    POSITION_TEST_VARS: ["position", "first-reference-note-number", "near-note"],
+    POSITION_TEST_VARS: ["position", "first-reference-note-number", "near-note", "citate-repeat-full"],
 
     AREAS: ["citation", "citation_sort", "bibliography", "bibliography_sort", "intext"],
 
@@ -7485,6 +7485,7 @@ CSL.Engine.prototype.processCitationCluster = function (citation, citationsPre, 
                     oldvalue["first-reference-note-number"] = item[1]["first-reference-note-number"];
                     oldvalue["first-container-reference-note-number"] = item[1]["first-container-reference-note-number"];
                     oldvalue["near-note"] = item[1]["near-note"];
+                    oldvalue["citate-repeat-full"] = item[1]["citate-repeat-full"];
                     item[1]["first-reference-note-number"] = 0;
                     item[1]["first-container-reference-note-number"] = 0;
                     item[1]["near-note"] = false;
@@ -7716,6 +7717,11 @@ CSL.Engine.prototype.processCitationCluster = function (citation, citationsPre, 
                                 }
                             }
                         }
+                    }
+                    // Keep the actual first appearance distinct from a forced full case cite.
+                    if (item[0].type === "legal_case") {
+                        item[1]["citate-repeat-full"] = item[1]["citate-form"] === "full"
+                            && item[1].position !== CSL.POSITION_FIRST;
                     }
                     if (item[1]["citate-form"] === "full") {
                         item[1].position = CSL.POSITION_FIRST;
@@ -11632,6 +11638,14 @@ CSL.Node.layout = {
                 state.tmp.done_vars = [];
                 if (item && item["author-only"]) {
                     state.tmp.done_vars.push("locator");
+                }
+                // Citate: older case cites stored the same choice as suppress-author.
+                if (item && Item.type === "legal_case" && state.tmp.area === "citation") {
+                    if (item["suppress-title"] || item["suppress-author"]) {
+                        state.tmp.done_vars.push("title", "title-short", "hereinafter");
+                    } else if (item["citate-repeat-full"]) {
+                        state.tmp.done_vars.push("hereinafter");
+                    }
                 }
                 if (state.opt.suppressedJurisdictions[Item["country"]]
                     && Item["country"]
@@ -15944,8 +15958,18 @@ CSL.Node.text = {
                             };
                         } else if (this.variables_real[0] === "hereinafter") {
                             func = function (state, Item) {
+                                if (!this.variables.length) {
+                                    return;
+                                }
                                 var value = state.transform.abbrevs["default"]["hereinafter"][Item.id];
                                 if (value) {
+                                    // Explicit italics from the rich editor would flip to roman
+                                    // inside an already italic case name.
+                                    if (Item.type === "legal_case" && this.decorations.some(function (decoration) {
+                                        return decoration[0] === "@font-style" && decoration[1] === "italic";
+                                    })) {
+                                        value = value.replace(/<\/?i>/g, "");
+                                    }
                                     state.output.append(value, this);
                                     state.tmp.group_context.tip.variable_success = true;
                                 }
@@ -16256,11 +16280,7 @@ CSL.Attributes["@variable"] = function (state, arg) {
                 this.variables.pop();
             }
             for (var i=0,ilen=this.variables_real.length;i<ilen;i++) {
-                // set variable name if not quashed, and if not the title of a legal case w/suppress-author
-                if (state.tmp.done_vars.indexOf(this.variables_real[i]) === -1 
-// This looks nuts. Why suppress a case name if not required by context?
-//                    && !(item && Item.type === "legal_case" && item["suppress-author"] && this.variables_real[i] === "title")
-                   ) {
+                if (state.tmp.done_vars.indexOf(this.variables_real[i]) === -1) {
                     this.variables.push(this.variables_real[i]);
                 }
                 if (state.tmp.can_block_substitute) {

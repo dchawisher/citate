@@ -594,9 +594,14 @@ the compiled VBA transport and native atomic replacement separately; see
 
 Date: 2026-06-25
 
-The citation dialog item-details popup includes a Citate `Form` dropdown
-beside `Omit Author`. The values serialize on the citation item as
-`citate-form`:
+The citation dialog item-details popup offers `Omit Title` for cases and
+`Omit Author` for other items. A case stores `suppress-title` on the citation
+item. Older cases with `suppress-author` still render with the title omitted
+and use the new key when edited. Omitting the case name also omits the
+bracketed definition on first use or the short name on a later cite.
+Document prefixes, source details and pinpoints remain visible.
+
+The adjacent `Form` dropdown stores its selection as `citate-form`.
 
 - empty/default: citeproc chooses the normal first, short, or `Id.` form.
 - `full`: force that citation item to render with the full first-citation form.
@@ -625,10 +630,11 @@ a separate author/name component. The comma that would follow the case name or
 author in an inline full citation is retained immediately before that line
 break. Bibliography entries do not render hereinafter definitions.
 
-The style does not currently define square-bracketed hereinafters in first
-citations. It may use a document-level `hereinafter` value as a short form after
-the source has been cited, but document-level logic should decide later whether
-a definition belongs in the first citation.
+When a case has a document-level `hereinafter`, the first citation places
+the italic name in roman brackets immediately after the case title, as in
+*Smith v. Jones* [*Jones III*], 123 N.C. 245 (2024). Short citations use
+*Jones III* in place of the short title. Forcing a later full citation
+does not repeat the definition.
 
 CSL export normalizes numeric edition labels before citation rendering. For
 example, a stored `edition` value of `12th ed.` is passed to citeproc as `12` so

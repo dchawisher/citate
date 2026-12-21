@@ -529,7 +529,7 @@ async function resolveExistingCitationItem(rawItem, embeddedMap) {
     fail("A cited authority in this document is missing from your Citate library and has no embedded itemData.");
 }
 function copyCitationItemFields(source, target) {
-    const allowed = ["locator", "label", "citate-locators", "suppress-author", "author-only", "prefix", "citate-form", "suffix", "ignoreRetraction"];
+    const allowed = ["locator", "label", "citate-locators", "suppress-author", "suppress-title", "author-only", "prefix", "citate-form", "suffix", "ignoreRetraction"];
     for (let k of allowed) if (source[k] !== undefined) target[k] = source[k];
 }
 function createCiteprocEngine(ctx, embeddedMap, resolvedItemURIs) {

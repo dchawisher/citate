@@ -30,6 +30,7 @@ integration-citationDialog-section-cited = { $count ->
 integration-citationDialog-details-suffix = Suffix
 integration-citationDialog-details-prefix = Prefix
 integration-citationDialog-details-suppressAuthor = Omit Author
+integration-citationDialog-details-suppressTitle = Omit Title
 integration-citationDialog-details-form = Form
 integration-citationDialog-details-form-default = Default
 integration-citationDialog-details-form-full = Use full

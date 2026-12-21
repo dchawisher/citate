@@ -142,13 +142,16 @@ export class CitationDialogPopupsHandler {
 			structuredLocators: bubbleItem.structuredLocators,
 			prefix: bubbleItem.prefix,
 			suffix: bubbleItem.suffix,
-			suppressAuthor: bubbleItem.suppressAuthor,
+			suppressName: bubbleItem.suppressName,
 			citationForm: bubbleItem.citationForm
 		};
 		this._renderLocatorEditor(this.bubbleItem.structuredLocators, this.bubbleItem.getLocatorRaw());
 		this._getNode("#prefix").value = this.bubbleItem.prefix || "";
 		this._getNode("#suffix").value = this.bubbleItem.suffix || "";
-		this._getNode("#suppress-author").checked = !!this.bubbleItem.suppressAuthor;
+		this.doc.l10n.setAttributes(this._getNode('label[for="suppress-name"]'), bubbleItem.isCase
+			? "integration-citationDialog-details-suppressTitle"
+			: "integration-citationDialog-details-suppressAuthor");
+		this._getNode("#suppress-name").checked = !!bubbleItem.suppressName;
 		this._getNode("#citation-form").value = this.bubbleItem.citationForm || "";
 	}
 
@@ -184,7 +187,7 @@ export class CitationDialogPopupsHandler {
 			this.bubbleItem.structuredLocators = this.itemDetailsWhenOpened.structuredLocators;
 			this.bubbleItem.prefix = this.itemDetailsWhenOpened.prefix;
 			this.bubbleItem.suffix = this.itemDetailsWhenOpened.suffix;
-			this.bubbleItem.suppressAuthor = this.itemDetailsWhenOpened.suppressAuthor;
+			this.bubbleItem.suppressName = this.itemDetailsWhenOpened.suppressName;
 			this.bubbleItem.citationForm = this.itemDetailsWhenOpened.citationForm;
 			this.itemDetailsWhenOpened = {};
 			this.pendingLocatorDisplay = null;
@@ -297,7 +300,7 @@ export class CitationDialogPopupsHandler {
 		}
 		this.bubbleItem.prefix = this._getNode("#prefix").value;
 		this.bubbleItem.suffix = this._getNode("#suffix").value;
-		this.bubbleItem.suppressAuthor = this._getNode("#suppress-author").checked;
+		this.bubbleItem.suppressName = this._getNode("#suppress-name").checked;
 		this.bubbleItem.citationForm = this._getNode("#citation-form").value || null;
 		this.notifyCitationDialogOfChange();
 	}

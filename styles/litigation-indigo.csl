@@ -10,7 +10,7 @@
     <category citation-format="note"/>
     <category field="law"/>
     <summary>Simple CSL-M litigation style for U.S. litigation materials.</summary>
-    <updated>2026-08-13</updated>
+    <updated>2026-12-21</updated>
     <rights license="http://creativecommons.org/licenses/by-sa/3.0/">This work is licensed under a Creative Commons Attribution-ShareAlike 3.0 License</rights>
   </info>
 
@@ -203,7 +203,11 @@
   <macro name="case-title">
     <group delimiter=" ">
       <text variable="title" font-style="italic"/>
-      <text macro="hereinafter-first"/>
+      <choose>
+        <if position="first" variable="hereinafter">
+          <text variable="hereinafter" font-style="italic" prefix="[" suffix="]"/>
+        </if>
+      </choose>
     </group>
   </macro>
 
@@ -214,7 +218,7 @@
   <macro name="case-title-short">
     <choose>
       <if variable="hereinafter">
-        <text variable="hereinafter"/>
+        <text variable="hereinafter" font-style="italic"/>
       </if>
       <else-if variable="title-short">
         <text variable="title-short" font-style="italic"/>

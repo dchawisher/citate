@@ -257,6 +257,42 @@ describe("Citation Dialog", function () {
 			assert.isTrue(dialog.document.getElementById("bubble-input").contains(dialog.document.activeElement));
 		});
 	
+		it("should offer Omit Title for cases and Omit Author for books", async function () {
+			let caseItem = new Zotero.Item("case");
+			caseItem.setField("caseName", "Smith v. Jones");
+			await caseItem.saveTx();
+			await IOManager.addItemsToCitation([caseItem]);
+			let popup = doc.getElementById("itemDetails");
+			await Zotero.Promise.delay(50);
+			let label = popup.querySelector('label[for="suppress-name"]');
+			let checkbox = popup.querySelector("#suppress-name");
+			assert.equal(label.dataset.l10nId, "integration-citationDialog-details-suppressTitle");
+			checkbox.click();
+			CitationDataManager.updateCitationObject(true);
+			assert.deepEqual(io.citation.citationItems, [{ id: caseItem.id, "suppress-title": true }]);
+			popup.hidePopup();
+			await Zotero.Promise.delay(50);
+
+			CitationDataManager.clearAll();
+			await CitationDataManager.buildCitation();
+			IOManager.updateBubbleInput();
+			assert.isTrue(CitationDataManager.items[0].suppressName);
+			await IOManager.addItemsToCitation([itemOne]);
+			await Zotero.Promise.delay(50);
+			assert.equal(label.dataset.l10nId, "integration-citationDialog-details-suppressAuthor");
+			assert.isFalse(checkbox.checked);
+		});
+
+		it("should reopen legacy case suppression as title suppression", async function () {
+			let caseItem = new Zotero.Item("case");
+			caseItem.setField("caseName", "Smith v. Jones");
+			await caseItem.saveTx();
+			io.citation.citationItems = [{ id: caseItem.id, "suppress-author": true }];
+			await CitationDataManager.buildCitation();
+			CitationDataManager.updateCitationObject(true);
+			assert.deepEqual(io.citation.citationItems, [{ id: caseItem.id, "suppress-title": true }]);
+		});
+
 		it("should remove an item from citation", async function () {
 			await IOManager.addItemsToCitation([itemOne, itemTwo]);
 			let bubbles = bubbleInput.getAllBubbles();
@@ -646,7 +682,7 @@ describe("Citation Dialog", function () {
 			bubbleItems[1].prefix = "prefix";
 			bubbleItems[1].suffix = "suffix";
 	
-			bubbleItems[2].suppressAuthor = true;
+			bubbleItems[2].suppressName = true;
 			bubbleItems[2].citationForm = "full";
 	
 			// Update io.citation.items and make sure it looks right

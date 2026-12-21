@@ -327,7 +327,7 @@ describe("Zotero.Cite", function () {
 			};
 			var citation2 = {
 				citationID: "citate-hereinafter-2",
-				citationItems: [{ id: item.id }],
+				citationItems: [{ id: item.id, "citate-form": "avoid-id" }],
 				properties: {
 					noteIndex: 2
 				}
@@ -358,7 +358,7 @@ describe("Zotero.Cite", function () {
 			assert.isOk(style);
 
 			var hereinafter = '<i>Bronsteen & Fiss</i> <span style="font-variant:small-caps;">Class Action</span>';
-			var cslEngine = style.getCiteProc("en-US", "text");
+			var cslEngine = style.getCiteProc("en-US", "html");
 			cslEngine.sys.setDocumentHereinaftersByItemID({
 				[item.id]: hereinafter
 			});
@@ -372,7 +372,7 @@ describe("Zotero.Cite", function () {
 			};
 			var citation2 = {
 				citationID: "citate-rich-hereinafter-2",
-				citationItems: [{ id: item.id }],
+				citationItems: [{ id: item.id, "citate-form": "avoid-id" }],
 				properties: {
 					noteIndex: 2
 				}
@@ -386,11 +386,9 @@ describe("Zotero.Cite", function () {
 			);
 			cslEngine.free();
 
-			assert.equal(
-				firstResult[1][0][1],
-				`State v. Example [${hereinafter}], 2024 NC 10`
-			);
-			assert.equal(result[1][0][1], `${hereinafter}, 2024 NC 10`);
+			var alias = '<i>Bronsteen &#38; Fiss <span style="font-variant:small-caps;">Class Action</span></i>';
+			assert.equal(firstResult[1][0][1], `<i>State v. Example</i> [${alias}], 2024 NC 10`);
+			assert.equal(result[1][0][1], `${alias}, 2024 NC 10`);
 		});
 
 		it("should append document-level hereinafter values to the cited title for book sections", async function () {

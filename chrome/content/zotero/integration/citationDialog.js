@@ -1993,7 +1993,11 @@ class BubbleItem {
 		}
 		this.suffix = citationItem.suffix;
 		this.prefix = citationItem.prefix;
-		this.suppressAuthor = citationItem["suppress-author"];
+		this.isCase = item.topLevelItem.itemType === "case";
+		// Older documents used the author checkbox for case names as well.
+		this.suppressName = this.isCase
+			? citationItem["suppress-title"] ?? citationItem["suppress-author"]
+			: citationItem["suppress-author"];
 		this.citationForm = citationItem[CITATE_CITATION_FORM_KEY];
 		
 		this.bubbleString = "";
@@ -2128,8 +2132,8 @@ class BubbleItem {
 		if (this.prefix) {
 			citationItem.prefix = this.prefix;
 		}
-		if (this.suppressAuthor) {
-			citationItem["suppress-author"] = this.suppressAuthor;
+		if (this.suppressName) {
+			citationItem[this.isCase ? "suppress-title" : "suppress-author"] = true;
 		}
 		if (this.citationForm) {
 			citationItem[CITATE_CITATION_FORM_KEY] = this.citationForm;

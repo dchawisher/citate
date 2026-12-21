@@ -5148,7 +5148,7 @@ Zotero.Integration.Citation = class {
 	
 	toJSON() {
 		const saveProperties = ["custom", "unsorted", "formattedCitation", "plainCitation", "dontUpdate", "noteIndex"];
-		const saveCitationItemKeys = ["locator", "label", "citate-locators", "suppress-author", "author-only", "prefix",
+		const saveCitationItemKeys = ["locator", "label", "citate-locators", "suppress-author", "suppress-title", "author-only", "prefix",
 			"citate-form", "suffix", "ignoreRetraction"];
 		
 		var citation = {};

@@ -25,8 +25,7 @@ context.Zotero = {
 vm.runInContext(cite.slice(cite.indexOf('Zotero.Cite.getAbbreviation = new function'),
 	cite.indexOf('Zotero.Cite.StyleModules = new function')), context);
 
-function render(data, citationItem = {}, { hereinafter, bibliography, bundled, format = 'text' } = {}) {
-	const item = { id: 'fixture', ...data };
+function createEngine(item, { hereinafter, bundled, format = 'text' }) {
 	const engine = new CSL.Engine({
 		retrieveItem: () => JSON.parse(JSON.stringify(item)),
 		retrieveLocale: () => locale,
@@ -46,9 +45,15 @@ function render(data, citationItem = {}, { hereinafter, bibliography, bundled, f
 	}, style, 'en-US');
 	engine.setOutputFormat(format);
 	engine.updateItems([item.id]);
+	return engine;
+}
+
+function render(data, citationItem = {}, options = {}) {
+	const item = { id: 'fixture', ...data };
+	const engine = createEngine(item, options);
 	// makeCitationCluster does not perform processCitationCluster's preload.
 	engine.transform.loadAbbreviation('default', 'hereinafter', item.id);
-	if (bibliography) return engine.makeBibliography()[1].join('').trim();
+	if (options.bibliography) return engine.makeBibliography()[1].join('').trim();
 	return engine.makeCitationCluster([{ id: item.id, ...citationItem }]);
 }
 
@@ -80,6 +85,68 @@ check('document number without name', render({ ...document, 'document-name': und
 check('ordinary reported case full', render(reported, page),
 	'Smith v. Jones, 123 F.3d 456, 5 (4th Cir. 2024)');
 check('ordinary reported case short', render(reported, short), 'Smith, 123 F.3d at 5');
+const omit = { 'suppress-title': true };
+const alias = { hereinafter: 'Jones III', format: 'html' };
+check('first case defines the italic name inside roman brackets', render(reported, {}, alias),
+	'<i>Smith v. Jones</i> [<i>Jones III</i>], 123 F.3d 456 (4th Cir. 2024)');
+check('case alias already italicized in the editor', render(reported, {}, {
+	hereinafter: '<i>Jones III</i>', format: 'rtf'
+}), String.raw`{\i{}Smith v. Jones} [{\i{}Jones III}], 123 F.3d 456 (4th Cir. 2024)`);
+check('omit full case title and keep pinpoint', render(reported, { ...page, ...omit }),
+	'123 F.3d 456, 5 (4th Cir. 2024)');
+check('omit short case title', render(reported, { ...short, ...omit }), '123 F.3d at 5');
+check('omit fallback title', render({ ...reported, 'title-short': undefined }, { ...short, ...omit }),
+	'123 F.3d at 5');
+check('legacy case suppression', render(reported, { 'suppress-author': true }, alias),
+	'123 F.3d 456 (4th Cir. 2024)');
+check('omit title keeps document prefix', render(document, { ...short, ...omit }, alias),
+	'12 at 5, 123 F.3d 456');
+check('case bibliography has no definition', render(reported, {}, { hereinafter: 'Jones III', bibliography: true }),
+	'Smith v. Jones,\n123 F.3d 456 (4th Cir. 2024)');
+check('omit author on books keeps the title', render({
+	type: 'book', title: 'Treatise', author: [{ family: 'Smith', given: 'John' }]
+}, { 'suppress-author': true }, { hereinafter: 'Chosen Name' }), 'Treatise [Chosen Name]');
+
+// Exercise actual document positions and prove that suppression stays local to one cite.
+{
+	const item = { ...reported, id: 'case' };
+	const engine = createEngine(item, alias);
+	const previous = [];
+	function cite(fields) {
+		const noteIndex = previous.length + 1;
+		const citationID = 'cite-' + noteIndex;
+		const [, updates] = engine.processCitationCluster({
+			citationID, properties: { noteIndex }, citationItems: [{ id: item.id, ...fields }]
+		}, previous, []);
+		previous.push([citationID, noteIndex]);
+		return updates.find(update => update[2] === citationID)[1];
+	}
+	check('omit first case title and definition', cite(omit), '123 F.3d 456 (4th Cir. 2024)');
+	check('short case still uses alias', cite({ ...page, 'citate-form': 'avoid-id' }),
+		'<i>Jones III</i>, 123 F.3d at 5');
+	check('later full case does not redefine alias', cite({ 'citate-form': 'full' }),
+		'<i>Smith v. Jones</i>, 123 F.3d 456 (4th Cir. 2024)');
+	check('omit short alias', cite({ ...page, ...omit, 'citate-form': 'avoid-id' }), '123 F.3d at 5');
+	check('omit forced full case title', cite({ ...omit, 'citate-form': 'full' }),
+		'123 F.3d 456 (4th Cir. 2024)');
+}
+
+// A forced full citation keeps the same rendered position when another cite moves ahead of it.
+{
+	const engine = createEngine({ ...reported, id: 'case' }, { hereinafter: 'Jones III' });
+	const full = {
+		citationID: 'full', properties: { noteIndex: 0 },
+		citationItems: [{ id: 'case', 'citate-form': 'full' }]
+	};
+	const first = 'Smith v. Jones [Jones III], 123 F.3d 456 (4th Cir. 2024)';
+	check('initial forced full defines alias', engine.processCitationCluster(full, [], [])[1][0][1], first);
+	const [, updates] = engine.processCitationCluster({
+		citationID: 'earlier', properties: { noteIndex: 0 }, citationItems: [{ id: 'case' }]
+	}, [], [['full', 0]]);
+	check('earlier insertion defines alias', updates[0][1], first);
+	check('previous first loses definition', updates[1][1], 'Smith v. Jones, 123 F.3d 456 (4th Cir. 2024)');
+}
+
 const docket = { ...document, volume: undefined, 'container-title': undefined, page: undefined, number: '24-10' };
 check('docket document filing date', render(docket, page),
 	'Complaint [12] at 5, Smith v. Jones, No. 24-10 (4th Cir. Mar. 2, 2023)');
