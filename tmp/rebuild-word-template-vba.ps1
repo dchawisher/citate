@@ -57,7 +57,7 @@ $template = (Resolve-Path -LiteralPath $TemplatePath).Path
 $source = (Resolve-Path -LiteralPath $SourceDir).Path
 $workDir = Join-Path ([IO.Path]::GetTempPath()) ("citate-word-template-" + [Guid]::NewGuid().ToString("N"))
 $workSource = Join-Path $workDir "source"
-$workTemplate = Join-Path $workDir ([IO.Path]::GetFileName($template))
+$workTemplate = Join-Path $workDir "CitateBuild.dotm"
 [void](New-Item -ItemType Directory -Path $workSource)
 Copy-Item -LiteralPath $template -Destination $workTemplate
 Copy-Item -Path (Join-Path $source "*") -Destination $workSource
@@ -79,6 +79,12 @@ try {
     $word = New-Object -ComObject Word.Application
     $word.Visible = [bool]$Visible
     $word.DisplayAlerts = 0
+    # Keep a previously installed template out of this instance's macro lookup.
+    foreach ($addin in $word.AddIns) {
+        if ($addin.Name -eq "Citate.dotm" -and $addin.Installed) {
+            $addin.Installed = $false
+        }
+    }
 
     $doc = $word.Documents.Open($workTemplate, $false, $false, $false)
     try {
@@ -128,9 +134,9 @@ try {
     if ($zoteroCode -notmatch "Public Sub ZoteroExpandMacrosOrCite\(\)") {
         throw "Imported Zotero module has no smart citation shortcut"
     }
-    if ($zoteroCode -notmatch "Public Sub CitateOpenCitationPill\(\)" -or
-            !(Find-Component -VBProject $vbProject -Name "CitationPill")) {
-        throw "Missing Word citation pill module or trigger"
+    if ($zoteroCode -match "\bwdKeyBackSlash\b" -or
+            (Find-Component -VBProject $vbProject -Name "CitationPill")) {
+        throw "The Word template must leave the backslash key unbound and omit the retired popup module"
     }
 
     if (!$SkipCompile) {

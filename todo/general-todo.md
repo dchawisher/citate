@@ -24,7 +24,7 @@ Eventually nice to have: Juris-M-style collapsing for consecutive citations to r
 History prompt for red flag?
 published/unpublished indicator?
 IN PROGRESS:
-Citation macro expansion from the main Word editing surface now includes a Word-native pill. Type `\42 usc 1983` and press Enter. `Ctrl+Shift+Z` still expands a typed macro or opens Add/Edit Citation. Awaiting in-app confirmation. See `docs/core.md` and `docs/citate-word-for-windows-integration.md`.
+Citation macro expansion from the main Word editing surface uses `Ctrl+Shift+Z` to expand a typed macro or open Add/Edit Citation. Backslash remains ordinary Word input. See `docs/core.md` and `docs/citate-word-for-windows-integration.md`.
 
 Workspaces storage v2: move workspaces from a JSON tree in `settings` into dedicated SQLite tables beside collections, with explicit workspace nodes, ordering, and collection references.
 

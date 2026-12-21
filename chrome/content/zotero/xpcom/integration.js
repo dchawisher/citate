@@ -77,7 +77,6 @@ const INLINE_MACRO_PREF = "inlineMacroCapture";
 const INLINE_MACRO_PREF_VERSION = "inlineMacroCaptureVersion";
 const CURRENT_INLINE_MACRO_PREF_VERSION = 2;
 const DEFAULT_INLINE_MACRO_PREF = "integration.inlineMacroCapture";
-const WORD_MACRO_PILL_PREF = "integration.wordMacroPill";
 const DISABLE_ID_PREF = "disableIdCitations";
 const DEFAULT_DISABLE_ID_PREF = "integration.disableIdCitations";
 const HEREINAFTER_URI_PREFIX = "uri:";
@@ -334,9 +333,6 @@ Zotero.Integration = new function () {
 		Zotero.debug(`Integration: ${agent}-${command}${docId ? `:'${docId}'` : ''} invoked`)
 		if (Zotero.Integration.warnOutdatedTemplate(agent, templateVersion)) return;
 
-		// Word has already preserved the token. Never interrupt an active
-		// integration dialog or ask the user to discard its changes for a pill.
-		if (command == "expandMacroPill" && this.currentDoc) return;
 		let shouldAbort = await this.shouldAbortCommand();
 		if (shouldAbort) {
 			Zotero.debug("Integration: Request already in progress; not executing "+agent+" "+command);
@@ -371,9 +367,7 @@ Zotero.Integration = new function () {
 			// TODO: figure this out
 			// Zotero.Notifier.trigger('delete', 'collection', 'document');
 			if (!documentImported) {
-				let result = await (new Zotero.Integration.Interface(application, document, session))[command](commandData);
-				// An unmatched pill should not add Citate metadata to a plain document.
-				if (command == "expandMacroPill" && !result) return;
+				await (new Zotero.Integration.Interface(application, document, session))[command](commandData);
 			}
 			await document.setDocumentData(session.data.serialize());
 		}
@@ -639,8 +633,9 @@ Zotero.Integration = new function () {
 			// Avoid showing the progress bar on macOS when initiating commands that
 			// display an UI interface, otherwise the Zotero window is brought to the front
 			// along with the UI when the progress bar is closed.
-			// Inline expansion should leave focus in the word processor.
-			if (!["expandMacros", "expandMacroPill"].includes(command)
+			// Never show it for expandMacros, which is an inline, non-blocking
+			// operation that should leave focus in the word processor.
+			if (command != "expandMacros"
 					&& (!Zotero.isMac || ["refresh", "removeCodes", "addEditBibliography"].includes(command))) {
 				progressBar.show();
 			}
@@ -906,25 +901,6 @@ Zotero.Integration.Interface.prototype.expandMacros = async function (macroConte
 	// the next full update (Refresh or a dialog-based insert).
 	for (let citation of citations) {
 		await this._session.writeDelayedCitation(citation.field, citation);
-	}
-};
-
-/**
- * Word already inserted the literal token. Leave it alone on a miss, disabled
- * preference, or stale selection. Only a match can prompt for initial doc prefs.
- */
-Zotero.Integration.Interface.prototype.expandMacroPill = async function (macroContext) {
-	// Remove only the template's command-line quote guard. Word's exact
-	// range check must include any spaces that the user actually typed.
-	let token = (macroContext || "").replace(/ $/, "");
-	if (!/^\\[^\\\r\n]+$/.test(token) || !this._doc.convertTokensToFields
-			|| !this._session.wordMacroPillEnabled()) {
-		return;
-	}
-	let citations = await this._session.expandMacroTokens(token, { fromPill: true });
-	if (citations?.length) {
-		await this._session.writeDelayedCitation(citations[0].field, citations[0]);
-		return true;
 	}
 };
 
@@ -2269,12 +2245,6 @@ Zotero.Integration.Session.prototype.createEmbeddedCitationItem = async function
 	return surrogateItem;
 };
 
-Zotero.Integration.Session.prototype.wordMacroPillEnabled = function () {
-	return Zotero.Prefs.get(WORD_MACRO_PILL_PREF)
-		&& Zotero.Prefs.get(DEFAULT_INLINE_MACRO_PREF)
-		&& this.data.prefs[INLINE_MACRO_PREF] !== false;
-};
-
 /**
  * Converts the macro immediately before the cursor into a citation field and
  * registers the resulting citation with the session. Modeled on cite() and
@@ -2283,27 +2253,18 @@ Zotero.Integration.Session.prototype.wordMacroPillEnabled = function () {
  * so cost is independent of paragraph and document length.
  *
  * @param macroContext {String} The current paragraph from its start through the cursor
- * @param {Object} [options]
- * @param {Boolean} [options.fromPill] Whether Word supplied an exact, already inserted token
  * @return {Promise<Zotero.Integration.Citation[]|false>} false when no macro matched;
  *     an empty array when the caret moved before the native replacement
  */
-Zotero.Integration.Session.prototype.expandMacroTokens = async function (macroContext, { fromPill = false } = {}) {
+Zotero.Integration.Session.prototype.expandMacroTokens = async function (macroContext) {
 	const { CitateCitationMacros } = ChromeUtils.importESModule(
 		'chrome://zotero/content/integration/citationMacros.mjs');
 	await CitateCitationMacros.init();
 
-	let token = fromPill ? macroContext : CitateCitationMacros.extractInputAtCursor(macroContext);
+	let token = CitateCitationMacros.extractInputAtCursor(macroContext);
 	let match = token && await CitateCitationMacros.matchInput(token);
 	if (!match) {
 		return false;
-	}
-	if (fromPill) {
-		await this.init(false, false);
-		// A new document may have just gone through Document Preferences.
-		if (this.data.prefs.fieldType != "Field" || !this.wordMacroPillEnabled()) {
-			return false;
-		}
 	}
 
 	// No document-wide sync here: the citation is written through

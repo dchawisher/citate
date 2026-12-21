@@ -46,15 +46,6 @@ Zotero_Preferences.Cite = {
 		let wordPlugins = [];
 		if (Zotero.isWin) {
 			wordPlugins.push('winWord');
-			document.getElementById('word-macro-pill-settings').hidden = false;
-			let syncPill = () => {
-				document.getElementById('word-macro-pill').disabled
-					= !Zotero.Prefs.get('integration.inlineMacroCapture');
-			};
-			syncPill();
-			let master = document.getElementById('inline-macro-capture');
-			master.addEventListener('synctopreference', syncPill);
-			master.addEventListener('syncfrompreference', syncPill);
 		}
 		else if (Zotero.isMac) {
 			wordPlugins.push('macWord');
